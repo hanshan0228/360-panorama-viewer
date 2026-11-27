@@ -1391,6 +1391,7 @@ test('pricing and checkout default to Waffo when both Waffo and PayPal are enabl
   pricingHarness.render(pricingProps);
   await flushPromises();
   let pricingTree = pricingHarness.render(pricingProps);
+  assert.ok(elementText(pricingTree).includes('Visa / Mastercard · Apple Pay · Google Pay · Alipay · WeChat Pay'));
   buttonIn(pricingTree, 'Sign in to buy Trial Pack').props.onClick();
   assert.deepEqual(selectedPackGateways.pop(), { packId: 'pack-25', gateway: 'waffo' });
   buttonIn(pricingTree, 'PayPal').props.onClick();
@@ -1422,6 +1423,7 @@ test('pricing and checkout default to Waffo when both Waffo and PayPal are enabl
   await flushPromises();
   let modalTree = checkout.render(modalProps);
   assert.ok(elementText(modalTree).includes('Continue to Waffo Checkout'));
+  assert.ok(!/Alipay|WeChat/i.test(elementText(modalTree)));
   buttonIn(modalTree, 'PayPal').props.onClick();
   modalTree = checkout.render(modalProps);
   assert.ok(elementText(modalTree).includes('Subscribe with PayPal'));

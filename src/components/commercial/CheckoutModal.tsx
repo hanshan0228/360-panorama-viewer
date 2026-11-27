@@ -232,12 +232,12 @@ export function CheckoutModal({ isOpen, onClose, initialPlan = 'pro', initialCyc
           <h2 id="checkout-title" className="font-bold text-lg">{needsSignIn ? t("Sign in to subscribe") : hasOpenSubscription ? t("Manage your subscription") : t("Review your subscription")}</h2>
           <button type="button" aria-label={t("Close checkout")} onClick={onClose} className="p-2 rounded-xl hover:bg-cyan-500/15"><X className="w-5 h-5" /></button>
         </div>
-        <p className="text-xs text-cyan-200/80">{effectiveGateway === 'waffo' ? t("Complete payment securely on Waffo Global Checkout (Cards, Apple Pay, Google Pay, Alipay, WeChat Pay). No card details are stored here.") : t("Approve automatic renewal securely on PayPal. No card details are entered or stored here.")}</p>
+        <p className="text-xs text-cyan-200/80">{effectiveGateway === 'waffo' ? t("Complete payment securely on Waffo Global Checkout (Cards, Apple Pay, Google Pay). No card details are stored here.") : t("Approve automatic renewal securely on PayPal. No card details are entered or stored here.")}</p>
         {waffoSubEnabled && config?.enabled && paypalSubEnabled && (
-          <div className="flex gap-2" role="group" aria-label={t("Payment gateway")}>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t("Payment gateway")}>
             <button type="button" onClick={() => setSelectedGateway('waffo')}
               className={`px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${effectiveGateway === 'waffo' ? 'bg-cyan-300 border-cyan-300 text-slate-950' : 'border-cyan-500/30 text-cyan-200'}`}>
-              {t("Waffo Checkout (Cards / Alipay / WeChat)")}
+              {t("Cards · Apple Pay · Google Pay (via Waffo)")}
             </button>
             <button type="button" onClick={() => setSelectedGateway('paypal')}
               className={`px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${effectiveGateway === 'paypal' ? 'bg-amber-400 border-amber-400 text-slate-950' : 'border-cyan-500/30 text-cyan-200'}`}>

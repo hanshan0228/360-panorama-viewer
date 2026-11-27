@@ -149,11 +149,28 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
       {error && <div role="alert" className="p-4 rounded-2xl border border-red-500/40 text-red-200 text-sm">{t(error)} <button type="button" className="underline" onClick={() => { setConfig(null); setError(''); setReload(value => value + 1); }}>{t("Retry pricing")}</button></div>}
       {!config && !error && <p role="status" className="text-center text-cyan-200">{t("Loading current prices...")}</p>}
       {config && !(billingMode === 'packs' ? anyPackEnabled : anySubEnabled) && <p role="status" className="text-center text-amber-200">{t("Subscriptions are temporarily unavailable. Free tools are still available.")}</p>}
+      {config && (billingMode === 'packs' ? anyPackEnabled : anySubEnabled) && (
+        <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-cyan-100/90">
+          <span className="text-cyan-300/80 font-semibold">{t("Accepted payment methods:")}</span>
+          {(billingMode === 'packs' ? waffoPackReady : waffoSubReady) && (
+            <span className="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-cyan-500/25">
+              {billingMode === 'packs'
+                ? t("Visa / Mastercard · Apple Pay · Google Pay · Alipay · WeChat Pay")
+                : t("Visa / Mastercard · Apple Pay · Google Pay")}
+            </span>
+          )}
+          {paypalReady && config?.enabled && (
+            <span className="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-amber-400/30 text-amber-200">
+              {'PayPal'}
+            </span>
+          )}
+        </div>
+      )}
       {billingMode === 'packs' && waffoPackReady && paypalReady && config?.enabled && (
         <div className="flex justify-center gap-2">
           <button type="button" onClick={() => setSelectedGateway('waffo')}
             className={`px-3.5 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${selectedGateway === 'waffo' ? 'bg-cyan-300 border-cyan-300 text-slate-950' : 'border-cyan-500/30 text-cyan-200'}`}>
-            {t("Waffo Checkout (Cards / Alipay / WeChat)")}
+            {t("Cards · Apple Pay · Google Pay · Alipay · WeChat Pay (via Waffo)")}
           </button>
           <button type="button" onClick={() => setSelectedGateway('paypal')}
             className={`px-3.5 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${selectedGateway === 'paypal' ? 'bg-amber-400 border-amber-400 text-slate-950' : 'border-cyan-500/30 text-cyan-200'}`}>
