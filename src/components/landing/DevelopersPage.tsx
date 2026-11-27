@@ -110,7 +110,7 @@ export function DevelopersPage({ onNavigateTab }: DevelopersPageProps) {
     { label: 'Text to Panorama AI', note: 'Generate scenes for the API to serve', href: '/text-to-panorama-ai/', tab: 'landing-text2pano' as ActiveTab },
     { label: 'Cubemap Generator', note: 'Produce six engine faces from one image', href: '/cubemap-generator/', tab: 'landing-cubemap' as ActiveTab },
     { label: 'PhotoSphere Metadata Injector', note: 'Prepare files for Facebook and Street View', href: '/360-metadata-injector/', tab: 'landing-metadata' as ActiveTab },
-    { label: 'Pricing and Credit Plans', note: 'Credits and commercial licensing', href: '/#pricing', tab: 'pricing' as ActiveTab },
+    { label: 'Pricing and Credit Plans', note: 'Credits and commercial licensing', href: '/pricing/', tab: 'pricing' as ActiveTab },
   ];
 
   return (

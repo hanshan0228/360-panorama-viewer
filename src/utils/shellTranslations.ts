@@ -100,7 +100,10 @@ export const shellTranslations: TranslationMessages = {
     "Failed to complete PayPal order.": "无法完成 PayPal 订单。",
     "PayPal payment was cancelled. No charges were made.": "PayPal 支付已取消，未产生任何费用。",
     "Minecraft Panorama Maker": "Minecraft 全景图制作器",
-    "Custom title screen resource pack": "自定义标题界面材质包"
+    "Custom title screen resource pack": "自定义标题界面材质包",
+    "Confirming your Waffo payment...": "正在确认您的 Waffo 支付...",
+    "Payment received! Your account balance has been refreshed.": "已收到付款！您的账户余额已刷新。",
+    "Payment was cancelled. No charges were made.": "支付已取消，未产生任何费用。"
   },
   "es": {
     "Account created. Verify your email to receive starter credits.": "Cuenta creada. Verifica tu correo para recibir los créditos iniciales.",
@@ -200,7 +203,10 @@ export const shellTranslations: TranslationMessages = {
     "Failed to complete PayPal order.": "No se pudo completar el pedido de PayPal.",
     "PayPal payment was cancelled. No charges were made.": "El pago de PayPal fue cancelado. No se realizó ningún cargo.",
     "Minecraft Panorama Maker": "Creador de panoramas de Minecraft",
-    "Custom title screen resource pack": "Paquete de recursos para la pantalla de inicio personalizada"
+    "Custom title screen resource pack": "Paquete de recursos para la pantalla de inicio personalizada",
+    "Confirming your Waffo payment...": "Confirmando tu pago de Waffo...",
+    "Payment received! Your account balance has been refreshed.": "¡Pago recibido! El saldo de tu cuenta ha sido actualizado.",
+    "Payment was cancelled. No charges were made.": "El pago fue cancelado. No se realizó ningún cargo."
   },
   "de": {
     "Account created. Verify your email to receive starter credits.": "Konto erstellt. Bestätige deine E-Mail, um Start-Credits zu erhalten.",
@@ -300,7 +306,10 @@ export const shellTranslations: TranslationMessages = {
     "Failed to complete PayPal order.": "PayPal-Bestellung konnte nicht abgeschlossen werden.",
     "PayPal payment was cancelled. No charges were made.": "PayPal-Zahlung wurde abgebrochen. Es wurden keine Gebühren berechnet.",
     "Minecraft Panorama Maker": "Minecraft Panorama-Ersteller",
-    "Custom title screen resource pack": "Ressourcenpaket für benutzerdefinierten Titelbildschirm"
+    "Custom title screen resource pack": "Ressourcenpaket für benutzerdefinierten Titelbildschirm",
+    "Confirming your Waffo payment...": "Waffo-Zahlung wird bestätigt...",
+    "Payment received! Your account balance has been refreshed.": "Zahlung erhalten! Ihr Kontostand wurde aktualisiert.",
+    "Payment was cancelled. No charges were made.": "Zahlung wurde abgebrochen. Es wurden keine Gebühren berechnet."
   },
   "ja": {
     "Account created. Verify your email to receive starter credits.": "アカウントを作成しました。メールを確認して初回クレジットを受け取ってください。",
@@ -400,6 +409,9 @@ export const shellTranslations: TranslationMessages = {
     "Failed to complete PayPal order.": "PayPal注文の処理を完了できませんでした。",
     "PayPal payment was cancelled. No charges were made.": "PayPal支払いはキャンセルされました。請求は発生していません。",
     "Minecraft Panorama Maker": "Minecraft パノラマメーカー",
-    "Custom title screen resource pack": "カスタムタイトル画面用リソースパック"
+    "Custom title screen resource pack": "カスタムタイトル画面用リソースパック",
+    "Confirming your Waffo payment...": "Waffoのお支払いを確認しています...",
+    "Payment received! Your account balance has been refreshed.": "お支払いを確認しました！アカウント残高を更新しました。",
+    "Payment was cancelled. No charges were made.": "お支払いはキャンセルされました。請求は発生していません。"
   }
 };

@@ -8,6 +8,7 @@ import { handleWorksRequest, saveGeneratedWork, workSchema } from '../../server/
 import { handleShareRequest, shareSchema } from '../../server/shares.mjs';
 // Cloudflare Pages Functions - Edge Commercial Backend with D1 Persistence
 import { handlePayPalRequest, createD1PayPalLedger, paypalConfigured, paypalSchema, formatAdminBilling } from '../../server/paypal.mjs';
+import { handleWaffoRequest, createD1WaffoLedger, waffoConfigured, resolveWaffoMode, enforceWaffoPromptSafety } from '../../server/waffo.mjs';
 import { buildImageModelRequest, inspectImageResolution, IMAGE_GENERATION_TIMEOUT_MS } from '../../src/utils/imageModelRequest.mjs';
 import { modelCoolingDown, markModelFailure, clearModelFailure } from '../../server/modelHealth.mjs';
 import {
@@ -56,6 +57,23 @@ interface Env {
   PAYPAL_ENTERPRISE_MONTHLY_PLAN_ID?: string;
   PAYPAL_ENTERPRISE_YEARLY_PLAN_ID?: string;
   PAYPAL_RETURN_ORIGIN?: string;
+  WAFFO_MERCHANT_ID?: string;
+  WAFFO_PRIVATE_KEY?: string;
+  WAFFO_MODE?: string;
+  WAFFO_ENVIRONMENT?: string;
+  WAFFO_API_BASE_URL?: string;
+  WAFFO_WEBHOOK_PUBLIC_KEY?: string;
+  WAFFO_RETURN_ORIGIN?: string;
+  WAFFO_PRODUCT_ID?: string;
+  WAFFO_ONETIME_PRODUCT_ID?: string;
+  WAFFO_PRO_MONTHLY_PRODUCT_ID?: string;
+  WAFFO_PRO_YEARLY_PRODUCT_ID?: string;
+  WAFFO_ENTERPRISE_MONTHLY_PRODUCT_ID?: string;
+  WAFFO_ENTERPRISE_YEARLY_PRODUCT_ID?: string;
+  WAFFO_PACK_25_PRODUCT_ID?: string;
+  WAFFO_PACK_100_PRODUCT_ID?: string;
+  WAFFO_PACK_300_PRODUCT_ID?: string;
+  WAFFO_PACK_1000_PRODUCT_ID?: string;
 }
 
 async function freeCredits(db: D1Database): Promise<number> {
@@ -334,12 +352,14 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         status: 'online',
         server: 'cloudflare-pages-edge',
         databaseReady: Boolean(env.DB),
-        paymentsReady: Boolean(env.DB) && paypalConfigured(env),
+        paymentsReady: Boolean(env.DB) && (paypalConfigured(env) || waffoConfigured(env)),
         gateways: {
           stripeConfigured: Boolean(env.STRIPE_SECRET_KEY),
           stripeWebhookConfigured: Boolean(env.STRIPE_WEBHOOK_SECRET),
           paypalConfigured: paypalConfigured(env),
           paypalMode: env.PAYPAL_MODE || 'sandbox',
+          waffoConfigured: waffoConfigured(env),
+          waffoMode: resolveWaffoMode(env),
         },
       });
     }
@@ -368,6 +388,19 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       if (!env.DB) return jsonResponse({ error: 'Database unavailable' }, 503);
       const db = env.DB;
       return handlePayPalRequest({ request, env, ledger: createD1PayPalLedger(db),
+        authenticate: async () => {
+          const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+          const session = await db.prepare('SELECT user_id FROM user_sessions WHERE token = ? AND expires_at > ?')
+            .bind(token, Date.now()).first<{ user_id: string }>();
+          return session ? db.prepare('SELECT * FROM users WHERE id = ?').bind(session.user_id).first() : null;
+        },
+      });
+    }
+
+    if (pathname.startsWith('/api/waffo/')) {
+      if (!env.DB) return jsonResponse({ error: 'Database unavailable' }, 503);
+      const db = env.DB;
+      return handleWaffoRequest({ request, env, ledger: createD1WaffoLedger(db),
         authenticate: async () => {
           const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
           const session = await db.prepare('SELECT user_id FROM user_sessions WHERE token = ? AND expires_at > ?')
@@ -422,7 +455,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           enterpriseCustomPricing: true,
           creditCostPer1K: 1,
           creditCostPer2K: 2,
-          creditCostPer4K: 4,
+          creditCostPer4K: 2,
         },
       }, 200, 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
     }
@@ -1122,6 +1155,17 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         return jsonResponse({ success: false, error: error instanceof Error ? error.message : 'Invalid model configuration' }, 400);
       }
 
+      const promptSafety = await enforceWaffoPromptSafety({ env, prompt });
+      if (promptSafety) {
+        return Response.json(promptSafety.body, {
+          status: promptSafety.status,
+          headers: {
+            'Cache-Control': 'no-store',
+            ...(promptSafety.retryAfter ? { 'Retry-After': promptSafety.retryAfter } : {}),
+          },
+        });
+      }
+
       const source = await sourceKey(request);
       // A visitor who already used the preview must not burn one of the shared daily
       // generations: check that allowance without consuming it first.
@@ -1241,7 +1285,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       }
 
       const resolution = body.resolution ?? '4K';
-      const defaultCosts: Record<string, number> = { '1K': 1, '2K': 2, '4K': 4 };
+      const defaultCosts: Record<string, number> = { '1K': 1, '2K': 2, '4K': 2 };
       if (typeof resolution !== 'string' || !Object.hasOwn(defaultCosts, resolution)) {
         return jsonResponse({ success: false, error: 'Invalid resolution' }, 400);
       }
@@ -1309,6 +1353,17 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         upstreamRequest = buildImageModelRequest({ ...targetEp, model }, { prompt, referenceImages, resolution });
       } catch (error) {
         return jsonResponse({ success: false, error: error instanceof Error ? error.message : 'Invalid model configuration' }, 400);
+      }
+
+      const promptSafety = await enforceWaffoPromptSafety({ env, prompt });
+      if (promptSafety) {
+        return Response.json(promptSafety.body, {
+          status: promptSafety.status,
+          headers: {
+            'Cache-Control': 'no-store',
+            ...(promptSafety.retryAfter ? { 'Retry-After': promptSafety.retryAfter } : {}),
+          },
+        });
       }
 
       const safety = await acquireGeneration(env.DB, user, await sourceKey(request), cost, env);
@@ -1455,51 +1510,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           console.info('[generation-quality]', JSON.stringify({ endpointId: targetEp.id, model, resolution, imageResolution }));
           await clearModelFailure(env.PANORAMA_SHARES, targetEp);
 
-          // A below-request image is retained and fully refunded. The paid vision review
-          // would only add latency to a result that is already free, so skip it.
-          if (imageResolution.status === 'below-request') {
-            if (qualityReviewId) {
-              await settleQualityReview(env.DB, qualityReviewId, {
-                status: 'unavailable',
-                explanation: 'Quality review skipped because the image is below the requested resolution.',
-                reviewModel: 'skipped',
-              });
-            } else {
-              await env.DB.prepare('UPDATE users SET credits_balance = credits_balance + ? WHERE id = ?')
-                .bind(cost, user.id).run();
-            }
-            completed = true;
-            await env.DB.prepare('UPDATE users SET api_calls_count = api_calls_count + ? WHERE id = ?')
-              .bind(attempts, user.id).run();
-            const updated = await env.DB.prepare('SELECT credits_balance FROM users WHERE id = ?')
-              .bind(user.id)
-              .first<{ credits_balance: number }>();
-            const library = await saveGeneratedWork({ db: env.DB, storage: env.PANORAMA_SHARES, user, imageUrl, prompt, model, resolution }).catch(() => ({ saved: false, error: 'Cloud history could not save this image. Download it before leaving the page.' }));
-            return jsonResponse({
-              success: true,
-              library,
-              imageUrl,
-              modelUsed: model,
-              generationTiming,
-              remainingCredits: updated?.credits_balance ?? Math.max(0, user.credits_balance),
-              creditsDeducted: 0,
-              creditsRefunded: cost,
-              imageResolution,
-              quality: {
-                status: 'skipped',
-                issues: [],
-                explanation: 'Quality review skipped because the image is below the requested resolution; credits were refunded.',
-                reviewModel: 'skipped',
-                attempts,
-              },
-            });
-          }
-
           // The vision review needs 20-45 s. Starting it with less budget than that only
           // burns the edge timeout and returns a late "review unavailable"; skip it early.
           if (!asyncQualityReviews && attempts === 1 && workflowBudgetMs - (Date.now() - workflowStarted) < 45_000) {
-            await env.DB.prepare('UPDATE users SET credits_balance = credits_balance + ? WHERE id = ?')
-              .bind(cost, user.id).run();
             completed = true;
             await env.DB.prepare('UPDATE users SET api_calls_count = api_calls_count + ? WHERE id = ?')
               .bind(attempts, user.id).run();
@@ -1513,14 +1526,14 @@ export const onRequest: PagesFunction<Env> = async (context) => {
               imageUrl,
               modelUsed: model,
               generationTiming,
-              remainingCredits: updated?.credits_balance ?? Math.max(0, user.credits_balance),
-              creditsDeducted: 0,
-              creditsRefunded: cost,
+              remainingCredits: updated?.credits_balance ?? Math.max(0, user.credits_balance - cost),
+              creditsDeducted: cost,
+              creditsRefunded: 0,
               imageResolution,
               quality: {
                 status: 'unavailable',
                 issues: [],
-                explanation: 'Quality review skipped to return the image before the edge timeout; credits were refunded.',
+                explanation: 'Quality review skipped to return the image before the edge timeout.',
                 reviewModel: 'skipped',
                 attempts,
               },
@@ -1566,14 +1579,14 @@ export const onRequest: PagesFunction<Env> = async (context) => {
                 imageUrl,
                 modelUsed: model,
                 generationTiming,
-                remainingCredits: updated?.credits_balance ?? user.credits_balance,
-                creditsDeducted: 0,
-                creditsRefunded: cost,
+                remainingCredits: updated?.credits_balance ?? Math.max(0, user.credits_balance - cost),
+                creditsDeducted: cost,
+                creditsRefunded: 0,
                 imageResolution,
                 quality: {
                   status: 'unavailable',
                   issues: [],
-                  explanation: 'The image was kept and your credits were returned because the quality review could not be queued.',
+                  explanation: 'The image was kept because the quality review could not be queued.',
                   reviewModel: 'skipped',
                   attempts,
                 },
@@ -1619,7 +1632,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             continue;
           }
 
-          const creditsRefunded = quality.status !== 'passed' ? cost : 0;
+          const creditsRefunded = quality.status === 'failed' ? cost : 0;
           if (creditsRefunded) {
             await env.DB.prepare('UPDATE users SET credits_balance = credits_balance + ? WHERE id = ?')
               .bind(creditsRefunded, user.id).run();

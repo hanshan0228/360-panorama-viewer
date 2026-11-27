@@ -235,12 +235,30 @@ export const SphereViewer = memo(function SphereViewer({
     const camera = new THREE.PerspectiveCamera(currentFovRef.current, width / height, 0.1, 2500);
     cameraRef.current = camera;
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: false,
-      powerPreference: 'high-performance',
-      preserveDrawingBuffer: true,
-    });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: false,
+        powerPreference: 'high-performance',
+        preserveDrawingBuffer: true,
+      });
+    } catch {
+      try {
+        renderer = new THREE.WebGLRenderer({
+          antialias: false,
+          alpha: false,
+          preserveDrawingBuffer: true,
+        });
+      } catch {
+        onTextureErrorRef.current?.(textureUrl);
+        return;
+      }
+    }
+    const handleWebglContextLost = (event: Event) => {
+      event.preventDefault();
+    };
+    renderer.domElement.addEventListener('webglcontextlost', handleWebglContextLost, false);
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.toneMapping = THREE.LinearToneMapping;
@@ -509,6 +527,7 @@ export const SphereViewer = memo(function SphereViewer({
       geometry.dispose();
       material.dispose();
       texture.dispose();
+      renderer.domElement.removeEventListener('webglcontextlost', handleWebglContextLost);
       renderer.dispose();
       renderer.forceContextLoss();
     };

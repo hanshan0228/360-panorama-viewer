@@ -28,7 +28,6 @@ import {
   Compass,
   Sliders,
   RotateCw,
-  Eye,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { ActiveTab, StylePreset, StylePresetId, ResolutionTier, ManagedUser, SystemBillingConfig } from '../types/panorama';
@@ -51,6 +50,7 @@ import { PhotoToVideoModal } from './commercial/PhotoToVideoModal';
 import { exportVrReadyJpegBlob } from '../utils/xmpInjector';
 import { healPanoramaSeam } from '../utils/seamHealer';
 import { processPanoramaImage } from '../utils/panoramaProcessor';
+import { combineAbortSignals, createTimeoutSignal } from '../utils/abortSignal';
 import { repairPanoramaPoles } from '../utils/poleRepair';
 import { rollPanoramaCanvas } from '../utils/seamInpaint';
 import { inspectImageResolution, type ImageResolution } from '../utils/imageModelRequest.mjs';
@@ -248,9 +248,7 @@ export function GeneratorTab({
     if (externalInputMode !== previousPresets.inputMode && externalInputMode) setInputMode(externalInputMode);
   }
 
-  // ponytail: 2K by default so the 8 trial credits buy four attempts instead of
-  // two. 4K stays one click away for buyers who need delivery resolution.
-  const [resolution, setResolution] = useState<ResolutionTier>('2K');
+  const [resolution] = useState<ResolutionTier>('4K');
   const [seamCorrection, setSeamCorrection] = useState<boolean | 'auto'>('auto');
   const [isGenerating, setIsGenerating] = useState(false);
   const [selectedViewpoint, setSelectedViewpoint] = useState<string>('auto');
@@ -286,7 +284,8 @@ export function GeneratorTab({
   // Restore unauthenticated draft once user signs in / verifies
   useEffect(() => {
     if (typeof window === 'undefined' || typeof sessionStorage === 'undefined') return;
-    const sessionToken = localStorage.getItem('panorama_server_user_token');
+    let sessionToken: string | null = null;
+    try { sessionToken = localStorage.getItem('panorama_server_user_token'); } catch { sessionToken = null; }
     if (!currentUser.id.startsWith('usr_guest') && sessionToken && (currentUser.plan !== 'free' || currentUser.emailVerified)) {
       try {
         const rawDraft = sessionStorage.getItem('panorama_pending_draft');
@@ -298,7 +297,6 @@ export function GeneratorTab({
             if (typeof draft.selectedStyle === 'string') setSelectedStyle(draft.selectedStyle);
             if (typeof draft.selectedViewpoint === 'string') setSelectedViewpoint(draft.selectedViewpoint);
             if (typeof draft.negativePrompt === 'string') setNegativePrompt(draft.negativePrompt);
-            if (['1K', '2K', '4K'].includes(draft.resolution)) setResolution(draft.resolution);
             if (draft.inputMode === 'text' || draft.inputMode === 'image') setInputMode(draft.inputMode);
             if (Array.isArray(draft.referenceImages) && draft.referenceImages.length > 0) setReferenceImages(draft.referenceImages);
             setFeedbackNotice(t("Your generation draft has been restored."));
@@ -359,18 +357,21 @@ export function GeneratorTab({
     if (!activeQualityReviewId || activeQualityReviewStatus !== 'pending' || !activeQualityReviewOwner) return;
     const reviewId = activeQualityReviewId;
     const reviewOwner = activeQualityReviewOwner;
-    const token = localStorage.getItem('panorama_server_user_token');
+    let token: string | null = null;
+    try { token = localStorage.getItem('panorama_server_user_token'); } catch { token = null; }
     if (!token) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
       try {
         const response = await fetch(`/api/quality-reviews/${encodeURIComponent(reviewId)}`, {
-          headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+          headers: { Authorization: `Bearer ${token}` }, signal: combineAbortSignals([controller.signal, createTimeoutSignal(15000)]),
         });
         if (!response.ok) throw new Error('Review status unavailable');
         const data = await response.json();
-        if (controller.signal.aborted || localStorage.getItem('panorama_server_user_token') !== token) return;
+        let activeToken: string | null = null;
+        try { activeToken = localStorage.getItem('panorama_server_user_token'); } catch { activeToken = null; }
+        if (controller.signal.aborted || activeToken !== token) return;
         const review = data.qualityReview;
         if (review?.id === reviewId && ['passed', 'failed', 'unavailable'].includes(review.status)) {
           try {
@@ -909,34 +910,15 @@ export function GeneratorTab({
 
       if (isCurrentGeneration()) setIsGenerating(false);
 
-      if (resultResolution?.status === 'below-request') {
-        // Each attempt's creditsDeducted is already net of its own refund, so the sum is the real charge.
-        const netCharged = serverDeductedTotal;
-        const billingNotice = serverRefunded > 0
-          ? netCharged > 0
-            ? t("{refund} credits were returned, but fallback attempts still report {charged} credits charged without a confirmed refund.").replace("{refund}", () => String(serverRefunded)).replace("{charged}", () => String(netCharged))
-            : t("{refund} credits were returned; no generation credits were charged.").replace("{refund}", () => String(serverRefunded))
-          : sessionToken
-          ? t("The server reported {cost} credits charged; no automatic refund was confirmed.").replace("{cost}", () => String(serverCost ?? creditsCost))
-          : t("No local credits were deducted.");
-        setApiError(t("The model returned {width}×{height}; its 2:1 crop is {cropWidth}×{cropHeight}, below the requested {resolution} panorama ({targetWidth}×{targetHeight}). The image was retained without upscaling.").replace("{width}", () => String(resultResolution.width)).replace("{height}", () => String(resultResolution.height)).replace("{cropWidth}", () => String(resultResolution.panoramaWidth)).replace("{cropHeight}", () => String(resultResolution.panoramaHeight)).replace("{resolution}", () => String(resolution)).replace("{targetWidth}", () => String(resultResolution.targetWidth)).replace("{targetHeight}", () => String(resultResolution.targetHeight)) + ' ' + billingNotice + fallbackNotice);
-        return;
-      }
-
       if (!isCurrentGeneration()) return;
       const successNotices: string[] = [];
       if (fallbackNotice) successNotices.push(t('A usable image was retained.') + fallbackNotice);
-      if (bestAttempt?.quality?.status === 'unavailable') {
-        successNotices.push(t('The AI quality check could not be completed. The image was kept and your credits were returned.'));
-      }
       if (successNotices.length) setApiError(successNotices.join(' '));
-      if (bestAttempt?.quality?.status !== 'unavailable') {
-        confetti({
-          particleCount: 50,
-          spread: 70,
-          origin: { y: 0.8 },
-        });
-      }
+      confetti({
+        particleCount: 50,
+        spread: 70,
+        origin: { y: 0.8 },
+      });
     } catch (err: unknown) {
       if (!isCurrentGeneration()) return;
       setIsGenerating(false);
@@ -1213,7 +1195,7 @@ export function GeneratorTab({
           </div>
           <span className="studio-hero-note">{isViewerHomepage ? t("Viewing is free · AI generation uses credits") : t("AI generation uses credits. Preview is free.")}</span>
         </div>
-        <div className="studio-hero-caption"><span>{t("COASTAL STUDY")} <span>{t("/ 360° PANORAMA")}</span></span><span aria-hidden="true">{t("↗ A DIFFERENT PERSPECTIVE")}</span></div>
+        <div className="studio-hero-caption"><span>{t("DEEP SPACE NEBULA")} <span>{t("/ 360° PANORAMA")}</span></span><span aria-hidden="true">{t("↗ A DIFFERENT PERSPECTIVE")}</span></div>
       </section>
 
       <div className="studio-workbench-heading">
@@ -1515,30 +1497,8 @@ export function GeneratorTab({
             )}
           </div>
 
-          {/* Resolution & Seam Correction Matrix */}
+          {/* Seam Correction & Advanced Matrix */}
           <div className="space-y-3 pt-1 relative z-10">
-            <div className="space-y-1.5">
-              <span className="text-xs font-bold text-cyan-100">{t("Requested resolution")}</span>
-              <div role="group" aria-label={t("Requested resolution")} className="flex items-center gap-1 bg-[#030c1c] p-1 border border-cyan-500/20 rounded-xl">
-                {(['1K', '2K', '4K'] as ResolutionTier[]).map((res) => (
-                  <button
-                    key={res}
-                    type="button"
-                    aria-pressed={resolution === res}
-                    onClick={() => setResolution(res)}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer active:scale-95 ${
-                      resolution === res
-                        ? 'bg-gradient-to-r from-cyan-400 to-blue-600 text-slate-950 shadow-md shadow-cyan-400/30'
-                        : 'text-cyan-300/60 hover:text-white'
-                    }`}
-                  >
-                    {res}
-                  </button>
-                ))}
-              </div>
-              <p className="text-[10px] text-cyan-200/60">{t("The provider may return fewer pixels. Check the actual dimensions after generation. Non-2:1 images are center-cropped, never upscaled.")}</p>
-            </div>
-
             <details className="studio-advanced">
               <summary>{t("Advanced: prompt keywords and seam blending")}</summary>
               <p className="text-xs font-bold text-cyan-100">{t("Prompt keywords")}</p>
@@ -1745,10 +1705,10 @@ export function GeneratorTab({
                   type="button"
                   disabled={isGenerating || isUpscalingClarity || currentPanoramaUrl === enhanced4kUrl}
                   onClick={handleEnhanceClarity}
-                  className="flex items-center gap-1.5 text-[11px] text-cyan-300 hover:text-white bg-cyan-500/15 hover:bg-cyan-500/25 px-2.5 py-1 rounded-full border border-cyan-500/30 transition-all cursor-pointer font-semibold active:scale-95 shadow-sm disabled:opacity-50"
+                  className="flex items-center gap-1.5 text-[11px] text-zinc-300 hover:text-white bg-white/5 hover:bg-white/10 px-2.5 py-1 rounded-full border border-white/10 transition-all cursor-pointer font-medium active:scale-95 disabled:opacity-50"
                   title={t("Light sharpening at the existing pixel dimensions; no upscaling or AI super-resolution")}
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+                  <Sparkles className="w-3.5 h-3.5 text-zinc-400" />
                   <span>
                     {isUpscalingClarity
                       ? t("Enhancing...")
@@ -1759,34 +1719,34 @@ export function GeneratorTab({
                   type="button"
                   onClick={handleManualHealSeam}
                   disabled={isGenerating || isUpscalingClarity}
-                  className="flex items-center gap-1.5 text-[11px] text-teal-300 hover:text-white bg-teal-500/15 hover:bg-teal-500/25 px-2.5 py-1 rounded-full border border-teal-500/30 transition-all cursor-pointer font-semibold active:scale-95 shadow-sm"
+                  className="flex items-center gap-1.5 text-[11px] text-zinc-300 hover:text-white bg-white/5 hover:bg-white/10 px-2.5 py-1 rounded-full border border-white/10 transition-all cursor-pointer font-medium active:scale-95"
                   title={t("Optional edge blending. May create ghosting; it cannot reconstruct mismatched scene geometry.")}
                 >
-                  <ShieldCheck className="w-3.5 h-3.5 text-teal-400" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-zinc-400" />
                   <span>{t("Blend seam (optional)")}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleRepairPoles}
                   disabled={isGenerating || isUpscalingClarity}
-                  className="flex items-center gap-1.5 text-[11px] text-indigo-300 hover:text-white bg-indigo-500/15 hover:bg-indigo-500/25 px-2.5 py-1 rounded-full border border-indigo-500/30 transition-all cursor-pointer font-semibold active:scale-95 shadow-sm"
+                  className="flex items-center gap-1.5 text-[11px] text-zinc-300 hover:text-white bg-white/5 hover:bg-white/10 px-2.5 py-1 rounded-full border border-white/10 transition-all cursor-pointer font-medium active:scale-95"
                   title={t("Smooth zenith and nadir pole distortion")}
                 >
-                  <Compass className="w-3.5 h-3.5 text-indigo-400" />
+                  <Compass className="w-3.5 h-3.5 text-zinc-400" />
                   <span>{t("Smooth poles")}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleRoll180}
                   disabled={isGenerating || isUpscalingClarity}
-                  className={`flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border transition-all cursor-pointer font-semibold active:scale-95 shadow-sm ${
+                  className={`flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border transition-all cursor-pointer font-medium active:scale-95 ${
                     isRolled180
-                      ? 'bg-amber-500/25 border-amber-400 text-amber-200'
-                      : 'text-amber-300 hover:text-white bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/30'
+                      ? 'bg-white text-zinc-950 border-white'
+                      : 'text-zinc-300 hover:text-white bg-white/5 hover:bg-white/10 border-white/10'
                   }`}
                   title={t("Roll panorama 180° horizontally to inspect seam alignment down the center")}
                 >
-                  <RotateCw className="w-3.5 h-3.5 text-amber-400" />
+                  <RotateCw className={`w-3.5 h-3.5 ${isRolled180 ? 'text-zinc-950' : 'text-zinc-400'}`} />
                   <span>{t("Inspect seam (180° roll)")}</span>
                 </button>
               </div>
@@ -1924,8 +1884,13 @@ export function GeneratorTab({
               type="button"
               disabled={isGenerating}
               onClick={() => { if (!requireAccountForExport()) setIsShareOpen(true); }}
-              className="glass-card p-3.5 rounded-2xl text-left cursor-pointer hover:border-teal-400/50 transition-all"
+              className="glass-card p-3.5 rounded-2xl text-left cursor-pointer group hover:border-teal-400/50 transition-all"
             >
+              <div className="flex items-center justify-between mb-2 text-teal-300 group-hover:text-teal-200">
+                <div className="p-1.5 bg-teal-500/15 rounded-lg group-hover:scale-110 transition-transform">
+                  <Globe2 className="w-4 h-4" />
+                </div>
+              </div>
               <div className="text-xs font-bold text-white">{t('Share panorama')}</div>
             </button>
           </div>
@@ -2106,59 +2071,6 @@ export function GeneratorTab({
         onSeePlans={() => { setIsUpgradeOpen(false); onNavigateTab('pricing'); }}
       />
 
-      {/* Mobile Sticky Generation Bar */}
-      <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#030e20]/95 backdrop-blur-xl border-t border-cyan-500/30 p-2.5 px-4 shadow-[0_-8px_30px_rgba(0,0,0,0.8)] flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          {currentPanoramaUrl && currentPanoramaUrl !== coastalCover ? (
-            <button
-              type="button"
-              onClick={() => {
-                document.getElementById('studio-preview')?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="px-2.5 py-1.5 rounded-lg bg-teal-500/15 border border-teal-400/40 text-teal-300 text-[11px] font-bold flex items-center gap-1 active:scale-95 cursor-pointer"
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span>{t("360° preview")}</span>
-            </button>
-          ) : (
-            <div className="flex items-center gap-1.5 text-xs text-cyan-300 font-mono font-bold bg-cyan-950/60 px-2.5 py-1.5 rounded-xl border border-cyan-500/20">
-              <Coins className="w-3.5 h-3.5 text-amber-400" />
-              <span>{creditsCost} {t("credits")}</span>
-            </div>
-          )}
-        </div>
-
-        <button
-          type="button"
-          disabled={isGenerating}
-          onClick={() => {
-            if (!prompt.trim()) {
-              const input = document.getElementById('prompt-input');
-              input?.focus({ preventScroll: true });
-              input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              return;
-            }
-            handleGenerate();
-          }}
-          className={`px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all shadow-md ${
-            isGenerating
-              ? 'bg-cyan-950/60 border border-cyan-500/30 text-cyan-400'
-              : 'shimmer-btn bg-gradient-to-r from-cyan-400 via-teal-300 to-blue-500 text-slate-950 shadow-cyan-400/30'
-          }`}
-        >
-          {isGenerating ? (
-            <>
-              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-              <span>{t("Generating —")}</span>
-            </>
-          ) : (
-            <>
-              <Sparkles className="w-3.5 h-3.5 fill-current" />
-              <span>{prompt.trim() ? `${t("Generate (")}${creditsCost} ${t("Credits)")}` : t("Start creating")}</span>
-            </>
-          )}
-        </button>
-      </div>
     </div>
   );
 }

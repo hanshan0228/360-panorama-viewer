@@ -124,7 +124,11 @@ export default defineConfig({
             ),
             tags: [...tags,
               { tag: 'style', children: fallbackStyles, injectTo: 'head' },
-              { tag: 'script', children: "document.documentElement.classList.add('app-booting');", injectTo: 'head-prepend' },
+              {
+                tag: 'script',
+                children: "document.documentElement.classList.add('app-booting');window.addEventListener('error',function(e){var el=e&&e.target;if(el&&el.tagName==='SCRIPT'){if(!el.src||el.src.indexOf(location.origin+'/assets/')===-1)return;if(el.src.indexOf('r=1')===-1){var n=document.createElement('script');n.type='module';n.src=el.src+(el.src.indexOf('?')===-1?'?r=1':'&r=1');document.head.appendChild(n);return;}}var s=document.querySelector('[data-app-startup] p');var t=e&&(e.message||(el&&el.tagName==='SCRIPT'&&el.src));if(s&&t)s.textContent='Load error: '+t;},true);window.addEventListener('unhandledrejection',function(e){var s=document.querySelector('[data-app-startup] p');var r=e&&e.reason;if(s&&r)s.textContent='Load error: '+(r.message||r);});",
+                injectTo: 'head-prepend',
+              },
             ],
           };
         },
@@ -134,10 +138,14 @@ export default defineConfig({
     tailwindcss(),
   ],
   build: {
+    modulePreload: { polyfill: false },
     rollupOptions: {
       input: getHtmlInputs(),
       output: {
         manualChunks(id) {
+          if (id.includes('/src/utils/analytics')) {
+            return 'app-events';
+          }
           if (id.includes('node_modules/three')) {
             return 'vendor-three';
           }

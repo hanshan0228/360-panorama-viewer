@@ -4,49 +4,79 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Terms of Service | 360 Panorama Viewer</title>
-  <meta name="description" content="Terms of service, credit usage, subscription renewal, refund rules, and acceptable use for 360 Panorama Viewer.">
+  <meta name="description" content="Terms of service, AI model disclosure, acceptable use policy, content moderation, warranty disclaimers, limitation of liability, and billing rules for 360 Panorama Viewer.">
   <link rel="canonical" href="https://360panoramaviewer.com/terms/">
   <style>
     :root { color-scheme: dark; font: 17px/1.65 system-ui, sans-serif; background: #040c1a; color: #e0f2fe; }
     body { max-width: 48rem; margin: auto; padding: 2rem 1.25rem; overflow-wrap: anywhere; }
     a { color: #67e8f9; } a:focus-visible { outline: 2px solid; outline-offset: 4px; }
-    h1, h2 { line-height: 1.3; } li { margin-block: .75rem; }
+    h1, h2, h3 { line-height: 1.3; } li { margin-block: .65rem; }
   </style>
 </head>
 <body>
   <nav><a href="/">360 Panorama Viewer</a></nav>
   <main>
     <h1>Terms of Service</h1>
-    <p>Last updated: October 2026. By accessing or using 360 Panorama Viewer, you agree to these Terms of Service. If you do not agree, do not use the service.</p>
+    <p>Last updated: November 2026. By accessing or using 360 Panorama Viewer (<code>https://360panoramaviewer.com/</code>), you agree to be bound by these Terms of Service. If you do not agree, do not use the service.</p>
 
-    <h2>1. Service Overview & Privacy Boundaries</h2>
-    <p>360 Panorama Viewer provides browser-based spherical panorama viewing, conversion tools (including equirectangular to cubemap and globe projection), and AI-assisted panorama generation.</p>
+    <h2>1. Service Overview &amp; Privacy Boundaries</h2>
+    <p>360 Panorama Viewer provides browser-based spherical panorama viewing, conversion tools (including equirectangular to cubemap and 3D globe projection), and AI-assisted panorama generation.</p>
     <ul>
       <li><strong>Client-Side Tools:</strong> The standard 360 viewer, cubemap slicer, and metadata injector run locally in your web browser. Your local image files are rendered in client memory and are never uploaded to our servers.</li>
-      <li><strong>AI Generation Studio:</strong> When you generate a panorama, your text prompt and optional reference images are transmitted to our model execution backend solely to produce the requested equirectangular image.</li>
+      <li><strong>AI Generation Studio:</strong> When you generate a panorama, your text prompt and optional reference images are screened for content safety and then transmitted to our configured AI model providers solely to produce the requested equirectangular image.</li>
     </ul>
 
-    <h2>2. Accounts & Starter Credits</h2>
+    <h2>2. Underlying AI Models Disclosure</h2>
+    <p>Our AI generation features route prompts through third-party foundation models transparently:</p>
+    <ul>
+      <li><strong>Image Generation Models:</strong> OpenAI GPT Image (<code>gpt-image-2.5</code>) and Google Gemini Image (<code>gemini-3.1-flash-image-preview</code> / Nano Banana).</li>
+      <li><strong>Automated Quality Evaluation:</strong> Google Gemini (<code>gemini-3-flash</code>) is used for server-side geometric and equirectangular seam quality verification.</li>
+    </ul>
+
+    <h2>3. Accounts &amp; Starter Credits</h2>
     <p>Guests may view local images and test procedural demos without an account. Access to AI generation requires registering a permanent account with a valid email address and completing email verification. Verified accounts receive starter credits. We reserve the right to limit automated registrations and abuse through security challenges.</p>
 
-    <h2>3. Subscriptions, Billing & Renewal</h2>
-    <p>Additional generation credits and plans (such as Pro and Studio) are billed through PayPal as described on our pricing page:</p>
+    <h2>4. Subscriptions, Billing, Credits &amp; Refund Policy</h2>
+    <p>Additional generation credits and plans (Pro Creator and Studio &amp; Enterprise, or One-Time Credit Packs) are processed through Waffo Global Checkout (our online reseller and Merchant of Record, Waffo.com Limited) or PayPal, as selected during checkout:</p>
     <ul>
       <li>Subscriptions automatically renew at the disclosed monthly or annual price until cancelled.</li>
-      <li>You can cancel recurring payments at any time before your next billing date from your account dashboard or directly through PayPal Automatic Payments.</li>
+      <li>You can cancel recurring payments at any time before your next billing date from your account dashboard, Waffo Customer Portal, or PayPal Automatic Payments.</li>
       <li>Cancelling a subscription prevents future recurring charges. Unused credits purchased during an active billing cycle remain available in your account.</li>
+      <li>Credits are deducted when an AI generation job starts. If a generation fails quality checks or times out without delivering a usable image, deducted credits are automatically returned to your balance.</li>
+      <li>For billing discrepancies, duplicate charges, or uncompensated technical failures, email <a href="mailto:support@360panoramaviewer.com">support@360panoramaviewer.com</a> within 14 days of the charge with your transaction details.</li>
     </ul>
 
-    <h2>4. Credits, Deductions & Refund Policy</h2>
-    <p>Credits are deducted when an AI generation job starts. If a generation fails or times out without delivering an image, the deducted credits are automatically credited back to your account balance.</p>
-    <p>If you encounter a billing discrepancy, duplicate charge, or technical service failure that was not automatically compensated, contact <a href="mailto:support@360panoramaviewer.com">support@360panoramaviewer.com</a> within 14 days of the charge with your transaction details for investigation and resolution.</p>
+    <h2>5. Acceptable Use Policy (AIGC Content Standards)</h2>
+    <p>You retain ownership of images you view or convert locally, and hold commercial usage rights for lawful panoramas generated using paid credits. However, you must not use 360 Panorama Viewer or any AI generation feature to create, upload, request, or distribute prohibited content.</p>
 
-    <h2>5. Commercial Rights & Acceptable Use</h2>
-    <p>You retain full ownership of the images you view or convert locally. Panoramas generated using your paid credits may be used for commercial and non-commercial projects, including video games, architecture visualizations, 3D environments, and virtual tours.</p>
-    <p>You agree not to use the service to generate, upload, or share unlawful, sexually explicit, abusive, or infringing content. Accounts violating acceptable use policies may be suspended.</p>
+    <h3>5.1 Prohibited Content Categories</h3>
+    <ul>
+      <li><strong>Sexually Explicit / NSFW Content:</strong> Pornography, sexually explicit imagery, non-consensual sexual content, or erotic depictions.</li>
+      <li><strong>Violence &amp; Gore:</strong> Graphic violence, gore, self-harm encouragement, torture, or depictions of real-world brutality and terrorism.</li>
+      <li><strong>Hate Speech &amp; Harassment:</strong> Content promoting hatred, violence, discrimination, slurs, or dehumanization based on race, ethnicity, religion, gender, sexual orientation, disability, or national origin, as well as targeted harassment or bullying.</li>
+      <li><strong>Child Sexual Abuse Material (CSAM) &amp; Child Exploitation:</strong> Zero tolerance for any sexualization, exploitation, grooming, or endangerment involving minors, whether realistic or stylized.</li>
+      <li><strong>Deepfakes &amp; Impersonation:</strong> Non-consensual likeness generation, deceptive deepfakes, identity fraud, or impersonation of real individuals without verifiable consent.</li>
+      <li><strong>Copyright, Trademark &amp; IP Infringement:</strong> Generating, reproducing, or sharing material that infringes copyrights, trademarks, publicity rights, or trade secrets of third parties.</li>
+    </ul>
 
-    <h2>6. Support & Contact</h2>
-    <p>For questions regarding these terms, subscriptions, or account assistance, please email <a href="mailto:support@360panoramaviewer.com">support@360panoramaviewer.com</a>.</p>
+    <h3>5.2 Platform Content Moderation Mechanism</h3>
+    <ul>
+      <li><strong>Pre-Generation Automated Prompt Screening:</strong> Before any AI generation request reaches an underlying model, the user prompt is automatically screened using the Waffo Content Safety API (<code>scan-prompt</code>). Only prompts explicitly returned as <code>allow</code> proceed to generation; blocked or flagged prompts are rejected immediately without model execution or credit deduction.</li>
+      <li><strong>Post-Generation Verification &amp; Audit:</strong> Generated outputs undergo automated review checks, and user-reported shares or works are manually inspected by moderators.</li>
+    </ul>
+
+    <h3>5.3 User Reporting Channel &amp; SLA</h3>
+    <p>If you encounter any generated panorama, shared link, or prompt abuse that violates these standards, please report it immediately by emailing <a href="mailto:support@360panoramaviewer.com">support@360panoramaviewer.com</a> with the share URL or relevant details. All abuse reports are acknowledged and reviewed within <strong>24 hours</strong>; reports involving CSAM or illegal content are prioritized for immediate removal and escalation.</p>
+
+    <h3>5.4 Enforcement Actions</h3>
+    <p>Violations of our Acceptable Use Policy may result in immediate enforcement actions at our discretion, including permanent suspension or termination of the offending account, forfeiture and clearing of any remaining account credits without refund, immediate deletion or disabling of generated images and public share links, and reporting of illegal activity (including CSAM) to relevant authorities.</p>
+
+    <h2>6. Disclaimers &amp; Limitation of Liability</h2>
+    <p><strong>As-Is Service:</strong> 360 Panorama Viewer and all tools, exports, and AI-generated outputs are provided on an <strong>"AS IS"</strong> and <strong>"AS AVAILABLE"</strong> basis without warranties of any kind, whether express, implied, or statutory, including implied warranties of merchantability, fitness for a particular purpose, title, non-infringement, uninterrupted availability, or error-free operation. You assume sole responsibility for reviewing, exporting, and using generated imagery.</p>
+    <p><strong>Limitation of Liability:</strong> To the maximum extent permitted by applicable law, 360 Panorama Viewer and its operators, affiliates, and payment partners shall not be liable for any indirect, incidental, special, consequential, or punitive damages, or loss of profits, data, or goodwill arising from your use of or inability to use the service. Our aggregate cumulative liability for any claim relating to the service shall not exceed the greater of the total fees you paid to us in the twelve (12) months preceding the claim or USD $100.</p>
+
+    <h2>7. Support &amp; Contact</h2>
+    <p>For terms inquiries, abuse reports, subscription help, or refunds, please contact <a href="mailto:support@360panoramaviewer.com">support@360panoramaviewer.com</a>.</p>
   </main>
 </body>
 </html>

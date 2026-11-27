@@ -132,7 +132,7 @@ async function settle(db, id, {
 }) {
   if (!['passed', 'failed', 'unavailable'].includes(status)) throw new Error('Invalid terminal review status');
   const writes = [];
-  if (status !== 'passed') {
+  if (status === 'failed') {
     writes.push(db.prepare(`UPDATE users SET credits_balance = credits_balance +
       (SELECT cost FROM panorama_quality_reviews WHERE id = ? AND refunded = 0
         AND status IN ('generating','queued','reviewing'))
@@ -141,7 +141,7 @@ async function settle(db, id, {
   }
   writes.push(db.prepare(`UPDATE panorama_quality_reviews SET
     status = ?, issues = ?, explanation = ?, review_model = ?, completed_at = ?, updated_at = ?,
-    lease_until = NULL, refunded = CASE WHEN ? = 'passed' THEN refunded ELSE 1 END
+    lease_until = NULL, refunded = CASE WHEN ? = 'failed' THEN 1 ELSE refunded END
     WHERE id = ? AND status IN ('generating','queued','reviewing')`)
     .bind(status, JSON.stringify([...new Set(issues)].slice(0, 8)), String(explanation).slice(0, 1000),
       String(reviewModel).slice(0, 128), now, now, status, id));

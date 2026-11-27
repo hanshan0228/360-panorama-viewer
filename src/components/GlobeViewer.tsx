@@ -2,20 +2,23 @@ import { useTranslation } from '../utils/i18n';
 import { landingMessages } from '../utils/landingTranslations';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { RotateCw, Sun, Pause, Play, Maximize, Minimize, ZoomIn, ZoomOut } from 'lucide-react';
+import { RotateCw, Sun, Pause, Play, Maximize, Minimize, ZoomIn, ZoomOut, Download, Grid } from 'lucide-react';
 
 interface GlobeViewerProps {
   textureUrl: string;
+  bumpMapUrl?: string;
   className?: string;
 }
 
-export function GlobeViewer({ textureUrl, className = '' }: GlobeViewerProps) {
+export function GlobeViewer({ textureUrl, bumpMapUrl, className = '' }: GlobeViewerProps) {
   const t = useTranslation(landingMessages);
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const distanceRef = useRef(320);
   const globeMeshRef = useRef<THREE.Mesh | null>(null);
+  const graticuleRef = useRef<THREE.Group | null>(null);
   const animFrameIdRef = useRef<number | null>(null);
 
   const [isRotating, setIsRotating] = useState(true);
@@ -23,7 +26,16 @@ export function GlobeViewer({ textureUrl, className = '' }: GlobeViewerProps) {
   const [rotationSpeed, setRotationSpeed] = useState(0.005);
   const rotationSpeedRef = useRef(rotationSpeed);
   const [wireframe, setWireframe] = useState(false);
+  const [showGrid, setShowGrid] = useState(false);
+  const showGridRef = useRef(showGrid);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    showGridRef.current = showGrid;
+    if (graticuleRef.current) {
+      graticuleRef.current.visible = showGrid;
+    }
+  }, [showGrid]);
 
   useEffect(() => {
     isRotatingRef.current = isRotating;
@@ -51,6 +63,7 @@ export function GlobeViewer({ textureUrl, className = '' }: GlobeViewerProps) {
     const height = container.clientHeight || 500;
 
     const scene = new THREE.Scene();
+    sceneRef.current = scene;
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
     camera.position.set(0, 0, distanceRef.current);
     cameraRef.current = camera;
@@ -74,9 +87,12 @@ export function GlobeViewer({ textureUrl, className = '' }: GlobeViewerProps) {
     const textureLoader = new THREE.TextureLoader();
     const texture = textureLoader.load(textureUrl);
     texture.colorSpace = THREE.SRGBColorSpace;
+    const bumpTexture = bumpMapUrl ? textureLoader.load(bumpMapUrl) : null;
 
     const material = new THREE.MeshStandardMaterial({
       map: texture,
+      bumpMap: bumpTexture,
+      bumpScale: bumpTexture ? 4.5 : 0,
       roughness: 0.6,
       metalness: 0.1,
       wireframe: wireframe,
@@ -85,6 +101,51 @@ export function GlobeViewer({ textureUrl, className = '' }: GlobeViewerProps) {
     const globe = new THREE.Mesh(geometry, material);
     scene.add(globe);
     globeMeshRef.current = globe;
+
+    // Latitude / Longitude Graticule Overlay
+    const graticuleGroup = new THREE.Group();
+    const gridRadius = 100.35;
+    const gridPoints: number[] = [];
+    const equatorPoints: number[] = [];
+    // Meridians every 15 degrees
+    for (let lon = 0; lon < 360; lon += 15) {
+      const phi = (lon * Math.PI) / 180;
+      for (let lat = -90; lat < 90; lat += 5) {
+        const t1 = ((90 - lat) * Math.PI) / 180;
+        const t2 = ((90 - (lat + 5)) * Math.PI) / 180;
+        gridPoints.push(
+          gridRadius * Math.sin(t1) * Math.cos(phi), gridRadius * Math.cos(t1), gridRadius * Math.sin(t1) * Math.sin(phi),
+          gridRadius * Math.sin(t2) * Math.cos(phi), gridRadius * Math.cos(t2), gridRadius * Math.sin(t2) * Math.sin(phi),
+        );
+      }
+    }
+    // Parallels every 15 degrees
+    for (let lat = -75; lat <= 75; lat += 15) {
+      const theta = ((90 - lat) * Math.PI) / 180;
+      const target = lat === 0 ? equatorPoints : gridPoints;
+      for (let lon = 0; lon < 360; lon += 5) {
+        const p1 = (lon * Math.PI) / 180;
+        const p2 = ((lon + 5) * Math.PI) / 180;
+        target.push(
+          gridRadius * Math.sin(theta) * Math.cos(p1), gridRadius * Math.cos(theta), gridRadius * Math.sin(theta) * Math.sin(p1),
+          gridRadius * Math.sin(theta) * Math.cos(p2), gridRadius * Math.cos(theta), gridRadius * Math.sin(theta) * Math.sin(p2),
+        );
+      }
+    }
+    const gridGeo = new THREE.BufferGeometry();
+    gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(gridPoints, 3));
+    const gridMat = new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.35 });
+    const gridLines = new THREE.LineSegments(gridGeo, gridMat);
+
+    const eqGeo = new THREE.BufferGeometry();
+    eqGeo.setAttribute('position', new THREE.Float32BufferAttribute(equatorPoints, 3));
+    const eqMat = new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.75 });
+    const eqLines = new THREE.LineSegments(eqGeo, eqMat);
+
+    graticuleGroup.add(gridLines, eqLines);
+    graticuleGroup.visible = showGridRef.current;
+    globe.add(graticuleGroup);
+    graticuleRef.current = graticuleGroup;
 
     // Atmosphere Glow Mesh
     const atmosGeo = new THREE.SphereGeometry(103, 48, 48);
@@ -136,14 +197,21 @@ export function GlobeViewer({ textureUrl, className = '' }: GlobeViewerProps) {
       }
       geometry.dispose();
       material.dispose();
+      gridGeo.dispose();
+      gridMat.dispose();
+      eqGeo.dispose();
+      eqMat.dispose();
       atmosGeo.dispose();
       atmosMat.dispose();
       texture.dispose();
+      bumpTexture?.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       cameraRef.current = null;
+      sceneRef.current = null;
+      graticuleRef.current = null;
     };
-  }, [textureUrl, wireframe]);
+  }, [textureUrl, bumpMapUrl, wireframe]);
 
   // Pointer drag controls
   const handlePointerDown = (e: React.PointerEvent) => {
@@ -167,6 +235,19 @@ export function GlobeViewer({ textureUrl, className = '' }: GlobeViewerProps) {
 
   const handlePointerUp = () => {
     isDraggingRef.current = false;
+  };
+
+  const handleExportPng = () => {
+    const renderer = rendererRef.current;
+    const scene = sceneRef.current;
+    const camera = cameraRef.current;
+    if (!renderer || !scene || !camera) return;
+    renderer.render(scene, camera);
+    const dataUrl = renderer.domElement.toDataURL('image/png');
+    const link = document.createElement('a');
+    link.download = 'map-to-globe.png';
+    link.href = dataUrl;
+    link.click();
   };
 
   const handleToggleFullscreen = () => {
@@ -228,6 +309,28 @@ export function GlobeViewer({ textureUrl, className = '' }: GlobeViewerProps) {
         >
           <Sun className="w-3.5 h-3.5" />
           <span>{wireframe ? t("Solid Surface") : t("Wireframe")}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowGrid((p) => !p)}
+          className={`px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1 transition-colors ${
+            showGrid ? 'bg-cyan-400 text-slate-950 font-bold shadow-md shadow-cyan-500/30' : 'hover:bg-slate-800 text-slate-300'
+          }`}
+          title={t("Toggle latitude / longitude grid")}
+        >
+          <Grid className="w-3.5 h-3.5" />
+          <span>{t("Lat/Lon Grid")}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleExportPng}
+          className="px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors"
+          title={t("Export transparent PNG snapshot")}
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span>{t("Export PNG")}</span>
         </button>
 
         <button

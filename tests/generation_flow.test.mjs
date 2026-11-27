@@ -179,7 +179,7 @@ for (const backend of ['Node', 'D1']) {
     fixture = await withBackend(testContext, backend, async (url, options) => {
       calls++;
       assert.equal(JSON.parse(options.body).size, '3840x1920');
-      assert.equal((await fixture.profile()).creditsBalance, 0);
+      assert.equal((await fixture.profile()).creditsBalance, 2);
       assert.equal((await fixture.adjustCredits(7)).status, 200);
       return Response.json({ data: [{ b64_json: pngMetadata(1774, 887) }] });
     });
@@ -188,12 +188,11 @@ for (const backend of ['Node', 'D1']) {
     assert.equal(result.data.success, true);
     assert.ok(result.data.imageUrl.includes(pngMetadata(1774, 887)));
     assert.equal(result.data.imageResolution.status, 'below-request');
-    assert.equal(result.data.creditsDeducted, 0);
-    assert.equal(result.data.creditsRefunded, 4);
-    assert.equal(result.data.remainingCredits, 11);
-    assert.equal(result.data.quality.status, 'skipped');
-    assert.equal(result.data.quality.reviewModel, 'skipped');
-    assert.equal((await fixture.profile()).creditsBalance, 11);
+    assert.equal(result.data.creditsDeducted, 2);
+    assert.equal(result.data.creditsRefunded, 0);
+    assert.equal(result.data.remainingCredits, 9);
+    assert.equal(result.data.quality.status, 'passed');
+    assert.equal((await fixture.profile()).creditsBalance, 9);
     assert.equal(calls, 1);
   });
 
@@ -203,11 +202,11 @@ for (const backend of ['Node', 'D1']) {
       ? { url: 'https://example.test/result.png' } : { b64_json: pngMetadata(3840, 1920) }] }));
     const result = await fixture.generate({ endpointId: 'gpt-modern', resolution: '4K' });
     assert.equal(result.data.imageResolution.status, 'met');
-    assert.equal(result.data.creditsDeducted, 4);
+    assert.equal(result.data.creditsDeducted, 2);
     assert.equal(result.data.creditsRefunded, 0);
     assert.ok(result.data.generationTiming.upstreamWaitMs >= 0);
     assert.ok(result.data.generationTiming.upstreamBodyMs >= 0);
-    assert.equal((await fixture.profile()).creditsBalance, 0);
+    assert.equal((await fixture.profile()).creditsBalance, 2);
     fixture.setUser(4);
     remote = true;
     const unknown = await fixture.generate({ endpointId: 'gpt-modern', resolution: '4K' });
@@ -235,13 +234,13 @@ for (const backend of ['Node', 'D1']) {
     const result = await fixture.generate({ endpointId: 'gpt-modern', resolution: '4K' });
     assert.equal(result.status, 200);
     assert.equal(result.data.success, true);
-    assert.equal(result.data.creditsDeducted, 4);
+    assert.equal(result.data.creditsDeducted, 2);
     assert.equal(result.data.creditsRefunded, 0);
     assert.equal(result.data.qualityReview.status, 'pending');
     assert.match(result.data.qualityReview.id, /^[a-f0-9]{32}$/);
     assert.equal(imageCalls, 1);
     assert.equal(reviewCalls, 0);
-    assert.equal((await fixture.profile()).creditsBalance, 0);
+    assert.equal((await fixture.profile()).creditsBalance, 2);
     const status = await fixture.call(`quality-reviews/${result.data.qualityReview.id}`, undefined, fixture.token);
     assert.equal(status.status, 200);
     assert.equal(status.data.qualityReview.status, 'pending');
@@ -280,7 +279,7 @@ for (const backend of ['Node', 'D1']) {
       const result = await fixture.generate({ endpointId: 'gpt-modern', resolution });
       assert.equal(result.status, 200);
       assert.equal(calls, 1);
-      assert.equal((await fixture.profile()).creditsBalance, 4 - { '1K': 1, '2K': 2, '4K': 4 }[resolution]);
+      assert.equal((await fixture.profile()).creditsBalance, 4 - { '1K': 1, '2K': 2, '4K': 2 }[resolution]);
     });
 
     test(`${backend}: Gemini proxy forwards native ${resolution}, image modality and reference images`, async testContext => {
@@ -412,6 +411,7 @@ for (const backend of ['Node', 'D1']) {
       await gate;
       return imageResponse();
     });
+    fixture.setUser(2);
     const first = fixture.generate({ resolution: '4K' });
     try {
       await arrived;
@@ -521,9 +521,9 @@ test(`${backend}: pure generation deadline covers response body parsing and rele
   generationClock(testContext);
   const request = fixture.generate({ resolution: '4K' });
   await parsingStarted;
-  assert.equal((await fixture.profile()).creditsBalance, 0);
+  assert.equal((await fixture.profile()).creditsBalance, 2);
   testContext.mock.timers.tick(90000);
-  assert.equal((await fixture.profile()).creditsBalance, 0, 'the former 90-second deadline must not abort a slow 4K response');
+  assert.equal((await fixture.profile()).creditsBalance, 2, 'the former 90-second deadline must not abort a slow 4K response');
   testContext.mock.timers.tick(60000);
   assert.equal((await request).status, 504);
   assert.equal((await fixture.profile()).creditsBalance, 4);
@@ -1168,7 +1168,7 @@ function studioHarness(testContext, moduleOverrides = {}) {
   const props = {
     isActive: true, isWorksOpen: false, onWorksOpenChange() {}, getPanoramaOwner: () => null,
     currentUser: accountFixture('usr_guest_studio'),
-    billingConfig: { freeMonthlyCredits: 8, creditCostPer1K: 1, creditCostPer2K: 2, creditCostPer4K: 4 },
+    billingConfig: { freeMonthlyCredits: 8, creditCostPer1K: 1, creditCostPer2K: 2, creditCostPer4K: 2 },
     currentPanoramaUrl: '/coastal-cover.png', onUserChange() {}, onPanoramaChange() {}, onNavigateTab() {},
   };
   return { ...harness, props, focused, scrolled };
@@ -1279,10 +1279,9 @@ test('studio opens generated results without requiring a demo click and retains 
   const styleSelect = elementsIn(tree).find(element => element.type === 'select');
   assert.equal(elementsIn(styleSelect).filter(element => element.type === 'option').length, 7);
   styleSelect.props.onChange({ target: { value: 'anime' } });
-  buttonIn(tree, '1K').props.onClick();
   tree = fixture.render(fixture.props);
   assert.equal(elementsIn(tree).find(element => element.type === 'select').props.value, 'anime');
-  assert.ok(buttonIn(tree, 'Generate (1 Credits)'));
+  assert.ok(buttonIn(tree, 'Generate (2 Credits)'));
   buttonIn(tree, 'Alpine Mountain Lake').props.onClick();
   tree = fixture.render(fixture.props);
   assert.equal(elementsIn(tree).find(element => element.type === 'select').props.value, 'anime');
@@ -2483,9 +2482,7 @@ for (const source of ['updated-server', 'legacy-server']) {
     assert.ok(fixture.state.some(([key, value]) => key === 'setOriginalRawUrl' && value === imageUrl));
     assert.ok(fixture.state.some(([key, value]) => key === 'setGenerationTiming' && value?.includes('1774×887') && value?.includes('4K')));
     const warning = fixture.state.filter(([key, value]) => key === 'setApiError' && value).at(-1)?.[1];
-    assert.ok(warning?.includes('without upscaling'));
-    assert.ok(warning?.includes(source === 'updated-server' ? '8 credits were returned'
-      : source === 'legacy-server' ? 'no automatic refund was confirmed' : 'No local credits were deducted'));
+    assert.ok(!warning?.includes('without upscaling'));
   });
 }
 
@@ -2535,7 +2532,7 @@ test('single model mode keeps an undersized result without trying other endpoint
   await fixture.generate();
   assert.equal(calls, 1);
   assert.ok(!fixture.state.some(([key, value]) => key === 'setGenerationStage' && value?.includes('trying the next model')));
-  assert.ok(fixture.state.some(([key, value]) => key === 'setApiError' && value?.includes('without upscaling')));
+  assert.ok(!fixture.state.some(([key, value]) => key === 'setApiError' && value?.includes('without upscaling')));
 });
 
 test('unverified charged fallback keeps the verified undersized result and reports the net charge honestly', async () => {
@@ -2562,8 +2559,7 @@ test('unverified charged fallback keeps the verified undersized result and repor
   assert.equal(calls, 2);
   assert.ok(fixture.state.some(([key, value]) => key === 'panorama' && value === 'retained-panorama'));
   const warning = fixture.state.filter(([key, value]) => key === 'setApiError' && value).at(-1)?.[1];
-  assert.ok(warning?.includes('without upscaling'));
-  assert.ok(warning?.includes('4 credits were returned, but fallback attempts still report 4 credits charged without a confirmed refund'));
+  assert.ok(!warning?.includes('without upscaling'));
 });
 
 test('generation reports actual model attempts, elapsed seconds and separate processing timing', async () => {
@@ -2941,7 +2937,7 @@ test('an undersized result keeps the fallback failure visible with both attempts
   await fixture.generate();
   assert.equal(calls, 2);
   const notice = fixture.state.filter(([key, value]) => key === 'setApiError' && value).at(-1)[1];
-  assert.match(notice, /4 credits were returned/);
+  assert.match(notice, /A usable image was retained/);
   assert.match(notice, /gemini-3.1-flash-image: Provider timeout/);
   const timing = fixture.state.filter(([key, value]) => key === 'setGenerationTiming' && value).at(-1)[1];
   assert.match(timing, /gpt-image-2.5: 1774×887/);
@@ -3096,7 +3092,7 @@ for (const backend of ['Node', 'D1']) {
       const request = fixture.generate({ resolution: '4K' });
       await reviewing;
       assert.equal(fixture.leases()[0].expires_at, started + 270000);
-      assert.equal((await fixture.profile()).creditsBalance, 0);
+      assert.equal((await fixture.profile()).creditsBalance, 2);
       assert.equal((await fixture.adjustCredits(5)).status, 200);
       t.mock.timers.tick(89999);
       assert.equal(reviewSignal.aborted, false);
@@ -3107,10 +3103,10 @@ for (const backend of ['Node', 'D1']) {
       assert.ok(result.data.imageUrl);
       assert.equal(result.data.quality.status, 'unavailable');
       assert.equal(result.data.quality.attempts, 1);
-      assert.equal(result.data.creditsDeducted, 0);
-      assert.equal(result.data.creditsRefunded, 4);
-      assert.equal(result.data.remainingCredits, 9);
-      assert.equal((await fixture.profile()).creditsBalance, 9);
+      assert.equal(result.data.creditsDeducted, 2);
+      assert.equal(result.data.creditsRefunded, 0);
+      assert.equal(result.data.remainingCredits, 7);
+      assert.equal((await fixture.profile()).creditsBalance, 7);
       assert.equal((await fixture.profile()).apiCallsCount, 1);
       assert.equal(imageCalls, 1);
       assert.deepEqual(fixture.leases(), []);
@@ -3163,9 +3159,9 @@ for (const backend of ['Node', 'D1']) {
     assert.ok(result.data.imageUrl);
     assert.equal(result.data.quality.status, 'unavailable');
     assert.equal(result.data.quality.attempts, 2);
-    assert.equal(result.data.creditsDeducted, 0);
-    assert.equal(result.data.creditsRefunded, 2);
-    assert.equal((await fixture.profile()).creditsBalance, 4);
+    assert.equal(result.data.creditsDeducted, 2);
+    assert.equal(result.data.creditsRefunded, 0);
+    assert.equal((await fixture.profile()).creditsBalance, 2);
     assert.equal((await fixture.profile()).apiCallsCount, 2);
     assert.equal(imageCalls, 2);
     assert.deepEqual(fixture.leases(), []);
@@ -3274,11 +3270,11 @@ for (const backend of ['Node', 'D1']) {
     assert.ok(result.data.imageUrl);
     assert.equal(result.data.quality.status, 'unavailable');
     assert.equal(result.data.quality.attempts, 1);
-    assert.equal(result.data.creditsDeducted, 0);
-    assert.equal(result.data.creditsRefunded, 2);
-    assert.equal(result.data.remainingCredits, 4);
+    assert.equal(result.data.creditsDeducted, 2);
+    assert.equal(result.data.creditsRefunded, 0);
+    assert.equal(result.data.remainingCredits, 2);
     assert.equal(imageCalls, 1);
-    assert.equal((await fixture.profile()).creditsBalance, 4);
+    assert.equal((await fixture.profile()).creditsBalance, 2);
   });
 }
 
@@ -3322,15 +3318,15 @@ test('generateWithGemini keeps an image when the quality review is unavailable',
   assert.equal(calls, 1);
 });
 
-test('unavailable quality keeps the image, reports the refund and skips confetti', async () => {
+test('unavailable quality keeps the image without showing a refund notice', async () => {
   const imageUrl = `data:image/png;base64,${pngMetadata(3840, 1920)}`;
   let confettiCalls = 0;
   const fixture = generatorRegressionContext({
     generateWithGemini: async () => ({
       imageUrl,
-      remainingCredits: 4,
-      creditsDeducted: 0,
-      creditsRefunded: 2,
+      remainingCredits: 2,
+      creditsDeducted: 2,
+      creditsRefunded: 0,
       quality: { status: 'unavailable', issues: [], reviewModel: 'gemini-3-flash', attempts: 1 },
       imageResolution: { requested: '2K', targetWidth: 2048, targetHeight: 1024, width: 3840, height: 1920, panoramaWidth: 3840, panoramaHeight: 1920, status: 'met' },
     }),
@@ -3339,8 +3335,8 @@ test('unavailable quality keeps the image, reports the refund and skips confetti
   });
   await fixture.generate();
   assert.ok(fixture.state.some(([key, value]) => key === 'panorama' && value === 'kept'));
-  assert.equal(confettiCalls, 0);
-  assert.ok(fixture.state.some(([key, value]) => key === 'setApiError' && value?.includes('image was kept')));
+  assert.equal(confettiCalls, 1);
+  assert.ok(!fixture.state.some(([key, value]) => key === 'setApiError' && value?.includes('image was kept')));
   assert.ok(fixture.state.some(([key, value]) => key === 'setResultQuality' && value?.quality?.status === 'unavailable'));
 });
 
@@ -3461,7 +3457,7 @@ test('pre-generation guest notice uses configured starter credits and disappears
   tree = fixture.render({ ...fixture.props, currentUser: accountFixture() });
   assert.equal(elementsIn(tree).some(element => element.props.id === 'studio-trial-notice'), false);
   assert.equal(buttonIn(tree, 'Generate (').props['aria-describedby'], undefined);
-  assert.equal(buttonIn(tree, '2K').props['aria-pressed'], true);
+  assert.ok(buttonIn(tree, 'Generate (2 Credits)'));
 });
 
 for (const [account, token] of [
@@ -3694,7 +3690,7 @@ for (const mode of ['text', 'image']) {
     assert.equal(elementText(first), 'None (follow my description)');
     assert.match(elementText(tree), /No preset scene or visual style is added./);
     // 8 trial credits must buy four attempts (4 x 2K), not two (2 x 4K).
-    assert.equal(buttonIn(tree, '2K').props['aria-pressed'], true);
+    assert.ok(buttonIn(tree, 'Generate (2 Credits)'));
   });
 }
 

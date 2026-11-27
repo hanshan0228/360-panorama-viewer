@@ -172,8 +172,26 @@ function seoEffect() {
 test('mounted route metadata keeps new URLs independent and restores older routes', () => {
   const callback = seoEffect();
   const attributes = new Map();
+  const canonicalRoutes = {
+    viewer: '/360-panorama-viewer',
+    cubemap: '/cubemap-generator',
+    'landing-cubemap': '/cubemap-generator',
+    globe: '/photo-to-globe',
+    'landing-hdri': '/ai-hdri-generator',
+    'landing-skybox': '/skybox-generator',
+    'landing-photo360': '/photo-to-360-converter',
+    'landing-metadata': '/360-metadata-injector',
+    'landing-video': '/360-photo-to-video',
+    'landing-cube2eq': '/cubemap-to-equirectangular',
+    'landing-hdri-viewer': '/hdri-viewer',
+    'landing-text2pano': '/text-to-panorama-ai',
+    developers: '/developers',
+    showcase: '/showcase',
+    pricing: '/pricing',
+  };
   const document = { title: '', querySelector: selector => ({
     setAttribute: (name, value) => attributes.set(`${selector}:${name}`, value),
+    remove: () => {},
   }) };
   for (const [currentPath, activeTab, expectedTitle] of [
     ['/hdri-to-cubemap/', 'landing-hdri-viewer', 'HDRI to Cubemap Converter'],
@@ -182,10 +200,10 @@ test('mounted route metadata keeps new URLs independent and restores older route
     ['/hdri-viewer/', 'landing-hdri-viewer', 'HDRI Viewer'],
     ['/cubemap-generator/', 'landing-cubemap', 'Free Cubemap Generator'],
     ['/cubemap-generator/', 'cubemap', 'Free Cubemap Generator'],
-    ['/360-photo-to-video/', 'landing-video', '360° Photo to Video Generator'],
+    ['/360-photo-to-video/', 'landing-video', '360 Photo to Video Generator'],
     ['/', 'generator', '360 Panorama Viewer'],
   ]) {
-    evaluate(callback, { currentPath, activeTab, document })();
+    evaluate(callback, { currentPath, activeTab, document, canonicalRoutes })();
     const canonical = domain + (currentPath.endsWith('/') ? currentPath : currentPath + '/');
     assert.equal(attributes.get('link[rel="canonical"]:href'), canonical);
     assert.equal(attributes.get('meta[property="og:url"]:content'), canonical);
@@ -299,7 +317,7 @@ test('language regeneration preserves English pages and unchanged sitemap dates'
 test('new tool pages make no unbacked rating or percentage promises', () => {
   for (const slug of ['360-product-video-generator', 'hdri-to-cubemap']) {
     const html = read(slug + '/index.html');
-    const schema = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+    const schema = JSON.parse(html.match(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/)[1]);
     assert.ok(schema['@graph'].some(entity => entity['@type'] === 'SoftwareApplication'));
     assert.ok(schema['@graph'].every(entity => !entity.aggregateRating));
     assert.doesNotMatch(html, /(?:30|25)%/);
@@ -375,12 +393,13 @@ test('photo conversion static copy discloses generative and seam-blending limits
   assert.match(html, /not a measured property tour/);
 });
 
-test('globe guide describes its implemented glow and device screen capture', () => {
+test('globe guide describes its implemented glow and transparent PNG export', () => {
   for (const file of ['photo-to-globe/index.html', 'src/components/landing/PhotoToGlobePage.tsx']) {
     const source = read(file);
-    assert.match(source, /no dedicated snapshot export/);
+    assert.match(source, /Export PNG/);
     assert.doesNotMatch(source, /Fresnel|Rayleigh|high-resolution perspective snapshot/);
   }
+  assert.match(read('src/components/GlobeViewer.tsx'), /toDataURL\('image\/png'\)/);
 });
 
 test('about page, open-source repository and redirects expose clean crawlable links with valid schema', () => {

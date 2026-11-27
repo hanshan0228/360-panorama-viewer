@@ -42,8 +42,8 @@ export function PhotoToGlobePage({ currentPanoramaUrl, onNavigateTab, onLaunchSt
       text: 'Drag to orbit, scroll to zoom, change the rotation speed, and switch to wireframe mode to check how your projection stretches near the poles.',
     },
     {
-      title: 'Preview or share the result',
-      text: 'Explore the globe in the browser. To save an image of the globe, use your device\'s screen capture; the globe tool has no dedicated snapshot export.',
+      title: 'Preview or export the globe',
+      text: 'Click Export PNG in the globe controls to download a transparent-background image of your 3D planet, or toggle the Lat/Lon Grid to verify continent alignment.',
     },
   ];
 

@@ -253,7 +253,26 @@ export function HdriViewerPage({ cubemapMode = false, onNavigateTab, onPanoramaC
     { format: 'Six PNG cube faces', range: '8-bit sRGB, exposure applied', use: 'A visible skybox; check face order and orientation in your engine' },
   ];
 
-  const faqs = [
+  const cubemapFaqs = [
+    {
+      q: 'What face naming convention is used in the ZIP archive?',
+      a: 'The archive packages posx.png (Right +X), negx.png (Left -X), posy.png (Top +Y), negy.png (Bottom -Y), posz.png (Front +Z), and negz.png (Back -Z). Check your engine shader because some tools flip the vertical axis.',
+    },
+    {
+      q: 'Is my HDRI file kept private?',
+      a: 'Yes. Decoding, exposure adjustment, slicing, and ZIP packaging run in your browser. The HDRI is not sent to our servers.',
+    },
+    {
+      q: 'Can I convert a normal JPEG or PNG panorama into a cubemap?',
+      a: 'Yes. PNG, JPEG, and WEBP panoramas work as well as Radiance .hdr files. An 8-bit image is already tone mapped, so the exposure slider acts as a simple brightness adjustment.',
+    },
+    {
+      q: 'Does this tool also stitch a cubemap back into a panorama?',
+      a: 'No. This tool converts a 2:1 panorama into six cube faces. Use the Cubemap to Equirectangular converter for the reverse direction.',
+    },
+  ];
+
+  const faqs = cubemapMode ? cubemapFaqs : [
     {
       q: 'What exactly is a Radiance .hdr / HDRI file?',
       a: 'It is the Radiance RGBE picture format: every pixel stores four bytes — a shared exponent plus three mantissas — which lets one file hold both a dim interior and a sun disk thousands of times brighter. 360° environment versions of those files are called HDRIs, and 3D packages use them for image-based lighting so sky, sun and bounce colour all light the scene at once.',

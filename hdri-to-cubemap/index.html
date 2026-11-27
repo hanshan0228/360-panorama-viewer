@@ -116,26 +116,34 @@
             "mainEntity": [
               {
                 "@type": "Question",
-                "name": "Why do game engines use cubemaps instead of spherical HDRIs?",
+                "name": "What face naming convention is used in the ZIP archive?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "GPUs sample cubemap faces with simple vector directions, requiring significantly fewer trigonometric calculations than spherical coordinates. Cubemaps also prevent pole distortion artifacts."
+                  "text": "The archive packages posx.png (Right +X), negx.png (Left -X), posy.png (Top +Y), negy.png (Bottom -Y), posz.png (Front +Z), and negz.png (Back -Z). Check your engine shader because some tools flip the vertical axis."
                 }
               },
               {
                 "@type": "Question",
-                "name": "Are the exported cube faces compatible with Unity Skyboxes?",
+                "name": "Is my HDRI file kept private?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Yes. The downloaded archive provides posx, negx, posy, negy, posz, and negz PNG files that map 1:1 to Unity 6-sided Skybox shader slots."
+                  "text": "Yes. Decoding, exposure adjustment, slicing, and ZIP packaging run in your browser. The HDRI is not sent to our servers."
                 }
               },
               {
                 "@type": "Question",
-                "name": "Is the HDRI to Cubemap tool free?",
+                "name": "Can I convert a normal JPEG or PNG panorama into a cubemap?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Yes, 100% free with unlimited conversions and no account needed."
+                  "text": "Yes. PNG, JPEG, and WEBP panoramas work as well as Radiance .hdr files. An 8-bit image is already tone mapped, so the exposure slider acts as a simple brightness adjustment."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does this tool also stitch a cubemap back into a panorama?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. This tool converts a 2:1 panorama into six cube faces. Use the Cubemap to Equirectangular converter for the reverse direction."
                 }
               }
             ]
@@ -183,13 +191,13 @@
         <section>
           <h2>Frequently Asked Questions</h2>
           <h3>What face naming convention is used in the ZIP archive?</h3>
-          <p>The archive packages posx.png (Right +X), negx.png (Left -X), posy.png (Top +Y), negy.png (Bottom -Y), posz.png (Front +Z), and negz.png (Back -Z).</p>
+          <p>The archive packages posx.png (Right +X), negx.png (Left -X), posy.png (Top +Y), negy.png (Bottom -Y), posz.png (Front +Z), and negz.png (Back -Z). Check your engine shader because some tools flip the vertical axis.</p>
           <h3>Is my HDRI file kept private?</h3>
-          <p>Yes. The entire projection pipeline executes locally in your browser memory using the Radiance decoder and HTML5 Canvas. Your 3D assets never leave your workstation.</p>
+          <p>Yes. Decoding, exposure adjustment, slicing, and ZIP packaging run in your browser. The HDRI is not sent to our servers.</p>
           <h3>Can I convert a normal JPEG or PNG panorama into a cubemap?</h3>
-          <p>Yes. PNG, JPEG and WEBP panoramas are accepted alongside Radiance .hdr files. Radiance decoding is the part that needs a special pipeline; an 8-bit panorama is already tone mapped, so it slices straight through with the exposure slider acting as a simple brightness offset.</p>
+          <p>Yes. PNG, JPEG, and WEBP panoramas work as well as Radiance .hdr files. An 8-bit image is already tone mapped, so the exposure slider acts as a simple brightness adjustment.</p>
           <h3>Does this tool also stitch a cubemap back into a panorama?</h3>
-          <p>No — the conversion here is one-way. Six faces back into a single 2:1 equirectangular image is a separate tool: <a href="/cubemap-to-equirectangular/">Cubemap to Equirectangular</a>.</p>
+          <p>No. This tool converts a 2:1 panorama into six cube faces. Use the Cubemap to Equirectangular converter for the reverse direction.</p>
         </section>
         <section>
           <h2>Related 360° Panorama &amp; Game Tools</h2>

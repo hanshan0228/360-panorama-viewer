@@ -67,9 +67,10 @@
     </ul>
 
     <h2>Server-Side AI Generation &amp; HDR Formats</h2>
-    <p>Generative studio capabilities operate through cloud APIs and follow transparent service boundaries:</p>
+    <p>Generative studio capabilities operate through disclosed cloud AI models and automated pre-generation safety screening:</p>
     <ul>
-      <li><strong>AI Generation Pipeline:</strong> Optional AI panorama generation uses account credits and server-side model APIs to generate seamless 2:1 panoramic images from user prompts and reference photos.</li>
+      <li><strong>Disclosed AI Models:</strong> Panorama generation runs through <strong>OpenAI GPT Image (<code>gpt-image-2.5</code>)</strong> and <strong>Google Gemini Image (<code>gemini-3.1-flash-image-preview</code>)</strong>, with automated equirectangular quality verification powered by <strong>Google Gemini (<code>gemini-3-flash</code>)</strong>.</li>
+      <li><strong>Safety Screening Pipeline:</strong> Prompts are automatically scanned for content safety prior to generation and enforced under our <a href="/terms/">Acceptable Use Policy</a>.</li>
       <li><strong>Radiance .HDR Container:</strong> Radiance <code>.hdr</code> export wraps image data in an HDR container and does not reconstruct captured scene dynamic range. It formats RGBE byte data into a valid <code>.hdr</code> container required by game engines and DCC tools.</li>
     </ul>
   </main>

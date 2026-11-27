@@ -193,7 +193,25 @@
         <main>
           <section>
             <h2>What is a panorama viewer?</h2>
-            <p>A panorama viewer (also called a panoramic viewer, 360 viewer, or 360 photo viewer) wraps a flat 2:1 equirectangular photo around the inside of a virtual sphere, so dragging the image feels like standing inside the scene. It is the same projection Google Street View, Facebook 360 photos, and VR headsets use.</p>
+            <p><strong>A panorama viewer (also called a panoramic viewer, 360 viewer, or 360 photo viewer) is a WebGL player that wraps a flat 2:1 equirectangular image onto the inside of a 3D sphere so you can look 360° horizontally and 180° vertically without uploading your file.</strong></p>
+            <p>It uses the same equirectangular projection used by Google Street View, Facebook 360 photos, Insta360/DJI sphere exports, and VR headsets. On 360 Panorama Viewer, local preview runs completely client-side in Three.js with no account and no upload; a copy is uploaded only if you explicitly choose to create a public share link.</p>
+          </section>
+
+          <section>
+            <h2>Local 360° viewer vs. hosted share platforms</h2>
+            <table>
+              <thead>
+                <tr><th>Feature</th><th>360 Panorama Viewer (Local Mode)</th><th>Typical Hosted 360 Platforms</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>File upload required for preview</td><td>No (100% client-side WebGL)</td><td>Yes (must upload before viewing)</td></tr>
+                <tr><td>Account / signup required</td><td>No</td><td>Usually required</td></tr>
+                <tr><td>Clipboard paste (Ctrl+V / Cmd+V)</td><td>Supported directly in browser</td><td>Rarely supported</td></tr>
+                <tr><td>Projections</td><td>360° Sphere, Little Planet, VR Split</td><td>Varies by viewer</td></tr>
+                <tr><td>Cubemap 6-face PNG export</td><td>Built-in (256, 512, 1024 px faces)</td><td>Usually separate tool or paid</td></tr>
+                <tr><td>Public share link</td><td>Optional (uploads a copy only on request)</td><td>Default workflow</td></tr>
+              </tbody>
+            </table>
           </section>
 
           <section>

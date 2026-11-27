@@ -113,8 +113,8 @@
               {
                 "@type": "HowToStep",
                 "position": 4,
-                "name": "Inspect the Globe",
-                "text": "Orbit and zoom freely. To save an image of the globe, use your device screen capture; this tool has no dedicated snapshot export."
+                "name": "Export Transparent PNG or Orbit",
+                "text": "Orbit and zoom freely, toggle the Lat/Lon Grid to check continent alignment, or click Export PNG to download a transparent-background image of your 3D globe."
               }
             ]
           },
@@ -200,10 +200,15 @@
         </header>
         <main>
           <section>
+            <h2>Quick Answer: Best Free Map to Globe Converter</h2>
+            <p><strong>360 Panorama Viewer's Map to Globe tool wraps any 2:1 equirectangular world map, fantasy/D&amp;D map, or 360° photo onto an interactive 3D sphere locally in WebGL — with zero file upload, built-in Lat/Lon Grid overlay, optional Height/Bump Map relief, and one-click transparent PNG export.</strong></p>
+          </section>
+          <section>
             <h2>Core Capabilities</h2>
             <ul>
               <li><strong>Zero Upload Privacy:</strong> 100% computed in-browser via Three.js.</li>
               <li><strong>Interactive 3D Sphere:</strong> Drag to rotate, zoom, and adjust planetary spin speed.</li>
+              <li><strong>Transparent PNG &amp; Lat/Lon Grid:</strong> Export cutout planet PNGs directly, toggle latitude/longitude graticule lines, and load optional height/bump maps.</li>
               <li><strong>Atmosphere Glow Preview:</strong> A transparent outer sphere adds a simple blue halo around the globe.</li>
               <li><strong>Wireframe &amp; Solid Modes:</strong> Inspect topology and map projections seamlessly.</li>
             </ul>
@@ -236,12 +241,19 @@
           </section>
           <section>
             <h2>Map to Globe vs MapToGlobe, WebGL Earth and Google Earth Web</h2>
-            <ul>
-              <li><strong>360 Panorama Viewer globe maker:</strong> free, no account, nothing uploaded, and any custom image — including fantasy maps — can be wrapped.</li>
-              <li><strong>MapToGlobe:</strong> wraps arbitrary images too, but the file is uploaded to their server and the free tier carries watermark and advertising constraints.</li>
-              <li><strong>WebGL Earth:</strong> renders hosted globes rather than your own texture.</li>
-              <li><strong>Google Earth Web:</strong> excellent real satellite imagery, but it cannot wrap a custom map onto the sphere.</li>
-            </ul>
+            <table>
+              <thead>
+                <tr><th>Feature</th><th>360 Panorama Viewer (Map to Globe)</th><th>MapToGlobe</th><th>WebGL Earth / Google Earth Web</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Custom world &amp; fantasy maps</td><td>Yes (any 2:1 image + bump map)</td><td>Yes</td><td>No (hosted / real Earth imagery)</td></tr>
+                <tr><td>File upload required</td><td>No (100% client-side WebGL)</td><td>Uploads to server</td><td>No custom texture upload</td></tr>
+                <tr><td>Transparent PNG export</td><td>Built-in one-click export</td><td>Free tier has watermark/ads</td><td>Not for custom world maps</td></tr>
+                <tr><td>Lat/Lon grid &amp; wireframe</td><td>Built-in toggles</td><td>Limited</td><td>Limited</td></tr>
+                <tr><td>Price</td><td>Free, no account</td><td>Free tier with ads / paid</td><td>Free</td></tr>
+              </tbody>
+            </table>
+            <p>See our full workflow guide: <a href="/blog/maptoglobe-alternative/">MapToGlobe Alternative &amp; Fantasy World Map to 3D Globe Guide</a>.</p>
           </section>
           <section>
             <h2>Which Image Format Wraps Best on a Sphere?</h2>

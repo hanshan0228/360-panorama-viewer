@@ -79,6 +79,8 @@ export const commerceMessages: TranslationMessages = {
     "Sign in to choose {plan}": "登录以选择 {plan}",
     "Choose {plan}": "选择 {plan}",
     "Payments are approved on PayPal. Credits arrive only after payment confirmation.": "付款须在 PayPal 批准，点数仅在付款确认后到账。",
+    "Payments are processed via Waffo or PayPal. Credits arrive only after payment confirmation.": "可通过 Waffo 或 PayPal 付款，额度仅在付款确认后到账。",
+    "AI panorama generation is powered by OpenAI GPT Image (gpt-image-2.5) and Google Gemini Image (gemini-3.1-flash-image-preview).": "AI 全景生成由 OpenAI GPT Image（gpt-image-2.5）与 Google Gemini Image（gemini-3.1-flash-image-preview）提供支持。",
     "Before you subscribe": "订阅前请了解",
     "Account changed. Close and reopen checkout.": "账户已切换，请关闭并重新打开结账。",
     "Payment server unavailable": "支付服务端暂不可用",
@@ -302,6 +304,12 @@ export const commerceMessages: TranslationMessages = {
     "Yes. Subscriptions can be canceled at any time from your account with one click, while all purchased credits remain valid. If you only need a few panoramas for a single project, subscribe for one month, cancel immediate renewal, and use your credits whenever you need them without recurring charges.": "可以。订阅可随时在您的账户中一键取消自动续费，所有已购点数依然有效。如果您只需要为单个项目生成几张全景图，可以订阅一个月后立即取消续费，随后随时使用剩余点数，无需担心后续扣费。也可以直接选购单次点数包。",
     "What happens if a generation fails or does not meet quality standards?": "如果生成失败或未达到质量标准会怎样？",
     "All generations undergo automated quality review. If an image fails review after two attempts or an upstream provider fails, all reserved credits are immediately refunded in full. You never pay for broken generations.": "所有生成均经过自动化质量校验。如果图像在两次尝试后仍未通过审核或上游模型提供商出错，所有预留点数将立即全额原路退还。您绝不需要为损坏的生成付费。",
+    "Complete payment securely on Waffo Global Checkout (Cards, Apple Pay, Google Pay, Alipay, WeChat Pay). No card details are stored here.": "通过 Waffo 全球加密收银台安全完成支付（支持银行卡、Apple Pay、Google Pay、支付宝、微信支付）。本网站不存储任何银行卡信息。",
+    "Payment gateway": "支付网关",
+    "Waffo Checkout (Cards / Alipay / WeChat)": "Waffo 收银台（银行卡 / 支付宝 / 微信）",
+    "Payments are not configured on this server. No payment can be collected.": "此服务端尚未配置支付网关，无法收款。",
+    "Continue to Waffo Checkout": "前往 Waffo 收银台付款",
+    "Recurring charges begin only after you complete checkout on Waffo.": "仅在您于 Waffo 完成结账后才会开始周期扣款。"
   },
   "es": {
     "Try this prompt": "Probar este prompt",
@@ -380,6 +388,8 @@ export const commerceMessages: TranslationMessages = {
     "Sign in to choose {plan}": "Inicia sesión para elegir {plan}",
     "Choose {plan}": "Elegir {plan}",
     "Payments are approved on PayPal. Credits arrive only after payment confirmation.": "El pago se autoriza en PayPal. Los créditos llegan tras confirmar el pago.",
+    "Payments are processed via Waffo or PayPal. Credits arrive only after payment confirmation.": "Los pagos se procesan mediante Waffo o PayPal. Los créditos llegan solo tras confirmar el pago.",
+    "AI panorama generation is powered by OpenAI GPT Image (gpt-image-2.5) and Google Gemini Image (gemini-3.1-flash-image-preview).": "La generación de panoramas con IA utiliza OpenAI GPT Image (gpt-image-2.5) y Google Gemini Image (gemini-3.1-flash-image-preview).",
     "Before you subscribe": "Antes de suscribirte",
     "Account changed. Close and reopen checkout.": "La cuenta ha cambiado. Cierra y vuelve a abrir el pago.",
     "Payment server unavailable": "Servidor de pagos no disponible",
@@ -603,6 +613,12 @@ export const commerceMessages: TranslationMessages = {
     "Yes. Subscriptions can be canceled at any time from your account with one click, while all purchased credits remain valid. If you only need a few panoramas for a single project, subscribe for one month, cancel immediate renewal, and use your credits whenever you need them without recurring charges.": "Sí. Las suscripciones se pueden cancelar en cualquier momento desde tu cuenta con un solo clic, y todos los créditos comprados seguirán siendo válidos. Si solo necesitas unas pocas panorámicas para un proyecto individual, suscríbete un mes, cancela la renovación inmediata y usa tus créditos cuando quieras sin cargos recurrentes.",
     "What happens if a generation fails or does not meet quality standards?": "¿Qué sucede si una generación falla o no cumple con los estándares de calidad?",
     "All generations undergo automated quality review. If an image fails review after two attempts or an upstream provider fails, all reserved credits are immediately refunded in full. You never pay for broken generations.": "Todas las generaciones pasan por una revisión de calidad automatizada. Si una imagen no supera la revisión tras dos intentos o si falla el proveedor ascendente, todos los créditos reservados se reembolsan de inmediato en su totalidad. Nunca pagas por generaciones defectuosas.",
+    "Complete payment securely on Waffo Global Checkout (Cards, Apple Pay, Google Pay, Alipay, WeChat Pay). No card details are stored here.": "Completa el pago de forma segura en Waffo Global Checkout (tarjetas, Apple Pay, Google Pay, Alipay, WeChat Pay). No se guardan datos de tarjeta aquí.",
+    "Payment gateway": "Pasarela de pago",
+    "Waffo Checkout (Cards / Alipay / WeChat)": "Waffo Checkout (Tarjetas / Alipay / WeChat)",
+    "Payments are not configured on this server. No payment can be collected.": "Los pagos no están configurados en este servidor. No se puede realizar ningún cobro.",
+    "Continue to Waffo Checkout": "Continuar a Waffo Checkout",
+    "Recurring charges begin only after you complete checkout on Waffo.": "Los cargos recurrentes comienzan solo después de completar el pago en Waffo."
   },
   "de": {
     "Try this prompt": "Diesen Prompt ausprobieren",
@@ -681,6 +697,8 @@ export const commerceMessages: TranslationMessages = {
     "Sign in to choose {plan}": "Anmelden, um {plan} zu wählen",
     "Choose {plan}": "{plan} wählen",
     "Payments are approved on PayPal. Credits arrive only after payment confirmation.": "Zahlungen werden bei PayPal bestätigt. Credits folgen erst nach Zahlungsbestätigung.",
+    "Payments are processed via Waffo or PayPal. Credits arrive only after payment confirmation.": "Zahlungen werden über Waffo oder PayPal abgewickelt. Credits werden erst nach Zahlungsbestätigung gutgeschrieben.",
+    "AI panorama generation is powered by OpenAI GPT Image (gpt-image-2.5) and Google Gemini Image (gemini-3.1-flash-image-preview).": "Die KI-Panoramagenerierung basiert auf OpenAI GPT Image (gpt-image-2.5) und Google Gemini Image (gemini-3.1-flash-image-preview).",
     "Before you subscribe": "Vor dem Abo-Abschluss",
     "Account changed. Close and reopen checkout.": "Konto gewechselt. Schließe den Checkout und öffne ihn erneut.",
     "Payment server unavailable": "Zahlungsserver nicht verfügbar",
@@ -904,6 +922,12 @@ export const commerceMessages: TranslationMessages = {
     "Yes. Subscriptions can be canceled at any time from your account with one click, while all purchased credits remain valid. If you only need a few panoramas for a single project, subscribe for one month, cancel immediate renewal, and use your credits whenever you need them without recurring charges.": "Ja. Abonnements können jederzeit mit einem Klick in Ihrem Konto gekündigt werden, während alle gekauften Credits gültig bleiben. Wenn Sie nur wenige Panoramen für ein einzelnes Projekt benötigen, abonnieren Sie für einen Monat, kündigen die automatische Verlängerung und nutzen Ihre Credits jederzeit ohne wiederkehrende Kosten.",
     "What happens if a generation fails or does not meet quality standards?": "Was passiert, wenn eine Generierung fehlschlägt oder Qualitätsstandards nicht erfüllt?",
     "All generations undergo automated quality review. If an image fails review after two attempts or an upstream provider fails, all reserved credits are immediately refunded in full. You never pay for broken generations.": "Alle Generierungen durchlaufen eine automatische Qualitätsprüfung. Wenn ein Bild nach zwei Versuchen die Prüfung nicht besteht oder ein Upstream-Anbieter fehlschlägt, werden alle reservierten Credits sofort vollständig erstattet. Sie zahlen niemals für fehlerhafte Ergebnisse.",
+    "Complete payment securely on Waffo Global Checkout (Cards, Apple Pay, Google Pay, Alipay, WeChat Pay). No card details are stored here.": "Schließen Sie die Zahlung sicher über Waffo Global Checkout ab (Karten, Apple Pay, Google Pay, Alipay, WeChat Pay). Hier werden keine Kartendaten gespeichert.",
+    "Payment gateway": "Zahlungs-Gateway",
+    "Waffo Checkout (Cards / Alipay / WeChat)": "Waffo Checkout (Karten / Alipay / WeChat)",
+    "Payments are not configured on this server. No payment can be collected.": "Zahlungen sind auf diesem Server nicht konfiguriert. Es kann keine Zahlung eingezogen werden.",
+    "Continue to Waffo Checkout": "Weiter zu Waffo Checkout",
+    "Recurring charges begin only after you complete checkout on Waffo.": "Wiederkehrende Abbuchungen beginnen erst nach Abschluss des Checkouts bei Waffo."
   },
   "ja": {
     "Try this prompt": "このプロンプトを試す",
@@ -982,6 +1006,8 @@ export const commerceMessages: TranslationMessages = {
     "Sign in to choose {plan}": "ログインして {plan} を選択",
     "Choose {plan}": "{plan} を選択",
     "Payments are approved on PayPal. Credits arrive only after payment confirmation.": "PayPal で支払いを承認し、決済の確認後にクレジットが付与されます。",
+    "Payments are processed via Waffo or PayPal. Credits arrive only after payment confirmation.": "決済は Waffo または PayPal で処理され、支払い確認後にクレジットが付与されます。",
+    "AI panorama generation is powered by OpenAI GPT Image (gpt-image-2.5) and Google Gemini Image (gemini-3.1-flash-image-preview).": "AI パノラマ生成は OpenAI GPT Image（gpt-image-2.5）および Google Gemini Image（gemini-3.1-flash-image-preview）によって提供されています。",
     "Before you subscribe": "契約前にご確認ください",
     "Account changed. Close and reopen checkout.": "アカウントが変わりました。決済画面を開き直してください。",
     "Payment server unavailable": "決済サーバーを利用できません",
@@ -1205,5 +1231,11 @@ export const commerceMessages: TranslationMessages = {
     "Yes. Subscriptions can be canceled at any time from your account with one click, while all purchased credits remain valid. If you only need a few panoramas for a single project, subscribe for one month, cancel immediate renewal, and use your credits whenever you need them without recurring charges.": "はい。サブスクリプションはアカウントからいつでも1クリックで解約でき、購入済みのクレジットはすべて有効のまま残ります。単発のプロジェクトで数枚のパノラマだけが必要な場合は、1か月だけ購読して更新をすぐにキャンセルすれば、定期請求なしでクレジットをいつでも使えます。",
     "What happens if a generation fails or does not meet quality standards?": "生成が失敗した、或者品質基準を満たさなかった場合はどうなりますか？",
     "All generations undergo automated quality review. If an image fails review after two attempts or an upstream provider fails, all reserved credits are immediately refunded in full. You never pay for broken generations.": "すべての生成画像は自動品質レビューを受けます。2回の試行後に画像がレビューを通過しない場合やアップストリームプロバイダーでエラーが発生した場合は、予約された全クレジットが直ちに全額返還されます。失敗した生成に対して料金が発生することはありません。",
+    "Complete payment securely on Waffo Global Checkout (Cards, Apple Pay, Google Pay, Alipay, WeChat Pay). No card details are stored here.": "Waffoグローバルチェックアウト（カード、Apple Pay、Google Pay、Alipay、WeChat Pay対応）で安全にお支払いを完了できます。カード情報はここには保存されません。",
+    "Payment gateway": "決済ゲートウェイ",
+    "Waffo Checkout (Cards / Alipay / WeChat)": "Waffoチェックアウト（カード / Alipay / WeChat）",
+    "Payments are not configured on this server. No payment can be collected.": "このサーバーでは決済が設定されていないため、課金できません。",
+    "Continue to Waffo Checkout": "Waffoチェックアウトへ進む",
+    "Recurring charges begin only after you complete checkout on Waffo.": "定期課金はWaffoでのお支払い完了後にのみ開始されます。"
   }
 };

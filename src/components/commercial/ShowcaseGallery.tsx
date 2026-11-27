@@ -1,6 +1,6 @@
 import { useTranslation } from '../../utils/i18n';
 import { commerceMessages } from '../../utils/commerceTranslations';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Eye, Compass, Check, Copy, Sparkles } from 'lucide-react';
 import type { StylePresetId } from '../../types/panorama';
 import { generateProceduralPanorama } from '../../utils/proceduralPanoramas';
@@ -74,6 +74,24 @@ export function ShowcaseGallery({ onSelectPanorama, onTryPrompt }: ShowcaseGalle
   const t = useTranslation(commerceMessages);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') return;
+    const rafId = window.requestAnimationFrame(() => {
+      const nextThumbs: Record<string, string> = {};
+      for (const item of SHOWCASE_ITEMS) {
+        try {
+          const canvas = generateProceduralPanorama(item.style, item.prompt, 512, 256);
+          nextThumbs[item.id] = canvas.toDataURL('image/jpeg', 0.82);
+        } catch {
+          // fallback to gradient
+        }
+      }
+      setThumbs(nextThumbs);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, []);
 
   const categories = ['All', 'Sci-Fi & Urban', 'Nature & Landscape', 'Architecture & Interior', 'Fantasy & Magic', 'Anime & Stylized'];
 
@@ -151,20 +169,27 @@ export function ShowcaseGallery({ onSelectPanorama, onTryPrompt }: ShowcaseGalle
             className="glass-card rounded-2xl overflow-hidden border border-cyan-500/25 hover:border-cyan-400/60 transition-all duration-300 group flex flex-col justify-between"
           >
             {/* Visual Header Banner */}
-            <div className={`h-36 w-full bg-gradient-to-tr ${item.colorGrad} p-4 relative overflow-hidden flex flex-col justify-between`}>
-              <div className="absolute inset-0 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:16px_16px] opacity-25" />
+            <div className={`studio-showcase-banner h-40 w-full bg-gradient-to-tr ${item.colorGrad} p-4 relative overflow-hidden flex flex-col justify-between`}>
+              {thumbs[item.id] ? (
+                <img
+                  src={thumbs[item.id]}
+                  alt={t(item.title)}
+                  decoding="async"
+                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+              ) : (
+                <div className="absolute inset-0 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:16px_16px] opacity-20" />
+              )}
+              <div className="studio-showcase-scrim absolute inset-0 bg-gradient-to-t from-[#081016]/90 via-[#081016]/35 to-black/25 pointer-events-none" />
               
-              <div className="flex items-center justify-between relative z-10">
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-black/50 text-white backdrop-blur-md border border-white/20">
-                  {t("Prompt idea")}
-                </span>
-                <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-black/40 text-cyan-200 backdrop-blur-md">
+              <div className="flex items-center justify-end relative z-10">
+                <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-black/55 text-[#9ee6d3] backdrop-blur-md border border-white/15">
                   {t("2:1 Equirectangular")}
                 </span>
               </div>
 
               <div className="relative z-10">
-                <div className="text-[10px] font-semibold text-white/80 uppercase tracking-wider">{t(item.category)}</div>
+                <div className="text-[10px] font-semibold text-[#9ee6d3]/90 uppercase tracking-wider">{t(item.category)}</div>
                 <h3 className="text-base font-bold text-white drop-shadow-md truncate">{t(item.title)}</h3>
               </div>
             </div>

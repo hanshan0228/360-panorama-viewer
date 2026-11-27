@@ -42,7 +42,7 @@ import {
   DEFAULT_BILLING_CONFIG,
 } from './utils/adminStorage';
 import samplePanoramaUrl from './assets/coastal-cover.png';
-import { fetchServerUser, fetchPublicModelsConfig, fetchPublicBillingConfig, paypalRequest } from './utils/commercialApi';
+import { fetchServerUser, fetchPublicModelsConfig, fetchPublicBillingConfig, paypalRequest, waffoRequest, type WaffoConfig } from './utils/commercialApi';
 
 const AdminTab = lazy(() => import('./components/AdminTab').then(module => ({ default: module.AdminTab })));
 const EmbedViewer = lazy(() => import('./components/commercial/EmbedViewer').then(module => ({ default: module.EmbedViewer })));
@@ -70,6 +70,23 @@ const GUIDE_LANGUAGES = [
   { code: 'de', name: 'Deutsch' },
   { code: 'ja', name: '日本語' },
 ];
+const canonicalRoutes: Partial<Record<ActiveTab, string>> = {
+  viewer: '/360-panorama-viewer',
+  cubemap: '/cubemap-generator',
+  'landing-cubemap': '/cubemap-generator',
+  globe: '/photo-to-globe',
+  'landing-hdri': '/ai-hdri-generator',
+  'landing-skybox': '/skybox-generator',
+  'landing-photo360': '/photo-to-360-converter',
+  'landing-metadata': '/360-metadata-injector',
+  'landing-video': '/360-photo-to-video',
+  'landing-cube2eq': '/cubemap-to-equirectangular',
+  'landing-hdri-viewer': '/hdri-viewer',
+  'landing-text2pano': '/text-to-panorama-ai',
+  developers: '/developers',
+  showcase: '/showcase',
+  pricing: '/pricing',
+};
 
 function getInitialTabFromLocation(): ActiveTab {
   if (typeof window === 'undefined') return 'generator';
@@ -143,7 +160,7 @@ export function App() {
   const [paymentNotice, setPaymentNotice] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
   const [checkoutSelection, setCheckoutSelection] = useState<{ plan: 'pro' | 'enterprise'; cycle: 'monthly' | 'yearly' }>({ plan: 'pro', cycle: 'monthly' });
   const [pendingCheckout, setPendingCheckout] = useState<typeof checkoutSelection | null>(null);
-  const [pendingPack, setPendingPack] = useState<string | null>(null);
+  const [pendingPack, setPendingPack] = useState<{ packId: string; gateway?: 'waffo' | 'paypal' } | null>(null);
 
   const updateCurrentUser = (user: ManagedUser) => {
     const users = getStoredManagedUsers();
@@ -171,20 +188,32 @@ export function App() {
     setIsCheckoutModalOpen(true);
   };
 
-  const handleChoosePack = (packId: string) => {
+  const handleChoosePack = (packId: string, gateway?: 'waffo' | 'paypal') => {
     if (currentUser.id === 'usr_guest' || currentUser.id.startsWith('usr_guest_') || !localStorage.getItem('panorama_server_user_token')) {
       setAuthMode('login');
-      setPendingPack(packId);
+      setPendingPack({ packId, gateway });
       setPendingCheckout(null);
       setIsCheckoutModalOpen(false);
       setIsAuthModalOpen(true);
       return;
     }
-    handleBuyPackDirect(packId);
+    handleBuyPackDirect(packId, gateway);
   };
 
-  const handleBuyPackDirect = async (packId: string) => {
+  const handleBuyPackDirect = async (packId: string, gateway?: 'waffo' | 'paypal') => {
     try {
+      let useWaffo = gateway === 'waffo';
+      if (!gateway) {
+        const waffoCfg = await waffoRequest<WaffoConfig>('config').catch(() => null);
+        useWaffo = Boolean(waffoCfg?.enabled && waffoCfg?.packsConfigured);
+      }
+      if (useWaffo) {
+        const result = await waffoRequest<{ success: boolean; checkoutUrl: string }>('create-order', { packId });
+        if (result.checkoutUrl) {
+          window.location.assign(result.checkoutUrl);
+          return;
+        }
+      }
       const result = await paypalRequest<{ success: boolean; approvalUrl: string; orderId: string }>('create-order', { packId });
       if (result.approvalUrl) {
         window.location.assign(result.approvalUrl);
@@ -192,7 +221,7 @@ export function App() {
     } catch (err) {
       setPaymentNotice({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Failed to start PayPal checkout',
+        message: err instanceof Error ? err.message : 'Failed to start checkout',
       });
     }
   };
@@ -207,7 +236,7 @@ export function App() {
     if (typeof pendingPack !== 'undefined' && pendingPack && !user.id.startsWith('usr_guest')) {
       const pack = pendingPack;
       if (typeof setPendingPack === 'function') setPendingPack(null);
-      if (typeof handleBuyPackDirect === 'function') handleBuyPackDirect(pack);
+      if (typeof handleBuyPackDirect === 'function') handleBuyPackDirect(pack.packId, pack.gateway);
       return;
     }
     if (pendingCheckout && !user.id.startsWith('usr_guest')) {
@@ -385,6 +414,52 @@ export function App() {
       });
       const newUrl = window.location.pathname + (window.location.hash || '');
       window.history.replaceState({}, '', newUrl);
+    } else if (params.get('waffo_checkout') === 'return') {
+      let active = true;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const beforeCredits = getCurrentUser().creditsBalance;
+      setPaymentNotice({ type: 'info', message: t('Confirming your Waffo payment...') });
+      const cleanUrl = () => {
+        const newUrl = window.location.pathname + (window.location.hash || '');
+        window.history.replaceState({}, '', newUrl);
+      };
+      const pollUser = (attempt = 0) => {
+        fetchServerUser().then(res => {
+          if (!active) return;
+          if (res.success && res.user) {
+            const nextCredits = res.user.creditsBalance ?? res.user.credits_balance ?? 0;
+            updateCurrentUser(res.user);
+            if (nextCredits > beforeCredits || res.user.plan !== 'free' || attempt >= 4) {
+              window.dispatchEvent(new Event('panorama-payment-updated'));
+              setPaymentNotice({
+                type: 'success',
+                message: nextCredits > beforeCredits
+                  ? t('Payment successful! {credits} credits have been added to your account.').replace('{credits}', () => String(nextCredits - beforeCredits))
+                  : t('Payment received! Your account balance has been refreshed.'),
+              });
+              cleanUrl();
+              return;
+            }
+          }
+          if (attempt < 4) {
+            timer = setTimeout(() => pollUser(attempt + 1), 1500);
+          } else {
+            cleanUrl();
+          }
+        }).catch(() => { if (active) cleanUrl(); });
+      };
+      pollUser(0);
+      return () => {
+        active = false;
+        if (timer) clearTimeout(timer);
+      };
+    } else if (params.get('waffo_checkout') === 'cancelled') {
+      setPaymentNotice({
+        type: 'error',
+        message: t('Payment was cancelled. No charges were made.'),
+      });
+      const newUrl = window.location.pathname + (window.location.hash || '');
+      window.history.replaceState({}, '', newUrl);
     }
   }, [t]);
   useEffect(() => {
@@ -399,8 +474,8 @@ export function App() {
         desc: 'View 360° photos locally for free, with no upload or signup. Generate panoramas from text or reference photos using AI credits.',
       },
       viewer: {
-        title: 'Panorama Viewer — Free Online 360° Photo Viewer, No Upload',
-        desc: 'Free online panorama viewer and 360° photo viewer: open equirectangular photos or Photo Spheres in WebGL with Little Planet, cardboard VR, hotspots. No upload, no signup.',
+        title: '360 Panorama Viewer — Free Online Viewer, No Upload',
+        desc: 'Free online 360° panorama viewer: open equirectangular photos from DJI, Insta360, and Ricoh Theta in WebGL with Little Planet and cardboard VR. 100% private, no upload or signup.',
       },
       cubemap: {
         title: 'Free Cubemap Generator — Panorama to 6 Faces Online',
@@ -408,59 +483,59 @@ export function App() {
       },
       globe: {
         title: 'Map to Globe — Free Image to 3D Globe Maker, No Upload',
-        desc: 'Convert any 2D map, flat world image, or 360° panorama into an interactive rotating 3D globe. Free online MapToGlobe alternative with real-time WebGL atmosphere glow, wireframe toggle, and rotation speed controls. Zero upload required.',
+        desc: 'Project 2D world maps, flat images, and panoramic photos onto an interactive 3D globe. Free online MapToGlobe alternative with real-time WebGL atmosphere.',
       },
       pricing: {
-        title: 'Pricing & Credit Plans | 360 Panorama Viewer Pro',
-        desc: 'Transparent credit-based pricing for AI 360 panorama generation. Starter credits for eligible verified accounts, Pro subscriptions with full commercial license.',
+        title: 'Pricing — AI 360° Panorama Credits & Plans | 360 Panorama Viewer',
+        desc: 'Credit packs and subscriptions for AI 360° panorama generation: 25 credits for $4.99, 100 for $19.90, 1,000 for $129, Pro from $9.90/month, Studio from $29.99/month. Viewing and local conversion tools stay free.',
       },
       showcase: {
-        title: '360 Panorama Showcase — Real 360° Photo & VR Skybox Examples',
-        desc: 'Browse a community showcase of real equirectangular 360° panoramas and VR skyboxes, published by their creators. Open any example in the free browser-based panorama viewer.',
+        title: '360 Panorama Showcase — Real 360° Photos & Skyboxes',
+        desc: 'Explore public 360° panoramas, VR skyboxes, and HDRI environment maps shared by creators. Open any scene in our free interactive WebGL panorama viewer.',
       },
       admin: {
         title: 'Admin Console | 360 Panorama Viewer',
         desc: 'Model endpoint routing, usage quotas, and system administration console for 360 Panorama Viewer.',
       },
       'landing-hdri': {
-        title: 'AI HDRI Generator | Free 360° HDR for Blender & Unreal (No Upload)',
-        desc: 'Generate photorealistic 360° high dynamic range lighting maps and panoramic skyboxes in seconds. 4K equirectangular textures, seamless 360° wrap, and 32-bit Radiance .HDR export for Blender and Unreal Engine. No upload needed.',
+        title: 'AI HDRI Generator — 360° HDR for Blender & Unreal',
+        desc: 'Generate 360° panoramas and skyboxes with AI. Export equirectangular images as Radiance .HDR for Blender; 8-bit sources retain their original dynamic range.',
       },
       'landing-skybox': {
-        title: 'AI Skybox Generator — Free 360° VR Skybox, Unity & Unreal Ready',
-        desc: 'Craft panoramic 360° skyboxes and game environments from text prompts or concept art in seconds. Instant 6-sided cubemap slicing (+X, -X, +Y, -Y, +Z, -Z) and equirectangular export for Unity and Unreal Engine. Free online, no upload required.',
+        title: 'AI Skybox Generator — Free 360° Skybox for Game Engines',
+        desc: 'Generate 360° VR skyboxes and game environments with AI. Instant 6-sided cubemap slicing and 2:1 equirectangular export for Unity and Unreal Engine.',
       },
       'landing-photo360': {
-        title: 'Photo to 360° Panorama Converter | Free Online Equirectangular AI',
-        desc: 'Transform standard 2D photos, architectural concept renders, or scenery snapshots into immersive 360° equirectangular panoramas. Multi-reference AI style and spatial expansion with seamless 360° wrap. Free online tool.',
+        title: 'Photo to 360 Converter — Free Equirectangular AI',
+        desc: 'Convert standard 2D photos and architectural renders into immersive 360° equirectangular panoramas with generative AI. Seamless 360° wrap, no camera needed.',
       },
       'landing-cubemap': {
         title: 'Free Cubemap Generator — Panorama to 6 Faces Online',
         desc: 'Convert a 2:1 panorama to six PNG cube faces online. Free local cubemap generator with sample panoramas, ZIP export and Unity skybox setup. No signup.',
       },
       'landing-metadata': {
-        title: 'Free 360° Photo Metadata Injector | Facebook & Google Street View Ready',
-        desc: 'Embed official Google PhotoSphere XMP and EXIF metadata into any equirectangular JPG image directly in your browser. Fix flat panorama upload issues on Facebook, Google Street View, and VR headsets.',
+        title: '360 Photo Metadata Injector — Facebook & Street View',
+        desc: 'Inject official Google PhotoSphere XMP and EXIF metadata into 360° photos directly in your browser. Fix flat panorama uploads on Facebook and Street View.',
       },
       'landing-video': {
-        title: '360° Photo to Video Generator | Turn Panoramas into Rotating Videos',
-        desc: 'Convert any 360° equirectangular photo into a cinematic rotating MP4/WebM video in seconds. Perfect for TikTok, Instagram Reels, YouTube Shorts, and Amazon 360 product showcases.',
+        title: '360 Photo to Video Generator — Turn Panoramas to Videos',
+        desc: 'Convert any 360° equirectangular photo into a smooth rotating MP4 video. Perfect for TikTok, Instagram Reels, YouTube Shorts, and 360 product showcases.',
       },
       'landing-cube2eq': {
-        title: 'Cubemap to Equirectangular Converter — Free 2:1 Panorama Maker',
-        desc: 'Turn 6 cube faces (posx, negx, posy, negy, posz, negz) back into one seamless 2:1 equirectangular 360° panorama. Free online, client-side, PNG export up to 4096×2048.',
+        title: 'Cubemap to Equirectangular Converter — Free 360° Maker',
+        desc: 'Convert 6 cube faces back into a seamless 2:1 equirectangular 360° panorama. Exact inverse ray casting, 4K PNG export, free and 100% browser-based.',
       },
       'landing-hdri-viewer': {
-        title: 'HDRI Viewer — Open .HDR Files Online & Export Cubemap Faces',
-        desc: 'Free HDRI viewer: open .hdr files locally, adjust exposure and export a tone-mapped PNG or six cube faces. No account, no upload. Up to 8K.',
+        title: 'HDRI Viewer — Open .HDR Files Online & Export Cubemaps',
+        desc: 'Open and inspect 32-bit Radiance .HDR environment maps online. Exposure controls, Little Planet preview, and 6-face cubemap export in your browser.',
       },
       'landing-text2pano': {
         title: 'Text to Panorama AI — Free 360° Prompt Generator Online',
-        desc: 'Describe a scene and get a seamless 2:1 equirectangular 360° panorama. Free text to panorama AI with a copy-ready prompt library, seam healing, cubemap slicing and .HDR export.',
+        desc: 'Type a prompt and generate seamless 2:1 equirectangular 360° panoramas with AI. Free text to panorama maker with prompt presets and cubemap slicing.',
       },
       developers: {
-        title: 'Developer Docs — 360° Panorama Embed & Free JSON API',
-        desc: 'Embed an interactive 360° panorama with one iframe, or use the free JSON API: generate panoramas, publish shares, and read images for galleries, AI agents and MCP tools.',
+        title: 'Developers Guide — 360° Panorama Embed & Free API',
+        desc: 'Embed interactive 360° panoramas with one iframe line, or use our free REST JSON API to generate, publish, and load equirectangular images. No SDK needed.',
       },
     };
 
@@ -487,8 +562,8 @@ export function App() {
     const routeSeo = routeSeoMap[`${currentPath.replace(/\/$/, '')}/`];
     const target = routeSeo ?? (isImageMakerPath
       ? {
-          title: '360 Image Maker — Free AI 360° Image Creator Online (No Upload)',
-          desc: 'Create seamless 360° equirectangular panoramas and VR images from text prompts or 2D photos in seconds. Free online 360 image maker with WebGL preview, harmonic seam healing, and 4K HDR export. No upload needed.',
+          title: '360 Image Maker — Free AI 360° Image Creator Online',
+          desc: 'Create seamless 360° equirectangular panoramas and VR images with AI. Online 360 image maker with WebGL 3D preview and up to 4K equirectangular export.',
         }
       : tabSeoMap[activeTab] || tabSeoMap.generator);
 
@@ -502,6 +577,14 @@ export function App() {
     }
     for (const selector of ['meta[property="og:description"]', 'meta[name="twitter:description"]']) {
       document.querySelector(selector)?.setAttribute('content', target.desc);
+    }
+
+    const pageSchema = document.querySelector('script[type="application/ld+json"]');
+    if (pageSchema) {
+      const pageSlug = `${currentPath.replace(/\/+$/, '')}/`;
+      const routeSlug = activeTab === 'generator' ? '/' : canonicalRoutes[activeTab] ?? '';
+      const isInitialRoute = routeSlug === '/' ? pageSlug === '/' : pageSlug.startsWith(routeSlug + '/');
+      if (!isInitialRoute) pageSchema.remove();
     }
 
     const canonicalLink = document.querySelector('link[rel="canonical"]');
@@ -521,6 +604,7 @@ export function App() {
         viewer: '360-panorama-viewer/',
         globe: 'photo-to-globe/',
         showcase: 'showcase/',
+        pricing: 'pricing/',
       };
       let slug = slugMap[activeTab] || '';
       if (isImageMakerPath) {
@@ -585,7 +669,7 @@ export function App() {
         case 'generator': return '/';
         case 'viewer': return '/360-panorama-viewer/';
         case 'globe': return '/photo-to-globe/';
-        case 'pricing': return '/#pricing';
+        case 'pricing': return '/pricing/';
         case 'showcase': return '/showcase/';
         case 'admin': return '/#admin';
         default: return '/';
@@ -1084,8 +1168,8 @@ export function App() {
             </a>
 
             <a
-              href={withLanguage("/#pricing")}
-              onClick={(event) => handleRouteLink(event, 'pricing', '/#pricing')}
+              href={withLanguage("/pricing/")}
+              onClick={(event) => handleRouteLink(event, 'pricing', '/pricing/')}
               className={`studio-secondary-nav px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all shrink-0 cursor-pointer ${
                 activeTab === 'pricing'
                   ? 'bg-gradient-to-r from-cyan-400 to-blue-600 text-slate-950 shadow-md shadow-cyan-500/35 font-extrabold'
@@ -1552,7 +1636,7 @@ export function App() {
                   <a href={withLanguage("/blog/")} className="hover:text-cyan-300 transition-colors">{t("360 Panorama Guides & Fixes")}</a>
                 </li>
                 <li>
-                  <button type="button" onClick={() => navigateTo('pricing', '/#pricing')} className="hover:text-cyan-300 transition-colors cursor-pointer">
+                  <button type="button" onClick={() => navigateTo('pricing', '/pricing/')} className="hover:text-cyan-300 transition-colors cursor-pointer">
                     {t("Pricing & API Plans")}
                   </button>
                 </li>
@@ -1664,7 +1748,7 @@ export function App() {
         }}
         trialCredits={billingConfig.freeMonthlyCredits}
         continueToCheckout={Boolean(pendingCheckout || pendingPack)}
-        checkoutIntent={pendingPack ? { packId: pendingPack } : pendingCheckout}
+        checkoutIntent={pendingPack ? { packId: pendingPack.packId } : pendingCheckout}
         onAuthSuccess={handleAuthSuccess}
         onOpenWorks={() => {
           if (!localStorage.getItem('panorama_server_user_token')) return;

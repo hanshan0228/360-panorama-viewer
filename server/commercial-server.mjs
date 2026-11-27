@@ -8,6 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { handlePayPalRequest, createJsonPayPalLedger, paypalConfigured, formatAdminBilling } from './paypal.mjs';
+import { handleWaffoRequest, createJsonWaffoLedger, waffoConfigured, resolveWaffoMode, enforceWaffoPromptSafety } from './waffo.mjs';
 import { buildImageModelRequest, inspectImageResolution, IMAGE_GENERATION_TIMEOUT_MS } from '../src/utils/imageModelRequest.mjs';
 import { modelCoolingDown, markModelFailure, clearModelFailure, createMemoryModelHealthStore } from './modelHealth.mjs';
 
@@ -161,9 +162,10 @@ export function createCommercialServer(options = {}) {
       const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       const authenticated = (sessions.get(token) || 0) > Date.now();
       if (pathname === '/api/health' && req.method === 'GET') {
-        return sendJson(res, 200, { status: 'online', paymentsReady: paypalConfigured(env) || Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET),
+        return sendJson(res, 200, { status: 'online', paymentsReady: waffoConfigured(env) || paypalConfigured(env) || Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET),
           gateways: { stripeConfigured: Boolean(env.STRIPE_SECRET_KEY), stripeWebhookConfigured: Boolean(env.STRIPE_WEBHOOK_SECRET),
-            paypalConfigured: paypalConfigured(env), paypalMode: env.PAYPAL_MODE || 'sandbox' } });
+            paypalConfigured: paypalConfigured(env), paypalMode: env.PAYPAL_MODE || 'sandbox',
+            waffoConfigured: waffoConfigured(env), waffoMode: resolveWaffoMode(env) } });
       }
 
       if (pathname.startsWith('/api/paypal/')) {
@@ -175,6 +177,24 @@ export function createCommercialServer(options = {}) {
         });
         const response = await handlePayPalRequest({ request, env, fetchImpl: fetchUpstream,
           ledger: createJsonPayPalLedger(() => readStore(file), store => persist(store, file)),
+          authenticate: async () => {
+            const session = userSessions.get(token);
+            if (!session || session.expires <= Date.now()) return null;
+            return readStore(file).users.find(user => user.id === session.userId) || null;
+          },
+        });
+        return sendJson(res, response.status, await response.json());
+      }
+
+      if (pathname.startsWith('/api/waffo/')) {
+        const headers = new Headers();
+        for (const [name, value] of Object.entries(req.headers)) if (value) headers.set(name, String(value));
+        const request = new Request(new URL(req.url, env.WAFFO_RETURN_ORIGIN || env.APP_ORIGIN || 'http://localhost:5173'), {
+          method: req.method, headers,
+          ...(['GET', 'HEAD'].includes(req.method) ? {} : { body: (await readRawBody(req)).toString() }),
+        });
+        const response = await handleWaffoRequest({ request, env, fetchImpl: fetchUpstream,
+          ledger: createJsonWaffoLedger(() => readStore(file), store => persist(store, file)),
           authenticate: async () => {
             const session = userSessions.get(token);
             if (!session || session.expires <= Date.now()) return null;
@@ -378,7 +398,7 @@ export function createCommercialServer(options = {}) {
 
 
         const resolution = body.resolution ?? '4K';
-        const defaultCosts = { '1K': 1, '2K': 2, '4K': 4 };
+        const defaultCosts = { '1K': 1, '2K': 2, '4K': 2 };
         if (typeof resolution !== 'string' || !Object.hasOwn(defaultCosts, resolution)) {
           return sendJson(res, 400, { success: false, error: 'Invalid resolution' });
         }
@@ -427,6 +447,12 @@ export function createCommercialServer(options = {}) {
           upstreamRequest = buildImageModelRequest({ ...targetEp, model }, { prompt, referenceImages, resolution });
         } catch (error) {
           return sendJson(res, 400, { success: false, error: error instanceof Error ? error.message : 'Invalid model configuration' });
+        }
+
+        const promptSafety = await enforceWaffoPromptSafety({ env, prompt });
+        if (promptSafety) {
+          if (promptSafety.retryAfter) res.setHeader('Retry-After', promptSafety.retryAfter);
+          return sendJson(res, promptSafety.status, promptSafety.body);
         }
 
         if (env.GENERATION_ENABLED === 'false') return sendJson(res,429,{error:'Generation is temporarily paused. No credits were charged.'});
@@ -525,41 +551,12 @@ export function createCommercialServer(options = {}) {
             console.info('[generation-quality]', JSON.stringify({ endpointId: targetEp.id, model, resolution, imageResolution }));
             await clearModelFailure(modelHealth, targetEp);
 
-            if (imageResolution.status === 'below-request') {
-              const latestStore = readStore(file);
-              const latestUser = latestStore.users.find(entry => entry.id === user.id);
-              if (!latestUser) throw new Error('User no longer exists');
-              latestUser.creditsBalance += cost;
-              latestUser.apiCallsCount = (latestUser.apiCallsCount || 0) + attempts;
-              persist(latestStore, file);
-              completed = true;
-              responseData = {
-                success: true,
-                imageUrl,
-                modelUsed: model,
-                generationTiming,
-                remainingCredits: latestUser.creditsBalance,
-                creditsDeducted: 0,
-                creditsRefunded: cost,
-                imageResolution,
-                quality: {
-                  status: 'skipped',
-                  issues: [],
-                  explanation: 'Quality review skipped because the image is below the requested resolution; credits were refunded.',
-                  reviewModel: 'skipped',
-                  attempts,
-                },
-              };
-              break;
-            }
-
             // The vision review needs 20-45 s; starting it with less budget left only
             // burns the request timeout and returns a late "review unavailable".
             if (attempts === 1 && GENERATION_WORKFLOW_TIMEOUT_MS - (Date.now() - workflowStarted) < 45_000) {
               const latestStore = readStore(file);
               const latestUser = latestStore.users.find(entry => entry.id === user.id);
               if (!latestUser) throw new Error('User no longer exists');
-              latestUser.creditsBalance += cost;
               latestUser.apiCallsCount = (latestUser.apiCallsCount || 0) + attempts;
               persist(latestStore, file);
               completed = true;
@@ -569,13 +566,13 @@ export function createCommercialServer(options = {}) {
                 modelUsed: model,
                 generationTiming,
                 remainingCredits: latestUser.creditsBalance,
-                creditsDeducted: 0,
-                creditsRefunded: cost,
+                creditsDeducted: cost,
+                creditsRefunded: 0,
                 imageResolution,
                 quality: {
                   status: 'unavailable',
                   issues: [],
-                  explanation: 'Quality review skipped to return the image before the request timeout; credits were refunded.',
+                  explanation: 'Quality review skipped to return the image before the request timeout.',
                   reviewModel: 'skipped',
                   attempts,
                 },
@@ -603,7 +600,7 @@ export function createCommercialServer(options = {}) {
               continue;
             }
 
-            const creditsRefunded = quality.status !== 'passed' ? cost : 0;
+            const creditsRefunded = quality.status === 'failed' ? cost : 0;
             const latestStore = readStore(file);
             const latestUser = latestStore.users.find(entry => entry.id === user.id);
             if (!latestUser) throw new Error('User no longer exists');
@@ -669,7 +666,7 @@ export function createCommercialServer(options = {}) {
           enterpriseCustomPricing: true,
           creditCostPer1K: 1,
           creditCostPer2K: 2,
-          creditCostPer4K: 4,
+          creditCostPer4K: 2,
         };
         return sendJson(res, 200, { success: true, config });
       }

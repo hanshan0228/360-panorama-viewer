@@ -110,8 +110,8 @@ export const HeroPanorama = memo(function HeroPanorama({ textureUrl, className =
     resizeObserver.observe(container);
 
     // ---- look-around state (degrees) ----
-    let targetLon = 0; // yaw, starts on the horizontal center of the panorama
-    let targetLat = -5; // pitch, a touch below the horizon
+    let targetLon = 52; // yaw, frames sunset palm canopy away from center mirror seam
+    let targetLat = 2; // pitch, slightly above horizon to show sky & palms
     let curLon = targetLon;
     let curLat = targetLat;
     let velLon = 0;

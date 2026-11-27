@@ -12,6 +12,31 @@ export interface BackendHealthStatus {
   stripeConfigured: boolean;
   paypalConfigured: boolean;
   paypalMode?: string;
+  waffoConfigured?: boolean;
+  waffoMode?: string;
+}
+
+export interface WaffoConfig {
+  enabled: boolean;
+  mode: string;
+  plans: Record<'pro' | 'enterprise', Record<'monthly' | 'yearly', { amountCents: number; credits: number }>>;
+  oneTimePacks?: Record<string, OneTimePack>;
+  subscriptionsConfigured?: boolean;
+  packsConfigured?: boolean;
+}
+
+export async function waffoRequest<Result>(route: string, body?: unknown, sessionToken?: string | null): Promise<Result> {
+  const currentToken = localStorage.getItem('panorama_server_user_token');
+  if (sessionToken !== undefined && currentToken !== sessionToken) throw new Error('Account changed. Close and reopen checkout.');
+  const token = sessionToken === undefined ? currentToken : sessionToken;
+  const response = await fetch(`/api/waffo/${route}`, {
+    method: body === undefined ? 'GET' : 'POST', signal: AbortSignal.timeout(45000),
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'Waffo request failed');
+  return data as Result;
 }
 
 export interface PayPalSubscription {
@@ -107,6 +132,8 @@ export async function probeBackendHealth(): Promise<BackendHealthStatus> {
         stripeConfigured: Boolean(data.gateways?.stripeConfigured),
         paypalConfigured: Boolean(data.gateways?.paypalConfigured),
         paypalMode: data.gateways?.paypalMode,
+        waffoConfigured: Boolean(data.gateways?.waffoConfigured),
+        waffoMode: data.gateways?.waffoMode,
       };
       lastProbeTime = now;
       return cachedHealth;

@@ -349,7 +349,11 @@ export const specialistMessages: TranslationMessages = {
     "THREE.HDRLoader: Bad File Format: bad rgbe scanline format": "HDR 格式无效：RGBE 扫描线编码错误。",
     "THREE.HDRLoader: Bad File Format: bad scanline data": "HDR 格式无效：扫描线数据损坏。",
     "PhotoSphere Metadata Injector": "PhotoSphere 元数据工具",
-    "Customizable with prompts": "可通过提示词定制"
+    "Customizable with prompts": "可通过提示词定制",
+    "What face naming convention is used in the ZIP archive?": "ZIP 压缩包中的六个面如何命名？",
+    "Is my HDRI file kept private?": "我的 HDRI 文件会保持私密吗？",
+    "Can I convert a normal JPEG or PNG panorama into a cubemap?": "可以把普通 JPEG 或 PNG 全景转换成立方体贴图吗？",
+    "Does this tool also stitch a cubemap back into a panorama?": "这个工具也能把立方体贴图拼接回全景吗？"
   },
   "es": {
     "Right (+X)": "Derecha (+X)",
@@ -698,7 +702,11 @@ export const specialistMessages: TranslationMessages = {
     "THREE.HDRLoader: Bad File Format: bad rgbe scanline format": "Formato HDR no válido: línea RGBE incorrecta.",
     "THREE.HDRLoader: Bad File Format: bad scanline data": "Formato HDR no válido: datos de línea dañados.",
     "PhotoSphere Metadata Injector": "Metadatos PhotoSphere",
-    "Customizable with prompts": "Personalizable con prompts"
+    "Customizable with prompts": "Personalizable con prompts",
+    "What face naming convention is used in the ZIP archive?": "¿Qué convención de nombres se usa para las caras en el ZIP?",
+    "Is my HDRI file kept private?": "¿Mi archivo HDRI permanece privado?",
+    "Can I convert a normal JPEG or PNG panorama into a cubemap?": "¿Puedo convertir un panorama JPEG o PNG normal en un cubemap?",
+    "Does this tool also stitch a cubemap back into a panorama?": "¿Esta herramienta también une un cubemap en un panorama?"
   },
   "de": {
     "Right (+X)": "Rechts (+X)",
@@ -1047,7 +1055,11 @@ export const specialistMessages: TranslationMessages = {
     "THREE.HDRLoader: Bad File Format: bad rgbe scanline format": "Ungültiges HDR-Format: falsches RGBE-Scanline-Format.",
     "THREE.HDRLoader: Bad File Format: bad scanline data": "Ungültiges HDR-Format: beschädigte Scanline-Daten.",
     "PhotoSphere Metadata Injector": "PhotoSphere-Metadaten",
-    "Customizable with prompts": "Mit Prompts anpassbar"
+    "Customizable with prompts": "Mit Prompts anpassbar",
+    "What face naming convention is used in the ZIP archive?": "Welche Namenskonvention gilt für die Gesichter im ZIP-Archiv?",
+    "Is my HDRI file kept private?": "Bleibt meine HDRI-Datei privat?",
+    "Can I convert a normal JPEG or PNG panorama into a cubemap?": "Kann ich ein normales JPEG- oder PNG-Panorama in ein Cubemap umwandeln?",
+    "Does this tool also stitch a cubemap back into a panorama?": "Fügt dieses Tool ein Cubemap auch wieder zu einem Panorama zusammen?"
   },
   "ja": {
     "Right (+X)": "右（+X）",
@@ -1396,6 +1408,10 @@ export const specialistMessages: TranslationMessages = {
     "THREE.HDRLoader: Bad File Format: bad rgbe scanline format": "HDR 形式エラー：RGBE 走査線の形式が無効です。",
     "THREE.HDRLoader: Bad File Format: bad scanline data": "HDR 形式エラー：走査線データが破損しています。",
     "PhotoSphere Metadata Injector": "PhotoSphere メタデータ追加",
-    "Customizable with prompts": "プロンプトで調整可能"
+    "Customizable with prompts": "プロンプトで調整可能",
+    "What face naming convention is used in the ZIP archive?": "ZIP アーカイブの各面にはどのような名前が付けられていますか？",
+    "Is my HDRI file kept private?": "HDRI ファイルは非公開のままですか？",
+    "Can I convert a normal JPEG or PNG panorama into a cubemap?": "通常の JPEG や PNG のパノラマをキューブマップに変換できますか？",
+    "Does this tool also stitch a cubemap back into a panorama?": "このツールでキューブマップをパノラマに戻せますか？"
   }
 };

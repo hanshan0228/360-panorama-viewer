@@ -3,7 +3,7 @@ import { commerceMessages } from '../utils/commerceTranslations';
 import { useEffect, useState } from 'react';
 import { Check, Sparkles, Shield, User, Zap } from 'lucide-react';
 import type { ManagedUser, SystemBillingConfig } from '../types/panorama';
-import { paypalRequest, type PayPalConfig } from '../utils/commercialApi';
+import { paypalRequest, waffoRequest, type PayPalConfig, type WaffoConfig } from '../utils/commercialApi';
 import { track } from '../utils/analytics';
 import { RenewalTerms } from './commercial/RenewalTerms';
 
@@ -12,7 +12,7 @@ interface PricingTabProps {
   billingConfig: SystemBillingConfig;
   onChoosePlan: (plan: 'pro' | 'enterprise', cycle: 'monthly' | 'yearly') => void;
   onOpenStudio: () => void;
-  onChoosePack?: (packId: string) => void;
+  onChoosePack?: (packId: string, gateway?: 'waffo' | 'paypal') => void;
   initialInterval?: 'packs' | 'monthly' | 'yearly';
 }
 
@@ -23,6 +23,8 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
   const [billingMode, setBillingMode] = useState<'packs' | 'monthly' | 'yearly'>(initialInterval);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [config, setConfig] = useState<PayPalConfig | null>(null);
+  const [waffoConfig, setWaffoConfig] = useState<WaffoConfig | null>(null);
+  const [selectedGateway, setSelectedGateway] = useState<'waffo' | 'paypal'>('paypal');
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const [purchasingPack, setPurchasingPack] = useState<string | null>(null);
@@ -31,10 +33,24 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
 
   useEffect(() => {
     let active = true;
-    paypalRequest<PayPalConfig>('config').then(result => {
-      if (active) setConfig(result);
-    }).catch(error => {
-      if (active) setError(error instanceof Error ? error.message : 'Pricing is unavailable. Please try again.');
+    Promise.allSettled([
+      paypalRequest<PayPalConfig>('config'),
+      typeof waffoRequest === 'function'
+        ? waffoRequest<WaffoConfig>('config')
+        : Promise.resolve(null as WaffoConfig | null),
+    ]).then(([paypalSettled, waffoSettled]) => {
+      if (!active) return;
+      const paypalRes = paypalSettled.status === 'fulfilled' ? paypalSettled.value : null;
+      const waffoRes = waffoSettled.status === 'fulfilled' ? waffoSettled.value : null;
+      if (!paypalRes && !waffoRes) {
+        const err = paypalSettled.status === 'rejected' ? paypalSettled.reason : null;
+        setError(err instanceof Error ? err.message : 'Pricing is unavailable. Please try again.');
+        return;
+      }
+      if (waffoRes) setWaffoConfig(waffoRes);
+      if (paypalRes) setConfig(paypalRes);
+      else if (waffoRes) setConfig({ enabled: waffoRes.enabled, mode: waffoRes.mode, plans: waffoRes.plans, oneTimePacks: waffoRes.oneTimePacks });
+      if (waffoRes?.enabled) setSelectedGateway('waffo');
     });
     return () => { active = false; };
   }, [reload]);
@@ -49,23 +65,41 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
     ['What can I try for free?', t("New accounts receive {credits} trial credits once after email verification, subject to network and daily limits. The panorama viewer and local converters do not require a paid subscription. Actual image dimensions depend on the model; non-2:1 results are center-cropped without upscaling.").replace("{credits}", () => String(billingConfig.freeMonthlyCredits))],
   ];
 
+  const waffoPackReady = Boolean(waffoConfig?.enabled && waffoConfig?.packsConfigured);
+  const waffoSubReady = Boolean(waffoConfig?.enabled && waffoConfig?.subscriptionsConfigured);
+  const paypalReady = Boolean(config?.enabled && (waffoConfig ? config.plans !== undefined : true));
+  const anyPackEnabled = Boolean(waffoPackReady || config?.enabled);
+  const anySubEnabled = Boolean(waffoSubReady || config?.enabled);
+  const useWaffoForPack = Boolean(waffoPackReady && (selectedGateway === 'waffo' || !config?.enabled));
+
   const handleBuyPack = async (packId: string) => {
+    const gateway: 'waffo' | 'paypal' = useWaffoForPack ? 'waffo' : 'paypal';
     if (guest) {
-      onChoosePack?.(packId);
+      onChoosePack?.(packId, gateway);
       return;
     }
     setPurchasingPack(packId);
     setError('');
     try {
+      const pack = config?.oneTimePacks?.[packId];
+      const items = {
+        item_id: packId,
+        item_name: pack?.name || packId,
+        value: (pack?.amountCents || 499) / 100,
+        currency: 'USD',
+      };
+      if (gateway === 'waffo') {
+        const result = await waffoRequest<{ success: boolean; checkoutUrl: string; orderId: string }>('create-order', { packId });
+        if (result.checkoutUrl) {
+          track('begin_checkout', items);
+          track('add_payment_info', items);
+          window.location.assign(result.checkoutUrl);
+          return;
+        }
+        throw new Error('Waffo did not return a checkout URL');
+      }
       const result = await paypalRequest<{ success: boolean; approvalUrl: string; orderId: string }>('create-order', { packId });
       if (result.approvalUrl) {
-        const pack = config?.oneTimePacks?.[packId];
-        const items = {
-          item_id: packId,
-          item_name: pack?.name || packId,
-          value: (pack?.amountCents || 499) / 100,
-          currency: 'USD',
-        };
         track('begin_checkout', items);
         track('add_payment_info', items);
         window.location.assign(result.approvalUrl);
@@ -73,7 +107,7 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
         throw new Error('PayPal did not return an approval URL');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to start PayPal checkout');
+      setError(err instanceof Error ? err.message : 'Failed to start checkout');
       setPurchasingPack(null);
     }
   };
@@ -113,7 +147,19 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
 
       {error && <div role="alert" className="p-4 rounded-2xl border border-red-500/40 text-red-200 text-sm">{t(error)} <button type="button" className="underline" onClick={() => { setConfig(null); setError(''); setReload(value => value + 1); }}>{t("Retry pricing")}</button></div>}
       {!config && !error && <p role="status" className="text-center text-cyan-200">{t("Loading current prices...")}</p>}
-      {config && !config.enabled && <p role="status" className="text-center text-amber-200">{t("Subscriptions are temporarily unavailable. Free tools are still available.")}</p>}
+      {config && !(billingMode === 'packs' ? anyPackEnabled : anySubEnabled) && <p role="status" className="text-center text-amber-200">{t("Subscriptions are temporarily unavailable. Free tools are still available.")}</p>}
+      {billingMode === 'packs' && waffoPackReady && paypalReady && config?.enabled && (
+        <div className="flex justify-center gap-2">
+          <button type="button" onClick={() => setSelectedGateway('waffo')}
+            className={`px-3.5 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${selectedGateway === 'waffo' ? 'bg-cyan-300 border-cyan-300 text-slate-950' : 'border-cyan-500/30 text-cyan-200'}`}>
+            {t("Waffo Checkout (Cards / Alipay / WeChat)")}
+          </button>
+          <button type="button" onClick={() => setSelectedGateway('paypal')}
+            className={`px-3.5 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${selectedGateway === 'paypal' ? 'bg-amber-400 border-amber-400 text-slate-950' : 'border-cyan-500/30 text-cyan-200'}`}>
+            {'PayPal'}
+          </button>
+        </div>
+      )}
 
       {billingMode === 'packs' ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
@@ -160,7 +206,7 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
                     ? t("About {count2} images at 2K, or {count4} at 4K, if all credits use that tier.").replace("{count2}", () => String(Math.floor(credits / billingConfig.creditCostPer2K))).replace("{count4}", () => String(Math.floor(credits / billingConfig.creditCostPer4K)))
                     : t("Generation costs depend on resolution.")}
                 </p>
-                <button type="button" disabled={!config?.enabled || Boolean(error) || isBuying} onClick={() => handleBuyPack(pack.id)}
+                <button type="button" disabled={!anyPackEnabled || Boolean(error) || isBuying} onClick={() => handleBuyPack(pack.id)}
                   className="w-full py-3 rounded-xl bg-cyan-300 hover:bg-cyan-200 text-slate-950 font-bold transition-all disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-cyan-400/20">
                   {isBuying ? (
                     <span>{t("Processing...")}</span>
@@ -207,14 +253,15 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
             </ul>
             <p className="text-xs text-cyan-200/75">{offer && billingConfig.creditCostPer2K > 0 && billingConfig.creditCostPer4K > 0 ? t("About {count2} images at 2K, or {count4} at 4K, if all credits use that tier.").replace("{count2}", () => String(Math.floor(offer.credits / billingConfig.creditCostPer2K).toLocaleString('en-US'))).replace("{count4}", () => String(Math.floor(offer.credits / billingConfig.creditCostPer4K).toLocaleString('en-US'))) : t("Generation costs depend on resolution.")}</p>
             {offer && <RenewalTerms id={`${plan}-renewal-terms`} amountCents={offer.amountCents} cycle={billingCycle} />}
-            <button type="button" aria-describedby={offer ? `${plan}-renewal-terms` : undefined} disabled={!config?.enabled || !offer || Boolean(error)} onClick={() => onChoosePlan(plan, billingCycle)} className="w-full py-3 rounded-xl bg-cyan-300 text-slate-950 font-bold disabled:opacity-40">
+            <button type="button" aria-describedby={offer ? `${plan}-renewal-terms` : undefined} disabled={!anySubEnabled || !offer || Boolean(error)} onClick={() => onChoosePlan(plan, billingCycle)} className="w-full py-3 rounded-xl bg-cyan-300 text-slate-950 font-bold disabled:opacity-40">
               {current ? t("Manage subscription") : currentUser.plan !== 'free' ? t("Review plan options") : guest ? t("Sign in to choose {plan}").replace("{plan}", () => String(t(title))) : t("Choose {plan}").replace("{plan}", () => String(t(title)))}
             </button>
           </section>;
         })}
       </div>
       )}
-      <p className="text-center text-xs text-slate-300"><Sparkles className="inline w-4 h-4 mr-1" />{t("Payments are approved on PayPal. Credits arrive only after payment confirmation.")}</p>
+      <p className="text-center text-xs text-slate-300"><Sparkles className="inline w-4 h-4 mr-1" />{t("Payments are processed via Waffo or PayPal. Credits arrive only after payment confirmation.")}</p>
+      <p className="text-center text-xs text-cyan-200/70">{t("AI panorama generation is powered by OpenAI GPT Image (gpt-image-2.5) and Google Gemini Image (gemini-3.1-flash-image-preview).")}</p>
       <section className="space-y-3 border-t border-cyan-500/20 pt-7" aria-labelledby="pricing-faq-title">
         <h2 id="pricing-faq-title" className="font-bold text-lg text-white flex gap-2 items-center"><Shield className="w-4 h-4 text-cyan-300" />{t("Before you subscribe")}</h2>
         {faqs.map(([question, answer]) => <details key={question} className="rounded-2xl border border-cyan-500/20 p-4 text-sm text-cyan-100"><summary className="font-bold cursor-pointer">{t(question)}</summary><p className="pt-3 text-cyan-200/80">{t(answer)}</p></details>)}

@@ -423,6 +423,12 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://360panoramaviewer.com/blog/maptoglobe-alternative/</loc>
+    <lastmod>2026-11-26</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://360panoramaviewer.com/blog/panorama-to-skybox-threejs-unity/</loc>
     <lastmod>2026-10-22</lastmod>
     <changefreq>monthly</changefreq>

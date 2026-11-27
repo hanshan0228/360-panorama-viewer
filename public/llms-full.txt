@@ -1,0 +1,68 @@
+# 360 Panorama Viewer — Full Technical & GEO Reference
+
+> Browser-based 360° equirectangular panorama viewer, cubemap converter, HDRI utility, and optional AI 360° panorama generator.
+> Canonical site: https://360panoramaviewer.com/
+> Concise index: https://360panoramaviewer.com/llms.txt
+
+## Summary
+
+360 Panorama Viewer provides two distinct toolsets on one site:
+1. **Free client-side WebGL tools** (no upload, no account, no credits): view 2:1 equirectangular panoramas, slice panoramas into 6-face cubemaps, convert 6 cube faces back to equirectangular, inspect Radiance `.hdr` files, inject PhotoSphere XMP metadata, render 3D globes, and export panorama videos.
+2. **Optional AI 360° generation** (credit-based, no mandatory subscription): generate 2:1 equirectangular panoramas, skyboxes, and HDRI-style environments from text prompts or reference photos.
+
+## Free Local Browser Tools (No Upload, No Account, No Credits)
+
+- **360 Panorama Viewer** (`/360-panorama-viewer/`):
+  - Opens 2:1 equirectangular `JPG`, `PNG`, and `WebP` panoramas locally via WebGL (Three.js).
+  - Supports drag-and-drop, file picker, `Ctrl+V` / `Cmd+V` instant clipboard paste, and CORS-enabled URL loading via `?pano=<image_url>`.
+  - Projections: 360° Sphere interior roaming, Little Planet stereographic fisheye, and VR Split stereoscopic mode.
+  - Compatible with stitched 2:1 exports from Insta360 (ONE X, X2, X3, X4), DJI drones (Mini, Air, Mavic Sphere Panorama), GoPro MAX, Ricoh Theta (S, V, Z1, X, SC2), Kandao QooCam, Trisio, iPhone/Android panorama mode, and Google Street View exports. Raw `.insp`, dual-fisheye DNG, and HEIC stills must be stitched or converted first.
+  - Privacy: local preview keeps files on the user's device; creating a share link uploads a copy so recipients can view `/s/<id>`.
+- **Cubemap Generator** (`/cubemap-generator/`):
+  - Slices a 2:1 equirectangular panorama into 6 standard PNG cube faces: `posx`, `negx`, `posy`, `negy`, `posz`, `negz`.
+  - Face resolutions: `256`, `512`, or `1024` pixels per face.
+- **Cubemap to Equirectangular** (`/cubemap-to-equirectangular/`):
+  - Reconstructs a 2:1 equirectangular panorama from 6 cube faces locally.
+- **HDRI Viewer & Converter** (`/hdri-viewer/`, `/hdri-to-cubemap/`):
+  - Opens Radiance RGBE `.hdr` files locally, adjusts exposure, and exports tone-mapped cube faces.
+- **Map to Globe / MapToGlobe Alternative** (`/photo-to-globe/`):
+  - Maps any 2:1 equirectangular world map, fantasy/D&D cartography (Wonderdraft, Inkarnate, QGIS), or 360° panorama onto an interactive 3D sphere locally in WebGL.
+  - Includes built-in World Map and Fantasy World presets, optional Height/Bump map terrain relief, Latitude/Longitude graticule grid toggle, wireframe inspection, and one-click transparent-background PNG export.
+- **360 Metadata Injector** (`/360-metadata-injector/`):
+  - Injects PhotoSphere XMP metadata into panorama files locally so platforms recognize them as 360° photos.
+- **360 Photo to Video** (`/360-photo-to-video/`):
+  - Renders animated 360° panorama camera pans into `MP4` or `WebM` video locally.
+
+## AI 360° Generation Tools & Pricing Model
+
+- **Routes**:
+  - `/` — AI 360° Panorama Generator (text-to-360 and photo-to-360)
+  - `/photo-to-360-converter/` — Reference photo to 360° equirectangular panorama
+  - `/skybox-generator/` — AI Skybox Generator for 3D scenes and games
+  - `/ai-hdri-generator/` — AI HDRI-style environment generator
+  - `/text-to-panorama-ai/` — Text prompt to 2:1 panorama
+- **Credits & Pricing**:
+  - Free trial: 1 free 1K preview per visitor network per week via `POST /api/preview` (no subscription required).
+  - Account credit cost: `1K = 1 credit`, `2K = 2 credits`, `4K = 4 credits`.
+  - One-time credit packs start at `$4.99` for `25 credits`, and one-time credits do not expire.
+  - Optional subscriptions exist for recurring usage, and full plan details are listed at `/pricing/`.
+
+## Game Engine & 3D Tool Workflows
+
+- **Unity**: Export a 2:1 equirectangular PNG for `Skybox/Panoramic`, or export the 6 PNG faces (`posx`, `negx`, `posy`, `negy`, `posz`, `negz`) for `Skybox/6 Sided`.
+- **Unreal Engine**: Import a 2:1 panorama or Radiance `.hdr` file for `HDRI Backdrop` or sky sphere materials. Note that Unreal's `HDRI Backdrop` expects a `.hdr` file for true high-dynamic-range lighting; an 8-bit PNG does not carry HDR lighting values.
+- **Blender**: Load a 2:1 equirectangular image into the World Shader using an `Environment Texture` node.
+- **Three.js / WebGL**: Load a 2:1 equirectangular texture with `THREE.EquirectangularReflectionMapping`, or load the 6 exported PNG faces with `THREE.CubeTextureLoader`.
+
+## Public Read-Only API Endpoints
+
+- `GET /api/health` — Service health check.
+- `GET /api/billing` — Current credit pack and subscription pricing metadata.
+- `GET /api/models` — Available AI generation models and options.
+- `GET /api/shares?public=1` — Publicly shared 360° panoramas.
+
+## Factual Limitations & Disclaimers
+
+- Exporting an ordinary 8-bit `JPG` or `PNG` as a Radiance `.hdr` file stores colors inside an HDR container; it does not recover measured high-dynamic-range lighting data that was not captured in the source image.
+- AI photo-to-360 generation creates a new 360° scene styled after the prompt or reference photo; it does not reconstruct the real unseen room behind a camera.
+- Local browser tools do not require login or credits; AI generation endpoints beyond the weekly 1K preview require an account with credits.

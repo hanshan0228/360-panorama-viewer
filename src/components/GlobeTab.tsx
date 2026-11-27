@@ -1,6 +1,6 @@
 import { useTranslation } from '../utils/i18n';
 import { landingMessages } from '../utils/landingTranslations';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Globe2,
   Upload,
@@ -12,8 +12,13 @@ import {
   HelpCircle,
   ChevronDown,
   Compass,
+  Layers,
+  AlertTriangle,
+  Video,
+  X,
 } from 'lucide-react';
 import { GlobeViewer } from './GlobeViewer';
+import { createFantasyMapPresetUrl, createWorldMapPresetUrl, type GlobePresetId } from '../utils/globePresets';
 import type { ActiveTab } from '../types/panorama';
 
 interface GlobeTabProps {
@@ -23,19 +28,56 @@ interface GlobeTabProps {
 
 export function GlobeTab({ currentPanoramaUrl, onNavigateTab }: GlobeTabProps) {
   const t = useTranslation(landingMessages);
-  const [activeGlobeTexture, setActiveGlobeTexture] = useState<string>(currentPanoramaUrl);
+  const worldPresetUrl = useMemo(() => createWorldMapPresetUrl(), []);
+  const fantasyPresetUrl = useMemo(() => createFantasyMapPresetUrl(), []);
+  const [activePreset, setActivePreset] = useState<GlobePresetId | 'custom'>('panorama');
+  const [customTextureUrl, setCustomTextureUrl] = useState<string>('');
+  const [bumpMapUrl, setBumpMapUrl] = useState<string | undefined>(undefined);
+  const [aspectWarning, setAspectWarning] = useState<boolean>(false);
+
+  const activeGlobeTexture =
+    activePreset === 'world' && worldPresetUrl
+      ? worldPresetUrl
+      : activePreset === 'fantasy' && fantasyPresetUrl
+        ? fantasyPresetUrl
+        : activePreset === 'custom' && customTextureUrl
+          ? customTextureUrl
+          : currentPanoramaUrl;
+
+  const selectPreset = (preset: GlobePresetId) => {
+    setAspectWarning(false);
+    setActivePreset(preset);
+  };
 
   const handleCustomUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          setActiveGlobeTexture(event.target.result as string);
-        }
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const dataUrl = event.target?.result;
+      if (typeof dataUrl !== 'string') return;
+      const probe = new Image();
+      probe.onload = () => {
+        const ratio = probe.naturalHeight > 0 ? probe.naturalWidth / probe.naturalHeight : 2;
+        setAspectWarning(Math.abs(ratio - 2) > 0.15);
       };
-      reader.readAsDataURL(file);
-    }
+      probe.src = dataUrl;
+      setCustomTextureUrl(dataUrl);
+      setActivePreset('custom');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleBumpUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      if (typeof event.target?.result === 'string') {
+        setBumpMapUrl(event.target.result);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   return (
@@ -62,35 +104,113 @@ export function GlobeTab({ currentPanoramaUrl, onNavigateTab }: GlobeTabProps) {
             {t("3D Planetary Orbit & Rotation Simulator")}
           </span>
 
-          <label className="shimmer-btn px-4 py-1.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-xl cursor-pointer flex items-center gap-1.5 font-semibold transition-all shadow-md shadow-cyan-600/20 active:scale-95">
-            <Upload className="w-3.5 h-3.5" />
-            <span>{t("Upload Custom Map Texture")}</span>
-            <input type="file" accept="image/*" onChange={handleCustomUpload} className="hidden" />
-          </label>
-        </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="px-3 py-1.5 bg-white/[0.06] hover:bg-white/10 border border-white/10 text-slate-200 rounded-xl cursor-pointer flex items-center gap-1.5 font-medium transition-all">
+              <Layers className="w-3.5 h-3.5 text-cyan-400" />
+              <span>{t("Add Height / Bump Map")}</span>
+              <input type="file" accept="image/*" onChange={handleBumpUpload} className="hidden" />
+            </label>
 
-        <div className="h-[520px] w-full bg-[#05070e] relative">
-          <GlobeViewer textureUrl={activeGlobeTexture} className="w-full h-full" />
-        </div>
-      </div>
+            {bumpMapUrl && (
+              <button
+                type="button"
+                onClick={() => setBumpMapUrl(undefined)}
+                className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl flex items-center gap-1 font-medium transition-all cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+                <span>{t("Clear Height Map")}</span>
+              </button>
+            )}
 
-      {/* Quick Texture Switcher Bar */}
-      <div className="glass-panel border border-white/10 rounded-3xl p-6 flex flex-wrap items-center justify-between gap-4 shadow-xl">
-        <div className="space-y-1">
-          <div className="text-sm font-bold text-white">{t("Current Sphere Texture Source")}</div>
-          <div className="text-xs text-slate-400">
-            {t("Click \"Sync Current 360° Panorama\" to map the latest generated or viewed panorama directly onto the 3D globe.")}
+            <label className="shimmer-btn px-4 py-1.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-xl cursor-pointer flex items-center gap-1.5 font-semibold transition-all shadow-md shadow-cyan-600/20 active:scale-95">
+              <Upload className="w-3.5 h-3.5" />
+              <span>{t("Upload Custom Map Texture")}</span>
+              <input type="file" accept="image/*" onChange={handleCustomUpload} className="hidden" />
+            </label>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setActiveGlobeTexture(currentPanoramaUrl)}
-          className="px-4 py-2 bg-white/[0.06] hover:bg-white/10 border border-white/10 hover:border-cyan-400/40 text-white text-xs font-semibold rounded-xl transition-all cursor-pointer flex items-center gap-1.5 active:scale-95 shadow-sm"
-        >
-          <RotateCcw className="w-3.5 h-3.5 text-cyan-400" />
-          <span>{t("Sync Current 360° Panorama")}</span>
-        </button>
+        {aspectWarning && (
+          <div className="px-5 py-2.5 bg-amber-500/10 border-b border-amber-500/20 text-amber-200 text-xs flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>{t("Aspect ratio notice: this image is not 2:1 equirectangular, so polar areas may appear stretched on a sphere.")}</span>
+          </div>
+        )}
+
+        <div className="h-[520px] w-full bg-[#05070e] relative">
+          <GlobeViewer textureUrl={activeGlobeTexture} bumpMapUrl={bumpMapUrl} className="w-full h-full" />
+        </div>
+      </div>
+
+      {/* Quick Texture Switcher Bar & AI Funnel */}
+      <div className="glass-panel border border-white/10 rounded-3xl p-6 space-y-4 shadow-xl">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="text-sm font-bold text-white">{t("Map Presets")}</div>
+            <div className="text-xs text-slate-400">
+              {t("Click \"Sync Current 360° Panorama\" to map the latest generated or viewed panorama directly onto the 3D globe.")}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => selectPreset('world')}
+              className={`px-3.5 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer ${
+                activePreset === 'world'
+                  ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
+                  : 'bg-white/[0.06] hover:bg-white/10 border-white/10 text-white'
+              }`}
+            >
+              {t("World Map (2:1)")}
+            </button>
+            <button
+              type="button"
+              onClick={() => selectPreset('fantasy')}
+              className={`px-3.5 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer ${
+                activePreset === 'fantasy'
+                  ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
+                  : 'bg-white/[0.06] hover:bg-white/10 border-white/10 text-white'
+              }`}
+            >
+              {t("Fantasy World")}
+            </button>
+            <button
+              type="button"
+              onClick={() => selectPreset('panorama')}
+              className={`px-3.5 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer flex items-center gap-1.5 ${
+                activePreset === 'panorama'
+                  ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
+                  : 'bg-white/[0.06] hover:bg-white/10 border-white/10 text-white'
+              }`}
+            >
+              <RotateCcw className="w-3.5 h-3.5 text-cyan-400" />
+              <span>{t("Sync Current 360° Panorama")}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs text-slate-300">{t("Need a seamless 2:1 world or planet texture?")}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('generator')}
+              className="px-3.5 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 text-xs font-semibold rounded-xl transition-all cursor-pointer flex items-center gap-1.5"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <span>{t("Generate AI 2:1 Planet Texture")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('landing-video')}
+              className="px-3.5 py-1.5 bg-white/[0.06] hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-semibold rounded-xl transition-all cursor-pointer flex items-center gap-1.5"
+            >
+              <Video className="w-3.5 h-3.5 text-cyan-400" />
+              <span>{t("Export Rotating Video")}</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Educational & Technical Guidance */}

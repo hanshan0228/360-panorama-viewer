@@ -30,7 +30,7 @@ export function formatAdminBilling({ subscriptions = [], paypalSubscriptions = [
         currentPeriodStart: row.currentPeriodStart ?? row.created_at ?? row.createdAt ?? '',
         currentPeriodEnd: row.currentPeriodEnd ?? row.paid_through ?? row.paidThrough ?? '',
         cancelAtPeriodEnd: row.cancelAtPeriodEnd ?? ['CANCELLED', 'EXPIRED'].includes(row.status),
-        paymentMethod: row.paymentMethod || (isPayPal ? 'PayPal' : 'Stripe'),
+        paymentMethod: row.paymentMethod || (isPayPal ? 'PayPal' : String(row.id || '').startsWith('ORD_') ? 'Waffo' : 'Stripe'),
       };
     }),
     invoices: invoices.map(row => {

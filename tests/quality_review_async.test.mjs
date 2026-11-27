@@ -219,9 +219,9 @@ test('three unavailable review attempts retry with backoff and refund once', asy
   assert.deepEqual(await process(121000), [{ id, status: 'queued' }]);
   assert.deepEqual(await process(721000), [{ id, status: 'unavailable' }]);
   assert.equal(calls, 3);
-  assert.equal(state.sqlite.prepare("SELECT credits_balance FROM users WHERE id='owner'").get().credits_balance, 4);
+  assert.equal(state.sqlite.prepare("SELECT credits_balance FROM users WHERE id='owner'").get().credits_balance, 0);
   assert.deepEqual(await process(2000000), []);
-  assert.equal(state.sqlite.prepare("SELECT credits_balance FROM users WHERE id='owner'").get().credits_balance, 4);
+  assert.equal(state.sqlite.prepare("SELECT credits_balance FROM users WHERE id='owner'").get().credits_balance, 0);
 });
 
 test('stale generating and expired reviewing jobs recover without leaving a charge', async t => {
@@ -255,5 +255,5 @@ test('stale generating and expired reviewing jobs recover without leaving a char
   assert.deepEqual(results, [{ id: reviewingId, status: 'passed' }]);
   assert.equal(state.sqlite.prepare('SELECT status,refunded FROM panorama_quality_reviews WHERE id=?').get(staleId).status, 'unavailable');
   assert.equal(state.sqlite.prepare('SELECT status FROM panorama_quality_reviews WHERE id=?').get(reviewingId).status, 'passed');
-  assert.equal(state.sqlite.prepare("SELECT credits_balance FROM users WHERE id='owner'").get().credits_balance, 4);
+  assert.equal(state.sqlite.prepare("SELECT credits_balance FROM users WHERE id='owner'").get().credits_balance, 0);
 });

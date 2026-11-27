@@ -292,7 +292,7 @@ test('generate proxy strictly verifies authentication, accounts, credits, endpoi
 
   // 6. Reject generation when credits are insufficient
   const depletedStore = readStore(file);
-  depletedStore.users.find(user => user.id === guestUser.id).creditsBalance = 2;
+  depletedStore.users.find(user => user.id === guestUser.id).creditsBalance = 1;
   writeStore(depletedStore, file);
   const overdraftRes = await post('/api/generate', { prompt: 'skyline', resolution: '4K' }, guestHeaders);
   assert.equal(overdraftRes.status, 400);

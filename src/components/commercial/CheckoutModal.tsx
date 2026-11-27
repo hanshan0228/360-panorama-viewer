@@ -3,7 +3,7 @@ import { commerceMessages } from '../../utils/commerceTranslations';
 import { useEffect, useRef, useState } from 'react';
 import { X, ShieldCheck, Lock } from 'lucide-react';
 import type { ManagedUser } from '../../types/panorama';
-import { paypalRequest, type PayPalConfig, type PayPalSubscription } from '../../utils/commercialApi';
+import { paypalRequest, waffoRequest, type PayPalConfig, type PayPalSubscription, type WaffoConfig } from '../../utils/commercialApi';
 import { track, trackPurchaseOnce } from '../../utils/analytics';
 import { RenewalTerms } from './RenewalTerms';
 
@@ -22,6 +22,8 @@ export function CheckoutModal({ isOpen, onClose, initialPlan = 'pro', initialCyc
   const [selectedPlan, setSelectedPlan] = useState(initialPlan);
   const [billingCycle, setBillingCycle] = useState(initialCycle);
   const [config, setConfig] = useState<PayPalConfig | null>(null);
+  const [waffoConfig, setWaffoConfig] = useState<WaffoConfig | null>(null);
+  const [selectedGateway, setSelectedGateway] = useState<'waffo' | 'paypal'>('paypal');
   const [subscription, setSubscription] = useState<PayPalSubscription | null>(null);
   const [error, setError] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
@@ -64,22 +66,45 @@ export function CheckoutModal({ isOpen, onClose, initialPlan = 'pro', initialCyc
     setSelectedPlan(initialPlan);
     setBillingCycle(initialCycle);
     setConfig(null);
+    setWaffoConfig(null);
     setSubscription(null);
     setSubscriptionLoaded(false);
     setSessionChanged(false);
     setIsProcessing(false);
     setError('');
-    paypalRequest<PayPalConfig>('config', undefined, session.token).then(result => {
+    Promise.allSettled([
+      paypalRequest<PayPalConfig>('config', undefined, session.token),
+      typeof waffoRequest === 'function'
+        ? waffoRequest<WaffoConfig>('config', undefined, session.token)
+        : Promise.resolve(null as WaffoConfig | null),
+    ]).then(([paypalSettled, waffoSettled]) => {
       if (!isCurrentSession(session)) { checkSession(); return; }
-      setConfig(result);
-      if (result.enabled && session.token && !needsSignIn) {
+      const paypalRes = paypalSettled.status === 'fulfilled' ? paypalSettled.value : null;
+      const waffoRes = waffoSettled.status === 'fulfilled' ? waffoSettled.value : null;
+      if (!paypalRes && !waffoRes) {
+        const err = paypalSettled.status === 'rejected' ? paypalSettled.reason : null;
+        setError(err instanceof Error ? err.message : 'Payment server unavailable');
+        return;
+      }
+      if (waffoRes) setWaffoConfig(waffoRes);
+      if (paypalRes) setConfig(paypalRes);
+      else if (waffoRes) setConfig({ enabled: waffoRes.enabled, mode: waffoRes.mode, plans: waffoRes.plans, oneTimePacks: waffoRes.oneTimePacks });
+
+      const waffoSubReady = Boolean(waffoRes?.enabled && waffoRes?.subscriptionsConfigured);
+      if (waffoSubReady) {
+        setSelectedGateway('waffo');
+      } else {
+        setSelectedGateway('paypal');
+      }
+
+      if (paypalRes?.enabled && session.token && !needsSignIn) {
         return paypalRequest<{ subscription: PayPalSubscription | null }>('subscription', undefined, session.token).then(result => {
           if (isCurrentSession(session)) applySubscription(result.subscription);
           else checkSession();
         });
       }
       setSubscriptionLoaded(true);
-    }).catch(error => { if (isCurrentSession(session)) setError(error instanceof Error ? error.message : 'Payment server unavailable'); });
+    });
     return () => {
       session.active = false;
       window.removeEventListener('storage', checkSession);
@@ -98,6 +123,29 @@ export function CheckoutModal({ isOpen, onClose, initialPlan = 'pro', initialCyc
     setError('');
     try {
       if (!isCurrentSession(session)) throw new Error('Account changed. Close and reopen checkout.');
+      const useWaffo =
+        typeof selectedGateway !== 'undefined' &&
+        selectedGateway === 'waffo' &&
+        typeof waffoConfig !== 'undefined' &&
+        Boolean(waffoConfig?.enabled && waffoConfig?.subscriptionsConfigured) &&
+        !(typeof hasOpenSubscription !== 'undefined' && hasOpenSubscription) &&
+        typeof waffoRequest === 'function';
+      if (useWaffo) {
+        const result = await waffoRequest<{ checkoutUrl: string }>('create-subscription', { plan: selectedPlan, billingCycle }, session.token);
+        if (!isCurrentSession(session)) return;
+        const destination = new URL(result.checkoutUrl);
+        if (destination.protocol !== 'https:' || !(destination.hostname === 'waffo.ai' || destination.hostname.endsWith('.waffo.ai') || destination.hostname === 'waffo.com' || destination.hostname.endsWith('.waffo.com'))) {
+          throw new Error('Invalid Waffo checkout URL');
+        }
+        const amountCents = waffoConfig?.plans?.[selectedPlan]?.[billingCycle]?.amountCents ?? config?.plans?.[selectedPlan]?.[billingCycle]?.amountCents;
+        if (typeof amountCents === 'number') {
+          const items = { plan: selectedPlan, cycle: billingCycle, value: amountCents / 100, currency: 'USD' };
+          track('begin_checkout', items);
+          track('add_payment_info', items);
+        }
+        window.location.assign(destination.href);
+        return;
+      }
       const result = await paypalRequest<{ approvalUrl: string }>('create-subscription', { plan: selectedPlan, billingCycle }, session.token);
       if (!isCurrentSession(session)) return;
       const destination = new URL(result.approvalUrl);
@@ -167,6 +215,10 @@ export function CheckoutModal({ isOpen, onClose, initialPlan = 'pro', initialCyc
   if (!isOpen) return null;
   const offer = config?.plans?.[selectedPlan]?.[billingCycle];
   const hasOpenSubscription = subscription && !['CANCELLED', 'EXPIRED'].includes(subscription.status);
+  const waffoSubEnabled = Boolean(waffoConfig?.enabled && waffoConfig?.subscriptionsConfigured) && !hasOpenSubscription;
+  const paypalSubEnabled = Boolean(config?.enabled && (!waffoConfig?.enabled || config !== null));
+  const anyGatewayEnabled = Boolean(waffoSubEnabled || config?.enabled);
+  const effectiveGateway = waffoSubEnabled && (selectedGateway === 'waffo' || !config?.enabled) ? 'waffo' : 'paypal';
   const canApprove = !hasOpenSubscription || ['pending', 'APPROVAL_PENDING'].includes(subscription!.status);
   const renewalAmount = hasOpenSubscription ? subscription.amountCents : offer?.amountCents;
   const renewalCycle = hasOpenSubscription ? subscription.billingCycle : billingCycle;
@@ -180,7 +232,19 @@ export function CheckoutModal({ isOpen, onClose, initialPlan = 'pro', initialCyc
           <h2 id="checkout-title" className="font-bold text-lg">{needsSignIn ? t("Sign in to subscribe") : hasOpenSubscription ? t("Manage your subscription") : t("Review your subscription")}</h2>
           <button type="button" aria-label={t("Close checkout")} onClick={onClose} className="p-2 rounded-xl hover:bg-cyan-500/15"><X className="w-5 h-5" /></button>
         </div>
-        <p className="text-xs text-cyan-200/80">{t("Approve automatic renewal securely on PayPal. No card details are entered or stored here.")}</p>
+        <p className="text-xs text-cyan-200/80">{effectiveGateway === 'waffo' ? t("Complete payment securely on Waffo Global Checkout (Cards, Apple Pay, Google Pay, Alipay, WeChat Pay). No card details are stored here.") : t("Approve automatic renewal securely on PayPal. No card details are entered or stored here.")}</p>
+        {waffoSubEnabled && config?.enabled && paypalSubEnabled && (
+          <div className="flex gap-2" role="group" aria-label={t("Payment gateway")}>
+            <button type="button" onClick={() => setSelectedGateway('waffo')}
+              className={`px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${effectiveGateway === 'waffo' ? 'bg-cyan-300 border-cyan-300 text-slate-950' : 'border-cyan-500/30 text-cyan-200'}`}>
+              {t("Waffo Checkout (Cards / Alipay / WeChat)")}
+            </button>
+            <button type="button" onClick={() => setSelectedGateway('paypal')}
+              className={`px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${effectiveGateway === 'paypal' ? 'bg-amber-400 border-amber-400 text-slate-950' : 'border-cyan-500/30 text-cyan-200'}`}>
+              {'PayPal'}
+            </button>
+          </div>
+        )}
         {needsSignIn && <p className="text-sm text-cyan-100">{t("Sign in or create a permanent account to keep payments and credits connected to you.")}</p>}
         {new URLSearchParams(window.location.search).get('paypal') === 'return' && <p role="status" className="text-sm text-amber-300">{t("Approval is not a payment receipt. Credits appear only after PayPal confirms payment; use Refresh status below.")}</p>}
         {new URLSearchParams(window.location.search).get('paypal') === 'cancelled' && <p role="status" className="text-sm text-amber-300">{t("PayPal approval was cancelled. No credits have been granted by this return page.")}</p>}
@@ -214,17 +278,17 @@ export function CheckoutModal({ isOpen, onClose, initialPlan = 'pro', initialCyc
         {error && <p role="alert" className="text-sm text-red-300">{t(error)}</p>}
         {!config && !error && <p role="status">{t("Loading payment configuration...")}</p>}
         {config && !needsSignIn && !subscriptionLoaded && !error && <p role="status">{t("Checking your current subscription...")}</p>}
-        {config && !config.enabled && <p role="status" className="text-amber-300 text-sm">{t("PayPal is not configured on this server. No payment can be collected.")}</p>}
-        {!needsSignIn && config?.enabled && subscriptionLoaded && canApprove && !hasRenewalTerms && <p role="alert" className="text-amber-300 text-sm">{t('Pricing is unavailable. Please try again.')}</p>}
+        {config && !anyGatewayEnabled && <p role="status" className="text-amber-300 text-sm">{t("Payments are not configured on this server. No payment can be collected.")}</p>}
+        {!needsSignIn && anyGatewayEnabled && subscriptionLoaded && canApprove && !hasRenewalTerms && <p role="alert" className="text-amber-300 text-sm">{t('Pricing is unavailable. Please try again.')}</p>}
         {(canApprove || needsSignIn) && hasRenewalTerms && <RenewalTerms id="checkout-renewal-terms" amountCents={renewalAmount} cycle={renewalCycle} />}
         <div className="flex gap-3 flex-wrap">
-          {(canApprove || needsSignIn) && <button type="button" aria-describedby={hasRenewalTerms ? 'checkout-renewal-terms' : undefined} disabled={isProcessing || sessionChanged || (!needsSignIn && (!config?.enabled || !offer || !subscriptionLoaded || !hasRenewalTerms))}
+          {(canApprove || needsSignIn) && <button type="button" aria-describedby={hasRenewalTerms ? 'checkout-renewal-terms' : undefined} disabled={isProcessing || sessionChanged || (!needsSignIn && (!anyGatewayEnabled || !offer || !subscriptionLoaded || !hasRenewalTerms))}
             onClick={handleSubscribe} className="px-5 py-3 rounded-xl bg-amber-400 text-slate-950 font-bold disabled:opacity-40 flex gap-2 items-center">
-            <Lock className="w-4 h-4" />{needsSignIn ? t("Sign in to continue") : isProcessing ? t("Processing...") : hasOpenSubscription ? t("Continue PayPal approval") : t("Subscribe with PayPal")}
+            <Lock className="w-4 h-4" />{needsSignIn ? t("Sign in to continue") : isProcessing ? t("Processing...") : hasOpenSubscription ? t("Continue PayPal approval") : effectiveGateway === 'waffo' ? t("Continue to Waffo Checkout") : t("Subscribe with PayPal")}
           </button>}
           {!needsSignIn && <button type="button" disabled={!config?.enabled || isProcessing || sessionChanged} onClick={handleRefresh} className="px-4 py-3 rounded-xl border border-cyan-500/30">{t("Refresh status")}</button>}
         </div>
-        <p className="text-[11px] text-slate-400 flex gap-2 items-center"><ShieldCheck className="w-4 h-4" />{config?.mode === 'sandbox' ? t("Sandbox: test payments only.") : t("Recurring charges begin only after you approve on PayPal.")}</p>
+        <p className="text-[11px] text-slate-400 flex gap-2 items-center"><ShieldCheck className="w-4 h-4" />{(effectiveGateway === 'waffo' ? waffoConfig?.mode === 'test' : config?.mode === 'sandbox') ? t("Sandbox: test payments only.") : effectiveGateway === 'waffo' ? t("Recurring charges begin only after you complete checkout on Waffo.") : t("Recurring charges begin only after you approve on PayPal.")}</p>
       </div>
     </dialog>
   );
