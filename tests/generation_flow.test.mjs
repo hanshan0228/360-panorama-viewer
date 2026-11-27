@@ -1364,7 +1364,7 @@ test('pricing disables paid CTAs on a config failure and never displays invented
   harness.unmount();
 });
 
-test('pricing and checkout default to PayPal when both PayPal and Waffo are enabled, while allowing Waffo selection', async testContext => {
+test('pricing and checkout default to Waffo when both Waffo and PayPal are enabled, while allowing PayPal selection', async testContext => {
   const oneTimePacks = { 'pack-25': { id: 'pack-25', name: 'Trial Pack', amountCents: 499, credits: 25, popular: true } };
   const plans = {
     pro: { monthly: { amountCents: 990, credits: 120 }, yearly: { amountCents: 9900, credits: 1440 } },
@@ -1392,11 +1392,11 @@ test('pricing and checkout default to PayPal when both PayPal and Waffo are enab
   await flushPromises();
   let pricingTree = pricingHarness.render(pricingProps);
   buttonIn(pricingTree, 'Sign in to buy Trial Pack').props.onClick();
-  assert.deepEqual(selectedPackGateways.pop(), { packId: 'pack-25', gateway: 'paypal' });
-  buttonIn(pricingTree, 'Waffo Checkout').props.onClick();
+  assert.deepEqual(selectedPackGateways.pop(), { packId: 'pack-25', gateway: 'waffo' });
+  buttonIn(pricingTree, 'PayPal').props.onClick();
   pricingTree = pricingHarness.render(pricingProps);
   buttonIn(pricingTree, 'Sign in to buy Trial Pack').props.onClick();
-  assert.deepEqual(selectedPackGateways.pop(), { packId: 'pack-25', gateway: 'waffo' });
+  assert.deepEqual(selectedPackGateways.pop(), { packId: 'pack-25', gateway: 'paypal' });
   pricingHarness.unmount();
 
   const storage = memoryStorage();
@@ -1421,10 +1421,10 @@ test('pricing and checkout default to PayPal when both PayPal and Waffo are enab
   checkout.render(modalProps, tree => { tree.props.ref.current = { showModal() {}, close() {} }; });
   await flushPromises();
   let modalTree = checkout.render(modalProps);
-  assert.ok(elementText(modalTree).includes('Subscribe with PayPal'));
-  buttonIn(modalTree, 'Waffo Checkout').props.onClick();
-  modalTree = checkout.render(modalProps);
   assert.ok(elementText(modalTree).includes('Continue to Waffo Checkout'));
+  buttonIn(modalTree, 'PayPal').props.onClick();
+  modalTree = checkout.render(modalProps);
+  assert.ok(elementText(modalTree).includes('Subscribe with PayPal'));
   checkout.unmount();
 });
 

@@ -50,8 +50,8 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
       if (waffoRes) setWaffoConfig(waffoRes);
       if (paypalRes) setConfig(paypalRes);
       else if (waffoRes) setConfig({ enabled: waffoRes.enabled, mode: waffoRes.mode, plans: waffoRes.plans, oneTimePacks: waffoRes.oneTimePacks });
-      if (paypalRes?.enabled) setSelectedGateway('paypal');
-      else if (waffoRes?.enabled) setSelectedGateway('waffo');
+      if (waffoRes?.enabled) setSelectedGateway('waffo');
+      else if (paypalRes?.enabled) setSelectedGateway('paypal');
     });
     return () => { active = false; };
   }, [reload]);
