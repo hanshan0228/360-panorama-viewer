@@ -141,6 +141,9 @@ export function AdminTab() {
   const [paymentConfig, setPaymentConfig] = useState<PaymentGatewayConfig>(() => getStoredPaymentConfig());
   const [showSecrets, setShowSecrets] = useState(false);
   const [backendStatus, setBackendStatus] = useState<BackendHealthStatus | null>(null);
+  const displayedPayPalMode = backendStatus?.isOnline && backendStatus.paypalConfigured
+    ? (backendStatus.paypalMode === 'live' ? 'live' : 'sandbox')
+    : paymentConfig.paypalMode;
   const [isServerMode, setIsServerMode] = useState<boolean>(() => {
     return typeof sessionStorage !== 'undefined' && Boolean(sessionStorage.getItem('panorama_admin_server_token'));
   });
@@ -1927,27 +1930,37 @@ export function AdminTab() {
           {/* Architecture & Security Notice */}
           <div className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-200 text-xs flex items-start gap-2.5 leading-relaxed">
             <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-            <div className="space-y-1 text-[11px] flex-1">
-              <div className="flex items-center justify-between">
+            <div className="space-y-1.5 text-[11px] flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong className="text-white text-xs block">
-                  架构与安全警示（前端沙箱模式说明）：
+                  架构与安全警示（服务端 Secrets 优先）：
                 </strong>
-                {backendStatus?.isOnline ? (
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-mono font-bold">
-                    ● 服务端已在线 (http://localhost:3001)
-                  </span>
-                ) : (
-                  <span className="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 text-[10px] font-mono">
-                    ○ 纯前端单机演示运行中 (终端运行 npm run server 可激活)
-                  </span>
-                )}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {backendStatus?.isOnline ? (
+                    <>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-mono font-bold">
+                        ● 服务端已在线
+                      </span>
+                      <span className={`px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold ${backendStatus.paypalConfigured && backendStatus.paypalMode === 'live' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-amber-500/15 text-amber-300 border-amber-500/30'}`}>
+                        PayPal: {backendStatus.paypalConfigured ? (backendStatus.paypalMode === 'live' ? 'Live' : 'Sandbox') : '未配置'}
+                      </span>
+                      <span className={`px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold ${backendStatus.waffoConfigured && backendStatus.waffoMode === 'prod' ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' : 'bg-slate-800 text-slate-300 border-slate-700'}`}>
+                        Waffo: {backendStatus.waffoConfigured ? (backendStatus.waffoMode === 'prod' ? 'Prod' : 'Test') : '未配置'}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 text-[10px] font-mono">
+                      ○ 纯前端单机演示运行中 (终端运行 npm run server 可激活)
+                    </span>
+                  )}
+                </div>
               </div>
               <p className="text-amber-200/90">
-                正式 PayPal 订阅已改由 Cloudflare Pages Functions / Node 服务端管理。
-                <strong>请切勿在开放公开网络部署的前端页面中输入真实生产环境私钥（如 Stripe Secret Key、PayPal Client Secret）。</strong>
+                正式 PayPal 与 Waffo 支付已统一由 Cloudflare Pages Functions / Node 服务端管理。
+                <strong>请切勿在开放公开网络部署的前端页面中输入真实生产环境私钥（如 Stripe Secret Key、PayPal Client Secret、Waffo Private Key）。</strong>
               </p>
               <p className="text-amber-300/80">
-                请在服务端配置 PAYPAL_* Secrets，并配置本项目的独立 Webhook。下方浏览器配置仅为旧版演示，不影响正式 PayPal 收款。
+                实际收款模式由服务端 Secrets（PAYPAL_* / WAFFO_*）决定；下方表单已禁用保存旧版浏览器凭据，模式高亮会同步显示后端实时状态。
               </p>
             </div>
           </div>
@@ -1972,7 +1985,7 @@ export function AdminTab() {
                     type="button"
                     onClick={() => setPaymentConfig({ ...paymentConfig, paypalMode: 'sandbox' })}
                     className={`px-2.5 py-0.5 rounded-lg font-bold cursor-pointer transition-all ${
-                      paymentConfig.paypalMode === 'sandbox'
+                      displayedPayPalMode === 'sandbox'
                         ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30'
                         : 'text-slate-400 hover:text-white'
                     }`}
@@ -1983,7 +1996,7 @@ export function AdminTab() {
                     type="button"
                     onClick={() => setPaymentConfig({ ...paymentConfig, paypalMode: 'live' })}
                     className={`px-2.5 py-0.5 rounded-lg font-bold cursor-pointer transition-all ${
-                      paymentConfig.paypalMode === 'live'
+                      displayedPayPalMode === 'live'
                         ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/30'
                         : 'text-slate-400 hover:text-white'
                     }`}
