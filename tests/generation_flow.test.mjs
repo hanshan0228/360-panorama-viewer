@@ -1364,6 +1364,70 @@ test('pricing disables paid CTAs on a config failure and never displays invented
   harness.unmount();
 });
 
+test('pricing and checkout default to PayPal when both PayPal and Waffo are enabled, while allowing Waffo selection', async testContext => {
+  const oneTimePacks = { 'pack-25': { id: 'pack-25', name: 'Trial Pack', amountCents: 499, credits: 25, popular: true } };
+  const plans = {
+    pro: { monthly: { amountCents: 990, credits: 120 }, yearly: { amountCents: 9900, credits: 1440 } },
+    enterprise: { monthly: { amountCents: 2999, credits: 400 }, yearly: { amountCents: 29900, credits: 4800 } },
+  };
+  const paypalConfig = { enabled: true, mode: 'live', plans, oneTimePacks };
+  const waffoConfig = { enabled: true, mode: 'prod', plans, oneTimePacks, subscriptionsConfigured: true, packsConfigured: true };
+
+  const selectedPackGateways = [];
+  const pricingHarness = componentHarness('../src/components/PricingTab.tsx', 'PricingTab', {
+    '../utils/commercialApi': {
+      paypalRequest: async () => paypalConfig,
+      waffoRequest: async () => waffoConfig,
+    },
+  });
+  const pricingProps = {
+    currentUser: accountFixture('usr_guest_test'),
+    billingConfig: adminStorage.DEFAULT_BILLING_CONFIG,
+    initialInterval: 'packs',
+    onChoosePlan() {},
+    onChoosePack: (packId, gateway) => selectedPackGateways.push({ packId, gateway }),
+    onOpenStudio() {},
+  };
+  pricingHarness.render(pricingProps);
+  await flushPromises();
+  let pricingTree = pricingHarness.render(pricingProps);
+  buttonIn(pricingTree, 'Sign in to buy Trial Pack').props.onClick();
+  assert.deepEqual(selectedPackGateways.pop(), { packId: 'pack-25', gateway: 'paypal' });
+  buttonIn(pricingTree, 'Waffo Checkout').props.onClick();
+  pricingTree = pricingHarness.render(pricingProps);
+  buttonIn(pricingTree, 'Sign in to buy Trial Pack').props.onClick();
+  assert.deepEqual(selectedPackGateways.pop(), { packId: 'pack-25', gateway: 'waffo' });
+  pricingHarness.unmount();
+
+  const storage = memoryStorage();
+  storage.setItem('panorama_server_user_token', 'account-token');
+  setGlobal(testContext, 'localStorage', storage);
+  setGlobal(testContext, 'document', { activeElement: { focus() {} } });
+  setGlobal(testContext, 'window', { location: { search: '', assign() {} }, addEventListener() {}, removeEventListener() {} });
+  const modalCalls = [];
+  const checkout = componentHarness('../src/components/commercial/CheckoutModal.tsx', 'CheckoutModal', {
+    '../../utils/commercialApi': {
+      paypalRequest: async route => {
+        modalCalls.push({ gw: 'paypal', route });
+        return route === 'config' ? paypalConfig : { subscription: null };
+      },
+      waffoRequest: async route => {
+        modalCalls.push({ gw: 'waffo', route });
+        return route === 'config' ? waffoConfig : { checkoutUrl: 'https://pancake.waffo.ai/chk_1' };
+      },
+    },
+  });
+  const modalProps = { isOpen: true, currentUser: accountFixture(), onClose() {} };
+  checkout.render(modalProps, tree => { tree.props.ref.current = { showModal() {}, close() {} }; });
+  await flushPromises();
+  let modalTree = checkout.render(modalProps);
+  assert.ok(elementText(modalTree).includes('Subscribe with PayPal'));
+  buttonIn(modalTree, 'Waffo Checkout').props.onClick();
+  modalTree = checkout.render(modalProps);
+  assert.ok(elementText(modalTree).includes('Continue to Waffo Checkout'));
+  checkout.unmount();
+});
+
 test('auth dialog stays English, uses configured trial credits and ignores a late response after close', async testContext => {
   setGlobal(testContext, 'localStorage', memoryStorage());
   setGlobal(testContext, 'document', { activeElement: { focus() {} } });

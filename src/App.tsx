@@ -42,7 +42,7 @@ import {
   DEFAULT_BILLING_CONFIG,
 } from './utils/adminStorage';
 import samplePanoramaUrl from './assets/coastal-cover.png';
-import { fetchServerUser, fetchPublicModelsConfig, fetchPublicBillingConfig, paypalRequest, waffoRequest, type WaffoConfig } from './utils/commercialApi';
+import { fetchServerUser, fetchPublicModelsConfig, fetchPublicBillingConfig, paypalRequest, waffoRequest, type PayPalConfig, type WaffoConfig } from './utils/commercialApi';
 
 const AdminTab = lazy(() => import('./components/AdminTab').then(module => ({ default: module.AdminTab })));
 const EmbedViewer = lazy(() => import('./components/commercial/EmbedViewer').then(module => ({ default: module.EmbedViewer })));
@@ -204,8 +204,11 @@ export function App() {
     try {
       let useWaffo = gateway === 'waffo';
       if (!gateway) {
-        const waffoCfg = await waffoRequest<WaffoConfig>('config').catch(() => null);
-        useWaffo = Boolean(waffoCfg?.enabled && waffoCfg?.packsConfigured);
+        const paypalCfg = await paypalRequest<PayPalConfig>('config').catch(() => null);
+        if (!paypalCfg?.enabled) {
+          const waffoCfg = await waffoRequest<WaffoConfig>('config').catch(() => null);
+          useWaffo = Boolean(waffoCfg?.enabled && waffoCfg?.packsConfigured);
+        }
       }
       if (useWaffo) {
         const result = await waffoRequest<{ success: boolean; checkoutUrl: string }>('create-order', { packId });

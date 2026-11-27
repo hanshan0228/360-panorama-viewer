@@ -91,7 +91,7 @@ export function CheckoutModal({ isOpen, onClose, initialPlan = 'pro', initialCyc
       else if (waffoRes) setConfig({ enabled: waffoRes.enabled, mode: waffoRes.mode, plans: waffoRes.plans, oneTimePacks: waffoRes.oneTimePacks });
 
       const waffoSubReady = Boolean(waffoRes?.enabled && waffoRes?.subscriptionsConfigured);
-      if (waffoSubReady) {
+      if (!paypalRes?.enabled && waffoSubReady) {
         setSelectedGateway('waffo');
       } else {
         setSelectedGateway('paypal');
