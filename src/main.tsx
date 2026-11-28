@@ -2,6 +2,9 @@ import { Component, StrictMode, Suspense, lazy, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { initPostHog } from './utils/analytics'
+
+initPostHog(import.meta.env.VITE_POSTHOG_KEY, import.meta.env.VITE_POSTHOG_HOST);
 
 // Share pages are the only route that needs the 3D stack here; keep it out of every
 // other page's initial download.

@@ -4,14 +4,27 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-26B4KXE1NK"></script>
+    <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
+    <!-- Google tag (gtag.js) deferred until after first paint so slow analytics never stalls Safari load -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
 
       gtag('config', 'G-26B4KXE1NK', { send_page_view: false, page_location: location.origin + location.pathname });
+      (function(){
+        var loaded = false;
+        function loadGtag(){
+          if (loaded) return;
+          loaded = true;
+          var s = document.createElement('script');
+          s.async = true;
+          s.src = 'https://www.googletagmanager.com/gtag/js?id=G-26B4KXE1NK';
+          document.head.appendChild(s);
+        }
+        window.addEventListener('load', function(){ setTimeout(loadGtag, 100); }, { once: true });
+        setTimeout(loadGtag, 2500);
+      })();
     </script>
 
     <!-- Primary Meta Tags (Matched to the 360panoramaviewer.com exact-match keyword) -->
@@ -300,6 +313,7 @@
             <li><a href="/cubemap-to-equirectangular/">Cubemap to Equirectangular</a></li>
             <li><a href="/photo-to-360-converter/">Photo to 360 Converter</a></li>
             <li><a href="/photo-to-globe/">Map to Globe</a></li>
+            <li><a href="/fantasy-map-to-globe/">Fantasy Map to Globe</a></li>
             <li><a href="/skybox-generator/">AI Skybox Generator</a></li>
             <li><a href="/ai-hdri-generator/">AI HDRI Generator</a></li>
             <li><a href="/hdri-viewer/">HDRI Viewer</a></li>

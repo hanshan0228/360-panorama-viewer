@@ -789,6 +789,7 @@ export function ViewerTab({
             <h2 className="text-base font-black text-white tracking-tight">{t("Need to generate brand new 360° virtual spaces or custom skyboxes?")}</h2>
           </div>
           <p className="text-xs text-cyan-200/80">{t("Use our AI Panorama Studio to generate seamless 360° VR environments from a text prompt in seconds.")}</p>
+          <p className="text-[11px] text-teal-300/90 font-medium">{t("New accounts get free starter credits after email verification — no subscription required.")}</p>
         </div>
 
         <button

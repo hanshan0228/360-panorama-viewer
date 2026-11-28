@@ -28,13 +28,14 @@ import type { ActiveTab, StylePresetId, ManagedUser } from './types/panorama';
 import { MetadataInjectorModal } from './components/commercial/MetadataInjectorModal';
 import { CheckoutModal } from './components/commercial/CheckoutModal';
 import { UserAuthModal } from './components/commercial/UserAuthModal';
-import { track, trackPurchaseOnce, setAnalyticsUserId } from './utils/analytics';
+import { track, trackPurchaseOnce, setAnalyticsUserId, trackPostHogPageView } from './utils/analytics';
 import {
   getCurrentUser,
   DEFAULT_GUEST_USER,
   setCurrentUserId,
   getStoredManagedUsers,
   saveStoredManagedUsers,
+  getStoredModelEndpoints,
   saveStoredModelEndpoints,
   saveStoredRoutingConfig,
   getStoredBillingConfig,
@@ -179,7 +180,7 @@ export function App() {
   const handleChoosePlan = (plan: 'pro' | 'enterprise', cycle: 'monthly' | 'yearly') => {
     const selection = { plan, cycle };
     if (currentUser.id === 'usr_guest' || currentUser.id.startsWith('usr_guest_') || !localStorage.getItem('panorama_server_user_token')) {
-      setAuthMode('login');
+      setAuthMode('register');
       setPendingCheckout(selection);
       setIsCheckoutModalOpen(false);
       setIsAuthModalOpen(true);
@@ -191,7 +192,7 @@ export function App() {
 
   const handleChoosePack = (packId: string, gateway?: 'waffo' | 'paypal') => {
     if (currentUser.id === 'usr_guest' || currentUser.id.startsWith('usr_guest_') || !localStorage.getItem('panorama_server_user_token')) {
-      setAuthMode('login');
+      setAuthMode('register');
       setPendingPack({ packId, gateway });
       setPendingCheckout(null);
       setIsCheckoutModalOpen(false);
@@ -201,7 +202,10 @@ export function App() {
     handleBuyPackDirect(packId, gateway);
   };
 
+  const packCheckoutInFlightRef = useRef(false);
   const handleBuyPackDirect = async (packId: string, gateway?: 'waffo' | 'paypal') => {
+    if (packCheckoutInFlightRef.current) return;
+    packCheckoutInFlightRef.current = true;
     try {
       let useWaffo = gateway === 'waffo';
       if (!gateway) {
@@ -218,8 +222,15 @@ export function App() {
       const result = await paypalRequest<{ success: boolean; approvalUrl: string; orderId: string }>('create-order', { packId });
       if (result.approvalUrl) {
         window.location.assign(result.approvalUrl);
+        return;
       }
+      packCheckoutInFlightRef.current = false;
+      setPaymentNotice({
+        type: 'error',
+        message: 'Checkout did not return a payment URL. Please try again.',
+      });
     } catch (err) {
+      packCheckoutInFlightRef.current = false;
       setPaymentNotice({
         type: 'error',
         message: err instanceof Error ? err.message : 'Failed to start checkout',
@@ -266,7 +277,12 @@ export function App() {
     // 启动时从云端同步管理员配置的公共模型端点与调度策略
     fetchPublicModelsConfig().then((cloudModels) => {
       if (active && cloudModels && Array.isArray(cloudModels.endpoints)) {
-        saveStoredModelEndpoints(cloudModels.endpoints);
+        const localEndpoints = getStoredModelEndpoints();
+        const mergedEndpoints = cloudModels.endpoints.map((cloudEp: any) => {
+          const localEp = localEndpoints.find((ep) => ep.id === cloudEp.id);
+          return localEp?.apiKey ? { ...cloudEp, apiKey: localEp.apiKey } : cloudEp;
+        });
+        saveStoredModelEndpoints(mergedEndpoints);
         if (cloudModels.routingConfig) {
           saveStoredRoutingConfig(cloudModels.routingConfig);
         }
@@ -622,6 +638,9 @@ export function App() {
       document.querySelector('meta[name="twitter:url"]')?.setAttribute('content', canonicalUrl);
     }
 
+    if (typeof window !== 'undefined' && typeof trackPostHogPageView === 'function') {
+      trackPostHogPageView(window.location.origin + window.location.pathname);
+    }
     if (typeof window !== 'undefined' && typeof (window as any).gtag === 'function') {
       (window as any).gtag('event', 'page_view', {
         page_title: document.title,
@@ -1314,7 +1333,11 @@ export function App() {
           <PhotoToGlobePage
             currentPanoramaUrl={currentPanoramaUrl}
             onNavigateTab={navigateTo}
-            onLaunchStudio={() => navigateTo('generator', '/360-image-maker/')}
+            onLaunchStudio={(presetPrompt) => {
+              if (presetPrompt) setStudioPresetPrompt(presetPrompt);
+              setGeneratorInputMode('text');
+              navigateTo('generator', '/360-image-maker/');
+            }}
           />
         )}
         {activeTab === 'pricing' && <PricingTab currentUser={currentUser} billingConfig={billingConfig} onChoosePlan={handleChoosePlan} onOpenStudio={() => navigateTo('generator')} onChoosePack={handleChoosePack} />}

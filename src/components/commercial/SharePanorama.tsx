@@ -6,6 +6,7 @@ import { Share2 } from "lucide-react";
 import { SphereViewer } from "../SphereViewer";
 import { EmbedModal } from "./EmbedModal";
 import { combineAbortSignals } from "../../utils/abortSignal";
+import { track } from "../../utils/analytics";
 
 type Share = { id: string; title: string; width: number; height: number; allowDownload: boolean; listed?: boolean; createdAt: number; revoked?: boolean };
 const getSubpath = () => {
@@ -13,8 +14,10 @@ const getSubpath = () => {
   const pathname = window.location.pathname;
   const sIndex = pathname.indexOf("/s/");
   if (sIndex > 0) return pathname.slice(0, sIndex);
-  const parts = pathname.split("/").filter(Boolean);
-  if (parts.length > 0 && (parts[0] === "360-panorama-viewer" || parts[0] === "panorama-generator")) return `/${parts[0]}`;
+  if (window.location.hostname?.endsWith(".github.io")) {
+    const parts = pathname.split("/").filter(Boolean);
+    if (parts.length > 0 && (parts[0] === "360-panorama-viewer" || parts[0] === "panorama-generator")) return `/${parts[0]}`;
+  }
   return "";
 };
 const linkFor = (id: string, lang = "en") => `${typeof window !== "undefined" && window.location ? window.location.origin : ""}${getSubpath()}/s/${id}${lang === "en" ? "" : `?lang=${lang}`}`;
@@ -102,6 +105,7 @@ export function SharePanoramaModal({
     if (signal.aborted || localStorage.getItem("panorama_server_user_token") !== token) return;
     const newShare = data.share;
     const shareUrl = linkFor(newShare.id, lang);
+    track('panorama_share_created', { listed, allowDownload });
     setShares(prev => [newShare, ...prev.filter(row => row.id !== newShare.id)]);
     setNewlyCreatedShareId(newShare.id);
     setNewlyCreatedUrl(shareUrl);
@@ -339,7 +343,7 @@ export function SharedPanorama({ id }: { id: string }) {
     if (pageTitle) document.title = pageTitle;
   }, [pageTitle]);
   return <main className="flex min-h-screen flex-col bg-[#040c1a] text-slate-100">
-    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-700 px-5 py-4"><div><a href={homeHref} className="text-xs font-semibold tracking-widest text-teal-300">{t("360 PANORAMA VIEWER")}</a><h1 className="mt-1 text-xl font-semibold">{share?.title || t("Shared panorama")}</h1></div><div className="flex flex-wrap gap-2">{share?.allowDownload && <a href={`/api/shares/${id}/download`} className={button}>{t("Download shared panorama")}</a>}<a href={homeHref} className={button}>{t("Create my own panorama")}</a></div></header>
-    {error ? <div className="m-auto max-w-lg p-8 text-center"><p role="alert">{t(error)}</p><button type="button" className={`${button} mt-4`} onClick={() => setAttempt(value => value + 1)}>{t("Try again")}</button></div> : imageUrl ? <><p className="px-5 py-3 text-sm text-slate-300">{t("Drag to look around · Scroll or pinch to zoom · Use the viewer controls for fullscreen")}</p><SharedViewerBoundary key={imageUrl} imageUrl={imageUrl} translate={t}><SphereViewer textureUrl={imageUrl} initialAutoRotate={false} className="min-h-[65vh] flex-1" /></SharedViewerBoundary><p className="px-5 py-3 text-xs text-slate-400">{share?.width} × {share?.height} {t("· Full 2:1 panorama")}</p></> : <p role="status" className="m-auto p-8">{t("Loading the full panorama…")}</p>}
+    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-700 px-5 py-4"><div><a href={homeHref} className="text-xs font-semibold tracking-widest text-teal-300">{t("360 PANORAMA VIEWER")}</a><h1 className="mt-1 text-xl font-semibold">{share?.title || t("Shared panorama")}</h1></div><div className="flex flex-wrap gap-2">{share?.allowDownload && <a href={`/api/shares/${id}/download`} className={button} onClick={() => track('panorama_download', { format: 'shared', source: 'share_page' })}>{t("Download shared panorama")}</a>}<a href={homeHref} className={button}>{t("Create my own panorama")}</a></div></header>
+    {error ? <div className="m-auto max-w-lg p-8 text-center"><p role="alert">{t(error)}</p><button type="button" className={`${button} mt-4`} onClick={() => setAttempt(value => value + 1)}>{t("Try again")}</button></div> : imageUrl ? <><p className="px-5 py-3 text-sm text-slate-300">{t("Drag to look around · Scroll or pinch to zoom · Use the viewer controls for fullscreen")}</p><SharedViewerBoundary key={imageUrl} imageUrl={imageUrl} translate={t}><SphereViewer textureUrl={imageUrl} initialAutoRotate={false} className="min-h-[65vh] flex-1" /></SharedViewerBoundary><footer className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-800 px-5 py-4 bg-slate-950/60"><p className="text-xs text-slate-400">{share?.width} × {share?.height} {t("· Full 2:1 panorama")}</p><div className="flex flex-wrap items-center gap-3"><span className="text-sm text-slate-200">{t("Generate your own 360° panorama with AI or convert any photo")}</span><a href={`${getSubpath()}/360-image-maker/${lang === "en" ? "" : `?lang=${lang}`}`} onClick={() => track('share_page_cta_click', { share_id: id })} className="rounded-xl bg-cyan-300 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-cyan-200">{t("Try AI 360° Maker →")}</a></div></footer></> : <p role="status" className="m-auto p-8">{t("Loading the full panorama…")}</p>}
   </main>;
 }

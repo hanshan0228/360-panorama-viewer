@@ -5,6 +5,8 @@ import { onRequest, __resetEdgeRateLimits } from '../functions/api/[[route]].ts'
 import { onRequest as middlewareOnRequest } from '../functions/_middleware.ts';
 import { sendAbandonedCheckoutBatch } from '../server/marketing.mjs';
 import { generateEquirectangularDepthCanvas } from '../src/utils/depthMapExporter.ts';
+import { buildImageModelRequest, supportsRequestedResolution } from '../src/utils/imageModelRequest.mjs';
+import marketingWorker from '../marketing-worker/index.mjs';
 import { emailTestEnv, challengeToken, emailServicesFixture } from './email_services_fixture.mjs';
 
 function createSqliteD1(sqlite) {
@@ -242,4 +244,90 @@ test('Depth map exporter outputs grayscale equirectangular canvas with matching 
   assert.equal(outPixels[0], outPixels[1]);
   assert.equal(outPixels[1], outPixels[2]);
   assert.equal(outPixels[3], 255);
+});
+
+test('Nano Banana 2.1 interactions request & resolution capability helper work', () => {
+  assert.equal(supportsRequestedResolution('4K', '4K'), true);
+  assert.equal(supportsRequestedResolution('2K', '4K'), false);
+  assert.equal(supportsRequestedResolution('2K', '1K'), true);
+
+  const req = buildImageModelRequest(
+    {
+      baseUrl: 'https://generativelanguage.googleapis.com',
+      model: 'gemini-nano-banana-2.1',
+      apiKey: 'AIzaTestKey',
+    },
+    { prompt: 'Sunny fjord panorama', resolution: '4K' },
+  );
+  assert.equal(req.mode, 'google-interactions');
+  assert.equal(req.url, 'https://generativelanguage.googleapis.com/v1beta/interactions');
+  assert.equal(req.headers['Api-Revision'], '2026-05-20');
+  assert.equal(req.headers['x-goog-api-key'], 'AIzaTestKey');
+});
+
+test('Admin model test and test-connection endpoints reject unauthenticated calls and probe upstream', async t => {
+  const { env, sqlite } = createEnv(t, { ADMIN_PASSWORD: 'admin-test-password' });
+  await onRequest({ env, request: new Request('https://360panoramaviewer.com/api/billing') });
+
+  const unauthRes = await onRequest({
+    env,
+    request: new Request('https://360panoramaviewer.com/api/admin/models/test-connection', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: { baseUrl: 'https://api.openai.com/v1', model: 'dall-e-3' } }),
+    }),
+  });
+  assert.equal(unauthRes.status, 401);
+
+  const token = 'adm_tok_' + 'a'.repeat(32);
+  sqlite.prepare('INSERT INTO admin_sessions (token, expires_at) VALUES (?, ?)').run(token, Date.now() + 60_000);
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (String(url).includes('/v1/models')) {
+      return Response.json({ data: [{ id: 'gpt-image-2.5' }] });
+    }
+    return Response.json({ data: [{ b64_json: Buffer.from('fake-png-bytes').toString('base64') }] });
+  });
+
+  const connRes = await onRequest({
+    env,
+    request: new Request('https://360panoramaviewer.com/api/admin/models/test-connection', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ endpoint: { baseUrl: 'https://proxy.example.com', apiKey: 'sk-test' } }),
+    }),
+  });
+  const connData = await connRes.json();
+  assert.equal(connRes.status, 200);
+  assert.equal(connData.success, true);
+  assert.deepEqual(connData.models, ['gpt-image-2.5']);
+
+  const genRes = await onRequest({
+    env,
+    request: new Request('https://360panoramaviewer.com/api/admin/models/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        endpoint: { baseUrl: 'https://proxy.example.com', model: 'gpt-image-2.5', apiKey: 'sk-test' },
+      }),
+    }),
+  });
+  const genData = await genRes.json();
+  assert.equal(genRes.status, 200);
+  assert.equal(genData.success, true);
+  assert.equal(genData.hasImage, true);
+});
+
+test('Marketing worker cron triggers /api/marketing/cron with shared secret', async t => {
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push({ url, init });
+    return new Response(JSON.stringify({ success: true }), { status: 200 });
+  });
+  let pending = null;
+  marketingWorker.scheduled({}, { MARKETING_CRON_SECRET: 'cron-secret' }, { waitUntil: (p) => { pending = p; } });
+  await pending;
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://360panoramaviewer.com/api/marketing/cron');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers['X-Marketing-Cron-Secret'], 'cron-secret');
 });

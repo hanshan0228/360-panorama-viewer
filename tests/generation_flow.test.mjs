@@ -738,7 +738,7 @@ test('guest plan selection requests sign-in, then continues with exactly the sel
   callbackWithContext(sourceCallback('../src/App.tsx', 'handleChoosePlan'), context)('enterprise', 'yearly');
   assert.deepEqual(state.pending, { plan: 'enterprise', cycle: 'yearly' });
   assert.equal(state.auth, true);
-  assert.equal(state.authMode, 'login');
+  assert.equal(state.authMode, 'register');
   assert.equal(state.checkout, false);
   context.pendingCheckout = state.pending;
   callbackWithContext(sourceCallback('../src/App.tsx', 'handleAuthSuccess'), context)(accountFixture());
@@ -1670,6 +1670,7 @@ for (const [exportName, relativePath, renderButton] of [
     let props = { isOpen: true, currentPanoramaUrl: 'sunset', onClose() {}, onLaunchStudio() {}, onPanoramaChange() {} };
     let tree = harness.render(props);
     const first = buttonIn(tree, renderButton).props.onClick();
+    await flushPromises();
     assert.equal(pending[0].source, 'sunset');
     assert.equal(pending[0].options.width, 1920);
     tree = harness.render(props);
@@ -1681,6 +1682,7 @@ for (const [exportName, relativePath, renderButton] of [
     assert.equal(elementText(tree).includes('Render Complete'), false);
     assert.equal(elementsIn(tree).some(element => element.type === 'button' && elementText(element).includes('Download Video')), false);
     const second = buttonIn(tree, renderButton).props.onClick();
+    await flushPromises();
     tree = harness.render(props);
     assert.deepEqual(revoked, ['blob:test-1']);
     assert.equal(pending[1].options.width, 1080);
@@ -1706,6 +1708,7 @@ for (const [exportName, relativePath, renderButton] of [
     tree = harness.render(props);
     assert.equal(elementText(tree).includes('Download Video'), false);
     const third = buttonIn(tree, renderButton).props.onClick();
+    await flushPromises();
     harness.render(props);
     if (exportName === 'PhotoToVideoModal') harness.render({ ...props, isOpen: false });
     else harness.unmount();

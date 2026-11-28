@@ -1,5 +1,14 @@
 // Real 4K providers can take over 90 seconds, including response transfer.
 export const IMAGE_GENERATION_TIMEOUT_MS = 150000;
+export const RESOLUTION_TIERS = ['1K', '2K', '4K'];
+
+export function supportsRequestedResolution(maxResolution, requestedResolution) {
+  const reqIdx = RESOLUTION_TIERS.indexOf(requestedResolution);
+  if (reqIdx === -1) return false;
+  if (!maxResolution) return true;
+  const maxIdx = RESOLUTION_TIERS.indexOf(String(maxResolution).trim().toUpperCase());
+  return maxIdx === -1 ? true : maxIdx >= reqIdx;
+}
 
 export function buildImageModelRequest(endpoint, { prompt, referenceImages = [], resolution = '4K' }) {
   if (!['1K', '2K', '4K'].includes(resolution)) throw new Error('Invalid resolution');
@@ -16,7 +25,8 @@ export function buildImageModelRequest(endpoint, { prompt, referenceImages = [],
   const apiKey = String(endpoint.apiKey || '').trim();
   const refs = referenceImages.filter(Boolean);
   const isGemini = modelName.includes('gemini');
-  const lowLatencyGemini = /gemini-3\.1-flash-image(?:$|[-/])/.test(modelName);
+  const isNanoBanana21 = /(?:^|\/)gemini-nano-banana-2\.1(?:$|[-/])/.test(modelName);
+  const lowLatencyGemini = /(?:^|\/)gemini-3\.1-flash-image(?:$|[-/])/.test(modelName);
   const isImagen = modelName.includes('imagen');
   const isGptImage = /(?:^|\/)gpt-image-/.test(modelName);
   const isModernGptImage = /(?:^|\/)gpt-image-2(?:[.-]|$)/.test(modelName);
@@ -30,9 +40,26 @@ export function buildImageModelRequest(endpoint, { prompt, referenceImages = [],
   if (base.hostname === 'generativelanguage.googleapis.com') {
     if (!apiKey) throw new Error('The Google AI endpoint requires a valid API Key.');
     if (isImagen && refs.length) throw new Error('This Imagen model does not support reference images.');
-    const apiBase = /\/v1(?:beta)?$/.test(path) ? `${base.origin}${path}` : `${base.origin}${path}/v1beta`;
-    const url = `${apiBase}/models/${encodeURIComponent(model)}:${isImagen ? 'predict' : 'generateContent'}`;
     headers['x-goog-api-key'] = apiKey;
+    const apiBase = /\/v1(?:beta)?$/.test(path) ? `${base.origin}${path}` : `${base.origin}${path}/v1beta`;
+    if (isNanoBanana21) {
+      const input = [{ type: 'text', text: prompt }];
+      for (const image of refs) {
+        const match = image.match(/^data:(image\/[^;]+);base64,(.+)$/s);
+        if (!match) throw new Error('Google reference images must be base64-encoded images.');
+        input.push({ type: 'image', mime_type: match[1], data: match[2] });
+      }
+      headers['Api-Revision'] = '2026-05-20';
+      return { url: `${apiBase}/interactions`, headers, mode: 'google-interactions', payload: {
+        model,
+        input,
+        response_format: {
+          type: 'image', mime_type: 'image/png', aspect_ratio: imageConfig.aspectRatio,
+          ...(imageConfig.imageSize ? { image_size: imageConfig.imageSize } : {}),
+        },
+      } };
+    }
+    const url = `${apiBase}/models/${encodeURIComponent(model)}:${isImagen ? 'predict' : 'generateContent'}`;
     if (isImagen) return { url, headers, mode: 'google-imagen', payload: {
       instances: [{ prompt }], parameters: { sampleCount: 1, aspectRatio: '16:9', outputMimeType: 'image/png' },
     } };

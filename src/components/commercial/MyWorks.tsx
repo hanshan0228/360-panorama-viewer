@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, LockKeyhole } from 'lucide-react';
 import { combineAbortSignals } from '../../utils/abortSignal';
 import { saveWorkThumbnail } from '../../utils/workThumbnail';
+import { track } from '../../utils/analytics';
 
 type Work = { id: string; prompt: string; model: string; width: number; height: number; mime: string; created_at: number; thumbnail: string | null };
 const button = 'min-h-10 rounded-xl border border-cyan-400/30 px-3 py-2 text-sm text-cyan-100 hover:bg-cyan-400/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 disabled:opacity-40';
@@ -82,6 +83,7 @@ export function MyWorks({ isOpen, accountId, onClose, onOpen }: { isOpen: boolea
           setPreview({ id: work.id, imageUrl });
         } else if (action === 'download') {
           const blob = await (await fetch(imageUrl, { signal })).blob(); signal.throwIfAborted(); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `panorama-${work.id}.${work.mime === 'image/jpeg' ? 'jpg' : (work.mime.split('/')[1] || 'png')}`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+          track('panorama_download', { format: 'original', source: 'my_works', model: work.model || 'unknown' });
         } else {
           await onOpen(imageUrl, action === 'share', signal, work.prompt);
           signal.throwIfAborted(); onClose();

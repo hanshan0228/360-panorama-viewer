@@ -73,6 +73,7 @@ import {
   setStoredAdminUsername,
   DEFAULT_ADMIN_PASSWORD,
   DEFAULT_ADMIN_USERNAME,
+  DEFAULT_MODEL_ENDPOINTS,
 } from '../utils/adminStorage';
 import { testProxyConnection } from '../utils/geminiClient';
 import {
@@ -83,6 +84,8 @@ import {
   adminCreateUserServer,
   adminSaveBillingConfigServer,
   adminSaveModelsConfigServer,
+  adminTestModelServer,
+  adminTestModelConnectionServer,
   adminUpdateCredentialsServer,
   adminFetchMarketingStats,
   adminTriggerMarketing,
@@ -465,11 +468,13 @@ export function AdminTab() {
     setTestingEndpointId(ep.id);
     const start = performance.now();
     try {
-      const res = await testProxyConnection({
-        baseUrl: ep.baseUrl,
-        apiKey: ep.apiKey,
-        model: ep.model,
-      });
+      const res = isServerMode
+        ? await adminTestModelConnectionServer(ep)
+        : await testProxyConnection({
+            baseUrl: ep.baseUrl,
+            apiKey: ep.apiKey,
+            model: ep.model,
+          });
       const latency = Math.round(performance.now() - start);
       setEndpointPingResults((prev) => ({
         ...prev,
@@ -486,6 +491,36 @@ export function AdminTab() {
           success: false,
           latency: 0,
           message: err instanceof Error ? err.message : '连接异常',
+        },
+      }));
+    } finally {
+      setTestingEndpointId(null);
+    }
+  };
+
+  const handleTestEndpointGeneration = async (ep: ModelEndpointConfig) => {
+    const trimmedEp = { ...ep, apiKey: ep.apiKey.trim() };
+    if (!confirm('Will send one real image-generation request using the saved server API Key or the key in this form. Continue?')) return;
+
+    const start = performance.now();
+    try {
+      setTestingEndpointId(ep.id);
+      const data = await adminTestModelServer(trimmedEp);
+      setEndpointPingResults((prev) => ({
+        ...prev,
+        [ep.id]: {
+          success: Boolean(data.hasImage),
+          latency: Math.round(performance.now() - start),
+          message: data.error || `Generation succeeded; received about ${Number(data.imageKb || 0).toFixed(0)} KB of image data.`,
+        },
+      }));
+    } catch (err) {
+      setEndpointPingResults((prev) => ({
+        ...prev,
+        [ep.id]: {
+          success: false,
+          latency: 0,
+          message: err instanceof Error ? err.message : 'Generation test failed',
         },
       }));
     } finally {
@@ -1191,6 +1226,21 @@ export function AdminTab() {
               <Plus className="w-3.5 h-3.5" />
               <span>添加模型端点</span>
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                const preset = DEFAULT_MODEL_ENDPOINTS.find((ep) => ep.id === 'gemini-official');
+                if (!preset || endpoints.some((ep) => ep.id === preset.id)) {
+                  showToast('The official Gemini endpoint already exists. Edit it instead.');
+                  return;
+                }
+                setIsAddingEndpoint(true);
+                setEditingEndpoint({ ...preset, priority: endpoints.length + 1 });
+              }}
+              className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-300 rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              Add Google Gemini official endpoint
+            </button>
           </div>
 
           <div className="p-3 bg-blue-950/30 border border-blue-500/20 rounded-xl text-[11px] text-blue-200/90 flex items-start gap-2">
@@ -1330,7 +1380,17 @@ export function AdminTab() {
                       className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-cyan-300 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <Wifi className={`w-3.5 h-3.5 ${isPinging ? 'animate-spin' : ''}`} />
-                      <span>{isPinging ? '测试中...' : '测试延迟'}</span>
+                      <span>{isPinging ? 'Testing...' : 'Test connection'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isPinging}
+                      onClick={() => handleTestEndpointGeneration(ep)}
+                      className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-emerald-300 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Wifi className={`w-3.5 h-3.5 ${isPinging ? 'animate-spin' : ''}`} />
+                      <span>{isPinging ? 'Generating...' : 'Test generation'}</span>
                     </button>
 
                     <div className="flex items-center gap-1.5">
@@ -1464,7 +1524,30 @@ export function AdminTab() {
                     placeholder="AIzaSy... 或 sk-..."
                     className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 font-mono"
                   />
+                  {editingEndpoint.baseUrl.includes('generativelanguage.googleapis.com') && (
+                    <p className="text-[11px] text-emerald-300/90 mt-1">
+                      Official endpoint: the API Key is only used for “Test generation”. Saved keys are hidden from the admin UI; leaving this blank preserves the server-side key.
+                    </p>
+                  )}
                 </div>
+
+                {editingEndpoint.baseUrl.includes('generativelanguage.googleapis.com') && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={testingEndpointId === editingEndpoint.id}
+                      onClick={() => handleTestEndpointGeneration(editingEndpoint)}
+                      className="px-3 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      {testingEndpointId === editingEndpoint.id ? 'Generating...' : 'Test generation with this key'}
+                    </button>
+                    {endpointPingResults[editingEndpoint.id] && (
+                      <span className="ml-2 text-[11px] text-slate-300 self-center">
+                        {endpointPingResults[editingEndpoint.id].message}
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
                   <button
@@ -2319,12 +2402,14 @@ export function AdminTab() {
                 <input
                   type="number"
                   min={0}
+                  step="0.01"
                   value={billingConfig.proMonthlyPriceUsd}
                   onChange={(e) =>
                     setBillingConfig({ ...billingConfig, proMonthlyPriceUsd: Number(e.target.value) })
                   }
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 font-mono"
                 />
+                <p className="mt-1 text-[11px] text-slate-400">支持两位小数（如 9.90）；实际订阅扣款仍需与绑定的 PayPal / Waffo 商品价格一致。</p>
               </div>
 
               <div>

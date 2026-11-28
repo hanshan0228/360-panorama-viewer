@@ -521,6 +521,17 @@ export async function generateWithGemini(
     }
 
     const data = await res.json();
+    if (directRequest.mode === 'google-interactions') {
+      const imagePart = (data?.steps || []).flatMap((step: any) => step?.content || [])
+        .find((part: any) => (part?.data || part?.uri) && (part?.type === 'image' || part?.mime_type?.startsWith('image/') || part?.data?.startsWith('data:image/')));
+      if (imagePart?.data) {
+        rawImageUrl = imagePart.data.startsWith('data:image/') ? imagePart.data : `data:${imagePart.mime_type || 'image/png'};base64,${imagePart.data}`;
+      } else if (imagePart?.uri) {
+        rawImageUrl = imagePart.uri;
+      }
+      if (!rawImageUrl) throw new Error('No image bytes received. Please check model name and API response.');
+      return { imageUrl: rawImageUrl, imageResolution: inspectImageResolution(rawImageUrl, config.resolution || '4K') };
+    }
     const part = data.candidates?.[0]?.content?.parts?.find((part: { inlineData?: { data?: string } }) => part.inlineData?.data);
     const b64 = directRequest.mode === 'google-imagen' ? data.predictions?.[0]?.bytesBase64Encoded : part?.inlineData?.data;
 

@@ -52,6 +52,10 @@
 
 @media (max-width: 639px) {
   .auth-dialog-content { padding: 1.25rem; }
+  .glass-panel, .glass-card, .glass-dock {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
 }
 
 /* Deep Oceanic Celestial Background with Radiant Aurora */

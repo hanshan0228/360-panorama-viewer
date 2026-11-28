@@ -9,7 +9,7 @@ import { handleShareRequest, shareSchema } from '../../server/shares.mjs';
 // Cloudflare Pages Functions - Edge Commercial Backend with D1 Persistence
 import { handlePayPalRequest, createD1PayPalLedger, paypalConfigured, paypalSchema, formatAdminBilling } from '../../server/paypal.mjs';
 import { handleWaffoRequest, createD1WaffoLedger, waffoConfigured, resolveWaffoMode, enforceWaffoPromptSafety } from '../../server/waffo.mjs';
-import { buildImageModelRequest, inspectImageResolution, IMAGE_GENERATION_TIMEOUT_MS } from '../../src/utils/imageModelRequest.mjs';
+import { buildImageModelRequest, inspectImageResolution, supportsRequestedResolution, IMAGE_GENERATION_TIMEOUT_MS } from '../../src/utils/imageModelRequest.mjs';
 import { modelCoolingDown, markModelFailure, clearModelFailure } from '../../server/modelHealth.mjs';
 import {
   deleteQualityReviewPayload,
@@ -221,6 +221,7 @@ function maintainDb(db: D1Database): Promise<void> {
   const pending = db.batch([
     db.prepare('DELETE FROM risk_counters WHERE key IN (SELECT key FROM risk_counters WHERE expires_at <= ? LIMIT 100)').bind(now),
     db.prepare('DELETE FROM user_sessions WHERE token IN (SELECT token FROM user_sessions WHERE expires_at <= ? LIMIT 100)').bind(now),
+    db.prepare('DELETE FROM admin_sessions WHERE token IN (SELECT token FROM admin_sessions WHERE expires_at <= ? LIMIT 100)').bind(now),
   ]).then(() => {}).catch(error => {
     dbMaintenance.delete(db);
     throw error;
@@ -1334,6 +1335,177 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         return jsonResponse({ success: true, count: toSave.endpoints.length });
       }
 
+      if (pathname === '/api/admin/models/test' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as { endpoint?: any };
+        const submitted = body.endpoint;
+        if (!submitted || typeof submitted !== 'object' || typeof submitted.baseUrl !== 'string'
+          || typeof submitted.model !== 'string' || !submitted.model.trim()) {
+          return jsonResponse({ success: false, error: 'A model endpoint with baseUrl and model is required.' }, 400);
+        }
+        const configRow = await env.DB.prepare('SELECT value FROM admin_config WHERE key = ?')
+          .bind('models_config')
+          .first<{ value: string }>();
+        let savedEndpoints: any[] = [];
+        if (configRow?.value) {
+          try {
+            const parsed = JSON.parse(configRow.value);
+            savedEndpoints = Array.isArray(parsed) ? parsed : parsed.endpoints || [];
+          } catch {}
+        }
+        const saved = submitted.id ? savedEndpoints.find((ep) => ep.id === submitted.id) : null;
+        const endpoint = {
+          ...saved,
+          ...submitted,
+          apiKey: String(submitted.apiKey || '').trim() || String(saved?.apiKey || '').trim(),
+        };
+        if (!endpoint.apiKey) {
+          return jsonResponse({ success: false, error: 'No API Key is saved for this endpoint. Enter one in the form first.' }, 400);
+        }
+        let upstreamRequest;
+        try {
+          upstreamRequest = buildImageModelRequest(endpoint, {
+            prompt: 'One simple white cube on a plain gray background',
+            resolution: '1K',
+          });
+        } catch (error) {
+          return jsonResponse({ success: false, error: error instanceof Error ? error.message : 'Invalid model configuration' }, 400);
+        }
+        let upstreamRes: Response;
+        let text = '';
+        try {
+          upstreamRes = await fetch(upstreamRequest.url, {
+            method: 'POST',
+            headers: upstreamRequest.headers,
+            body: upstreamRequest.payload instanceof FormData
+              ? upstreamRequest.payload
+              : JSON.stringify(upstreamRequest.payload),
+            signal: AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS),
+          });
+          text = await upstreamRes.text();
+        } catch (error) {
+          return jsonResponse({
+            success: false,
+            error: `Upstream fetch failed: ${error instanceof Error ? error.message : String(error)}`,
+          }, 422);
+        }
+        let data: any = null;
+        try { data = JSON.parse(text); } catch {}
+        if (!upstreamRes.ok) {
+          const detail = data?.error?.message || text.slice(0, 300) || `HTTP ${upstreamRes.status}`;
+          return jsonResponse({ success: false, error: `Upstream HTTP ${upstreamRes.status}: ${detail}` }, 422);
+        }
+        let imageData = '';
+        if (upstreamRequest.mode === 'google-interactions') {
+          imageData = (data?.steps || []).flatMap((step: any) => step?.content || [])
+            .find((part: any) => (part?.data || part?.uri) && (part?.type === 'image' || part?.mime_type?.startsWith('image/') || part?.data?.startsWith('data:image/')))
+            ?.data?.replace(/^data:image\/[^;]+;base64,/, '') || '';
+        } else if (upstreamRequest.mode === 'google-gemini') {
+          imageData = data?.candidates?.flatMap((candidate: any) => candidate?.content?.parts || [])
+            .find((part: any) => part?.inlineData?.data)?.inlineData.data || '';
+        } else if (upstreamRequest.mode === 'google-imagen') {
+          imageData = data?.predictions?.[0]?.bytesBase64Encoded || '';
+        } else if (upstreamRequest.mode === 'chat') {
+          const content = data?.choices?.[0]?.message?.content;
+          if (typeof content === 'string') {
+            imageData = content.match(/data:image\/[^;]+;base64,([A-Za-z0-9+/=]+)/)?.[1] || '';
+          } else if (Array.isArray(content)) {
+            imageData = content.find((part: any) => part?.type === 'image_url' || part?.type === 'image')
+              ?.image_url?.url?.match(/^data:image\/[^;]+;base64,([A-Za-z0-9+/=]+)/)?.[1] || '';
+          }
+        } else if (upstreamRequest.mode === 'images') {
+          imageData = data?.data?.[0]?.b64_json || '';
+        }
+        if (!imageData) {
+          return jsonResponse({ success: false, error: 'The model responded without a valid image.' }, 422);
+        }
+        return jsonResponse({ success: true, hasImage: true, imageKb: Math.floor(imageData.length * 3 / 4) / 1024 });
+      }
+
+      if (pathname === '/api/admin/models/test-connection' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as { endpoint?: any };
+        const submitted = body.endpoint;
+        if (!submitted || typeof submitted !== 'object' || typeof submitted.baseUrl !== 'string') {
+          return jsonResponse({ success: false, error: 'A model endpoint with baseUrl is required.' }, 400);
+        }
+        const configRow = await env.DB.prepare('SELECT value FROM admin_config WHERE key = ?')
+          .bind('models_config')
+          .first<{ value: string }>();
+        let savedEndpoints: any[] = [];
+        if (configRow?.value) {
+          try {
+            const parsed = JSON.parse(configRow.value);
+            savedEndpoints = Array.isArray(parsed) ? parsed : parsed.endpoints || [];
+          } catch {}
+        }
+        const saved = submitted.id ? savedEndpoints.find((ep) => ep.id === submitted.id) : null;
+        const endpoint = {
+          ...saved,
+          ...submitted,
+          apiKey: String(submitted.apiKey || '').trim() || String(saved?.apiKey || '').trim(),
+        };
+        const normalizedBase = (endpoint.baseUrl || '').replace(/\/+$/, '');
+        const isGoogle = normalizedBase.includes('googleapis.com');
+        const apiKey = String(endpoint.apiKey || '').trim();
+
+        if (isGoogle) {
+          if (!apiKey) {
+            return jsonResponse({
+              success: false,
+              error: 'Google AI Studio direct mode requires an API Key. The saved server key is unavailable; enter one in the form first.',
+            }, 400);
+          }
+          try {
+            const upstreamRes = await fetch(`${normalizedBase}/v1beta/models?key=${encodeURIComponent(apiKey)}`, {
+              signal: AbortSignal.timeout(30000),
+            });
+            const text = await upstreamRes.text();
+            let data: any = null;
+            try { data = JSON.parse(text); } catch {}
+            if (!upstreamRes.ok) {
+              const detail = data?.error?.message || text.slice(0, 160) || `HTTP ${upstreamRes.status}`;
+              return jsonResponse({ success: false, error: `Google AI Studio HTTP ${upstreamRes.status}: ${detail}` }, 422);
+            }
+            const models: string[] = Array.isArray(data?.models)
+              ? data.models.map((model: { name?: string }) => String(model?.name || '').replace(/^models\//, '')).filter(Boolean)
+              : [];
+            return jsonResponse({
+              success: true,
+              models,
+              message: `Successfully connected to Google AI Studio! Detected ${models.length} models.`,
+            });
+          } catch (error) {
+            return jsonResponse({
+              success: false,
+              error: `Unable to connect to Google official endpoint (${error instanceof Error ? error.message : String(error)}).`,
+            }, 422);
+          }
+        }
+
+        const modelsEndpoint = normalizedBase.endsWith('/v1')
+          ? `${normalizedBase}/models`
+          : `${normalizedBase}/v1/models`;
+        const headers: Record<string, string> = {};
+        if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
+        try {
+          const upstreamRes = await fetch(modelsEndpoint, { headers, signal: AbortSignal.timeout(30000) });
+          const text = await upstreamRes.text();
+          let data: any = null;
+          try { data = JSON.parse(text); } catch {}
+          if (!upstreamRes.ok) {
+            return jsonResponse({ success: false, error: `Proxy returned HTTP ${upstreamRes.status}: ${text.slice(0, 160)}` }, 422);
+          }
+          const models: string[] = Array.isArray(data?.data)
+            ? data.data.map((model: { id?: string }) => String(model?.id || '')).filter(Boolean)
+            : [];
+          return jsonResponse({ success: true, models, message: `Connected! ${models.length} models detected.` });
+        } catch (error) {
+          return jsonResponse({
+            success: false,
+            error: `Cannot connect to ${normalizedBase}. (${error instanceof Error ? error.message : String(error)})`,
+          }, 422);
+        }
+      }
+
       // D1 Write: Persist Admin Credentials (Username and Password)
       if (pathname === '/api/admin/credentials' && request.method === 'POST') {
         const { currentPassword, newUsername, newPassword } = (await request.json().catch(() => ({}))) as any;
@@ -1608,7 +1780,10 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       }
 
       if (!targetEp) {
-        targetEp = endpoints.find((ep) => ep.isEnabled && ep.isDefault) || endpoints.find((ep) => ep.isEnabled);
+        targetEp = endpoints.find((ep) => ep.isEnabled && ep.isDefault && supportsRequestedResolution(ep.maxResolution, resolution))
+          || endpoints.find((ep) => ep.isEnabled && supportsRequestedResolution(ep.maxResolution, resolution))
+          || endpoints.find((ep) => ep.isEnabled && ep.isDefault)
+          || endpoints.find((ep) => ep.isEnabled);
       }
 
       if (!targetEp) {
@@ -1751,6 +1926,16 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           if (isGoogleOfficial && isImagen) {
             if (data.predictions && data.predictions[0]?.bytesBase64Encoded) {
               imageUrl = `data:image/png;base64,${data.predictions[0].bytesBase64Encoded}`;
+            }
+          } else if (isGoogleOfficial && upstreamRequest.mode === 'google-interactions') {
+            const interactionImage = (data?.steps || []).flatMap((step: any) => step?.content || [])
+              .find((item: any) => (item?.data || item?.uri) && (item?.type === 'image' || item?.mime_type?.startsWith('image/') || item?.data?.startsWith('data:image/')));
+            if (interactionImage?.data) {
+              imageUrl = interactionImage.data.startsWith('data:image/')
+                ? interactionImage.data
+                : `data:${interactionImage.mime_type || 'image/png'};base64,${interactionImage.data}`;
+            } else if (interactionImage?.uri) {
+              imageUrl = interactionImage.uri;
             }
           } else if (isGoogleOfficial) {
             const parts = data.candidates?.[0]?.content?.parts || [];

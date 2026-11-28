@@ -3,11 +3,13 @@ import type {
   ModelRoutingConfig,
   ModelRoutingMode,
   ManagedUser,
+  ResolutionTier,
   SystemBillingConfig,
   SubscriptionRecord,
   InvoiceRecord,
   PaymentGatewayConfig,
 } from '../types/panorama';
+import { RESOLUTION_TIERS, supportsRequestedResolution } from './imageModelRequest.mjs';
 
 const MODELS_STORAGE_KEY = 'panorama_admin_models_config';
 const ROUTING_STORAGE_KEY = 'panorama_admin_routing_config';
@@ -45,6 +47,18 @@ export const DEFAULT_MODEL_ENDPOINTS: ModelEndpointConfig[] = [
     model: 'gemini-3.1-flash-image',
     isEnabled: true,
     priority: 2,
+    maxResolution: '4K',
+    isDefault: false,
+  },
+  {
+    id: 'gemini-official',
+    name: 'Google Gemini Official API',
+    provider: 'gemini',
+    baseUrl: 'https://generativelanguage.googleapis.com',
+    apiKey: '',
+    model: 'gemini-nano-banana-2.1',
+    isEnabled: false,
+    priority: 5,
     maxResolution: '4K',
     isDefault: false,
   },
@@ -169,6 +183,9 @@ export function saveStoredModelEndpoints(endpoints: ModelEndpointConfig[]): void
           primaryEndpointId: defaultEp.id,
         });
       }
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('panorama-models-refresh'));
     }
   } catch {
     // fallback
@@ -574,6 +591,9 @@ export function getStoredRoutingConfig(): ModelRoutingConfig {
 export function saveStoredRoutingConfig(config: ModelRoutingConfig): void {
   try {
     localStorage.setItem(ROUTING_STORAGE_KEY, JSON.stringify(config));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('panorama-models-refresh'));
+    }
   } catch {
     // fallback
   }
@@ -585,7 +605,7 @@ export function saveStoredRoutingConfig(config: ModelRoutingConfig): void {
  * - 'failover': try primary model first; if quota exhausted or fails — or it returns a below-request resolution whose cost was fully refunded — switch only to explicitly configured secondary/tertiary endpoints. Never silently append unselected endpoints.
  * - 'round-robin': rotate strictly across enabled models sequentially. Returns empty if all models disabled.
  */
-export function getModelExecutionPipeline(): {
+export function getModelExecutionPipeline(requestedResolution?: ResolutionTier): {
   endpoints: ModelEndpointConfig[];
   mode: ModelRoutingMode;
 } {
@@ -598,10 +618,16 @@ export function getModelExecutionPipeline(): {
     return { endpoints: [], mode: routing.mode };
   }
 
+  const filterByResolution = (list: ModelEndpointConfig[]) => (
+    requestedResolution
+      ? list.filter((ep) => supportsRequestedResolution(ep.maxResolution, requestedResolution))
+      : list
+  );
+
   if (routing.mode === 'single') {
     const primary = enabledEndpoints.find((ep) => ep.id === routing.primaryEndpointId);
     // Strict Single mode: only the designated primary model is allowed. No silent substitution.
-    return { endpoints: primary ? [primary] : [], mode: 'single' };
+    return { endpoints: primary ? filterByResolution([primary]) : [], mode: 'single' };
   }
 
   if (routing.mode === 'failover') {
@@ -623,7 +649,7 @@ export function getModelExecutionPipeline(): {
 
     // Failover strictly honors designated endpoints. Never append unchosen endpoints behind admin's back.
     return {
-      endpoints: ordered,
+      endpoints: filterByResolution(ordered),
       mode: 'failover',
     };
   }
@@ -642,10 +668,23 @@ export function getModelExecutionPipeline(): {
       roundRobinIndex: (startIndex + 1) % total,
     });
 
-    return { endpoints: rotated, mode: 'round-robin' };
+    return { endpoints: filterByResolution(rotated), mode: 'round-robin' };
   }
 
-  return { endpoints: enabledEndpoints, mode: 'failover' };
+  return { endpoints: filterByResolution(enabledEndpoints), mode: 'failover' };
+}
+
+export function getMaxSupportedResolution(): ResolutionTier {
+  const { endpoints } = getModelExecutionPipeline();
+  if (endpoints.length === 0) return '1K';
+  let bestIdx = 0;
+  for (const ep of endpoints) {
+    const normalized = String(ep.maxResolution || '4K').trim().toUpperCase();
+    const idx = RESOLUTION_TIERS.indexOf(normalized as ResolutionTier);
+    const effectiveIdx = idx === -1 ? RESOLUTION_TIERS.length - 1 : idx;
+    if (effectiveIdx > bestIdx) bestIdx = effectiveIdx;
+  }
+  return RESOLUTION_TIERS[bestIdx];
 }
 
 /**

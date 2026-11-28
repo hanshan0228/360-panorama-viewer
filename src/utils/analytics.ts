@@ -17,6 +17,39 @@ export interface AttributionData {
 
 const ATTRIBUTION_KEY = 'panorama_attribution_v1';
 
+type PostHogClient = {
+  init: (token: string, config: Record<string, unknown>) => void;
+  capture: (event: string, properties?: EventParams) => void;
+  identify: (distinctId: string, properties?: EventParams) => void;
+  reset: () => void;
+};
+
+let posthogClient: PostHogClient | null = null;
+let posthogLoading = false;
+
+export function initPostHog(key?: string, host?: string) {
+  if (typeof window === 'undefined' || posthogClient || posthogLoading) return;
+  const trimmedKey = typeof key === 'string' ? key.trim() : '';
+  if (!trimmedKey) return;
+  const apiHost = (typeof host === 'string' && host.trim()) || 'https://us.i.posthog.com';
+  posthogLoading = true;
+  import('posthog-js')
+    .then(({ default: posthog }) => {
+      posthog.init(trimmedKey, {
+        api_host: apiHost,
+        person_profiles: 'identified_only',
+        capture_pageview: false,
+        session_recording: {
+          maskAllInputs: true,
+        },
+      });
+      posthogClient = posthog as unknown as PostHogClient;
+    })
+    .catch(() => {
+      posthogLoading = false;
+    });
+}
+
 function gtag() {
   if (typeof window === 'undefined') return undefined;
   const fn = (window as any).gtag;
@@ -90,16 +123,43 @@ export function getAttribution(): AttributionData | undefined {
 }
 
 /**
- * Binds GA4 User-ID for cross-session attribution.
+ * Binds GA4 User-ID and PostHog distinct ID for cross-session attribution.
  */
 export function setAnalyticsUserId(userId?: string) {
   const valid = userId && !userId.startsWith('usr_guest') ? userId : null;
   const fn = gtag();
-  if (!fn) return;
+  if (fn) {
+    try {
+      fn('set', { user_id: valid });
+    } catch {
+      // Analytics must never break auth flows.
+    }
+  }
+  if (posthogClient) {
+    try {
+      if (valid) {
+        const attr = getAttribution();
+        posthogClient.identify(valid, attr ? {
+          first_landing: attr.firstLanding,
+          first_referrer: attr.firstReferrer,
+          utm_source: attr.utmSource,
+          utm_medium: attr.utmMedium,
+        } : undefined);
+      } else {
+        posthogClient.reset();
+      }
+    } catch {
+      // Analytics must never break auth flows.
+    }
+  }
+}
+
+export function trackPostHogPageView(url: string) {
+  if (!posthogClient) return;
   try {
-    fn('set', { user_id: valid });
+    posthogClient.capture('$pageview', { $current_url: url });
   } catch {
-    // Analytics must never break auth flows.
+    // Analytics must never break routing.
   }
 }
 
@@ -109,11 +169,19 @@ if (typeof window !== 'undefined') {
 
 export function track(event: string, params?: EventParams) {
   const fn = gtag();
-  if (!fn) return;
-  try {
-    fn('event', event, params);
-  } catch {
-    // Analytics must never break checkout or generation.
+  if (fn) {
+    try {
+      fn('event', event, params);
+    } catch {
+      // Analytics must never break checkout or generation.
+    }
+  }
+  if (posthogClient) {
+    try {
+      posthogClient.capture(event, params);
+    } catch {
+      // Analytics must never break checkout or generation.
+    }
   }
 }
 

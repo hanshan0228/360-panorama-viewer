@@ -702,6 +702,9 @@ export function GeneratorTab({
       setIsPreviewActive(false);
       setGenerationTiming(`${t('Free 1K preview')}${preview.modelUsed ? ` · ${preview.modelUsed}` : ''}`);
       onPanoramaChange(preview.imageUrl, null);
+      if (typeof document !== 'undefined') {
+        document.getElementById('studio-preview-stage')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
       track('preview_generated', { model: preview.modelUsed || 'unknown', resolution: '1K' });
       setFeedbackNotice(t('Free 1K preview ready. Create a free account for 2K/4K generation and downloads.'));
     } catch (error) {
@@ -1118,6 +1121,7 @@ export function GeneratorTab({
     a.href = currentPanoramaUrl;
     a.download = `360-panorama-${selectedStyle}-${Date.now()}.png`;
     a.click();
+    if (typeof track === 'function') track('panorama_download', { format: 'png', source: previewOnly ? 'preview' : 'generated' });
   };
 
   const handleDownloadOriginal = async () => {
@@ -1135,6 +1139,7 @@ export function GeneratorTab({
       anchor.download = `model-original-${Date.now()}.${extension}`;
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (typeof track === 'function') track('panorama_download', { format: 'original', source: 'generated' });
     } catch (error) {
       setFeedbackNotice(error instanceof Error ? error.message : t("Original image download failed"));
     }
@@ -1158,6 +1163,7 @@ export function GeneratorTab({
         a.download = `360-environment-${selectedStyle}.hdr`;
         a.click();
         URL.revokeObjectURL(url);
+        if (typeof track === 'function') track('panorama_download', { format: 'hdr', source: previewOnly ? 'preview' : 'generated' });
       }
     };
     img.onerror = () => {
@@ -1184,6 +1190,7 @@ export function GeneratorTab({
         a.download = `360-vr-photosphere-${selectedStyle}-${canvas.width}x${canvas.height}-${Date.now()}.jpg`;
         a.click();
         URL.revokeObjectURL(url);
+        if (typeof track === 'function') track('panorama_download', { format: 'vr_jpg', source: previewOnly ? 'preview' : 'generated' });
       }
     };
     img.onerror = () => {

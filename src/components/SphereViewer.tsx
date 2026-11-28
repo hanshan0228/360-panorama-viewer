@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback, memo } from 'react';
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import { useTranslation } from '../utils/i18n';
 import { viewerTranslations } from '../utils/viewerTranslations';
 import {
@@ -226,8 +226,14 @@ export const SphereViewer = memo(function SphereViewer({
     const container = containerRef.current;
     if (!container) return;
 
-    const width = container.clientWidth || 800;
-    const height = container.clientHeight || 500;
+    let effectDisposed = false;
+    let cleanup = () => {};
+
+    import('three').then((THREE) => {
+      if (effectDisposed) return;
+
+      const width = container.clientWidth || 800;
+      const height = container.clientHeight || 500;
 
     const scene = new THREE.Scene();
     sceneRef.current = scene;
@@ -517,19 +523,25 @@ export const SphereViewer = memo(function SphereViewer({
     const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(container);
 
+      cleanup = () => {
+        disposed = true;
+        if (animFrameIdRef.current) cancelAnimationFrame(animFrameIdRef.current);
+        resizeObserver.disconnect();
+        if (renderer.domElement && container.contains(renderer.domElement)) {
+          container.removeChild(renderer.domElement);
+        }
+        geometry.dispose();
+        material.dispose();
+        texture.dispose();
+        renderer.domElement.removeEventListener('webglcontextlost', handleWebglContextLost);
+        renderer.dispose();
+        renderer.forceContextLoss();
+      };
+    }).catch(() => { /* Keep container clean if Three.js fails to load. */ });
+
     return () => {
-      disposed = true;
-      if (animFrameIdRef.current) cancelAnimationFrame(animFrameIdRef.current);
-      resizeObserver.disconnect();
-      if (renderer.domElement && container.contains(renderer.domElement)) {
-        container.removeChild(renderer.domElement);
-      }
-      geometry.dispose();
-      material.dispose();
-      texture.dispose();
-      renderer.domElement.removeEventListener('webglcontextlost', handleWebglContextLost);
-      renderer.dispose();
-      renderer.forceContextLoss();
+      effectDisposed = true;
+      cleanup();
     };
   }, [textureUrl, activeMode, isGyroActive]);
 

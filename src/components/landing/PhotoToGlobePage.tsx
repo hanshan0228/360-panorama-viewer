@@ -20,7 +20,7 @@ import type { ActiveTab } from '../../types/panorama';
 interface PhotoToGlobePageProps {
   currentPanoramaUrl: string;
   onNavigateTab: (tab: ActiveTab, pushPath?: string) => void;
-  onLaunchStudio: () => void;
+  onLaunchStudio: (presetPrompt?: string) => void;
 }
 
 export function PhotoToGlobePage({ currentPanoramaUrl, onNavigateTab, onLaunchStudio }: PhotoToGlobePageProps) {
@@ -141,7 +141,7 @@ export function PhotoToGlobePage({ currentPanoramaUrl, onNavigateTab, onLaunchSt
       </nav>
 
       {/* Interactive 3D globe tool */}
-      <GlobeTab currentPanoramaUrl={currentPanoramaUrl} onNavigateTab={onNavigateTab} />
+      <GlobeTab currentPanoramaUrl={currentPanoramaUrl} onNavigateTab={onNavigateTab} onLaunchStudio={onLaunchStudio} />
 
       {/* Definition */}
       <section className="space-y-6">
@@ -371,7 +371,7 @@ export function PhotoToGlobePage({ currentPanoramaUrl, onNavigateTab, onLaunchSt
         <div className="flex flex-wrap items-center justify-center gap-4">
           <button
             type="button"
-            onClick={onLaunchStudio}
+            onClick={() => onLaunchStudio()}
             className="px-8 py-4 rounded-xl font-bold text-sm bg-gradient-to-r from-cyan-400 to-teal-400 text-slate-950 shadow-xl shadow-cyan-400/40 hover:scale-105 active:scale-95 transition-all cursor-pointer inline-flex items-center gap-2"
           >
             <Sparkles className="w-4 h-4 fill-slate-950" />

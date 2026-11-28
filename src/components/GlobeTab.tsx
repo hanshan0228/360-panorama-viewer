@@ -24,9 +24,13 @@ import type { ActiveTab } from '../types/panorama';
 interface GlobeTabProps {
   currentPanoramaUrl: string;
   onNavigateTab?: (tab: ActiveTab) => void;
+  onLaunchStudio?: (presetPrompt?: string) => void;
 }
 
-export function GlobeTab({ currentPanoramaUrl, onNavigateTab }: GlobeTabProps) {
+const DEFAULT_GLOBE_AI_PROMPT =
+  '2:1 equirectangular fantasy world map texture, detailed continents, oceans, mountain ranges, seamless wrap for 3D globe';
+
+export function GlobeTab({ currentPanoramaUrl, onNavigateTab, onLaunchStudio }: GlobeTabProps) {
   const t = useTranslation(landingMessages);
   const worldPresetUrl = useMemo(() => createWorldMapPresetUrl(), []);
   const fantasyPresetUrl = useMemo(() => createFantasyMapPresetUrl(), []);
@@ -34,6 +38,14 @@ export function GlobeTab({ currentPanoramaUrl, onNavigateTab }: GlobeTabProps) {
   const [customTextureUrl, setCustomTextureUrl] = useState<string>('');
   const [bumpMapUrl, setBumpMapUrl] = useState<string | undefined>(undefined);
   const [aspectWarning, setAspectWarning] = useState<boolean>(false);
+
+  const launchAiWorldMap = () => {
+    if (onLaunchStudio) {
+      onLaunchStudio(DEFAULT_GLOBE_AI_PROMPT);
+      return;
+    }
+    onNavigateTab?.('generator');
+  };
 
   const activeGlobeTexture =
     activePreset === 'world' && worldPresetUrl
@@ -195,7 +207,7 @@ export function GlobeTab({ currentPanoramaUrl, onNavigateTab }: GlobeTabProps) {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => onNavigateTab?.('generator')}
+              onClick={launchAiWorldMap}
               className="px-3.5 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 text-xs font-semibold rounded-xl transition-all cursor-pointer flex items-center gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />

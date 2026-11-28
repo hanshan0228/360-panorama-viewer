@@ -13,7 +13,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { renderPanoramaToVideoBlob, type VideoRecordOptions } from '../../utils/videoRecorder';
+import type { VideoRecordOptions } from '../../utils/videoRecorder';
 
 interface PhotoToVideoModalProps {
   isOpen: boolean;
@@ -77,6 +77,7 @@ export function PhotoToVideoModal({
         onProgress: (pct) => setProgress(pct),
       };
 
+      const { renderPanoramaToVideoBlob } = await import('../../utils/videoRecorder');
       const blob = await renderPanoramaToVideoBlob(currentPanoramaUrl, options);
       if (renderVersionRef.current !== renderVersion) return;
       const url = URL.createObjectURL(blob);

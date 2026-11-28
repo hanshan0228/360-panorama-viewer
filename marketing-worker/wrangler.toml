@@ -7,4 +7,6 @@ binding = "DB"
 database_name = "panorama-db"
 database_id = "07c4c533-a2ba-4e4f-b144-481f90e5d249"
 
-# Deliberately no cron or enabling variable. See marketing-worker/README.md.
+# Run every 2 hours for abandoned checkout recovery, inactivity reminders, and lifecycle emails.
+[triggers]
+crons = ["0 */2 * * *"]

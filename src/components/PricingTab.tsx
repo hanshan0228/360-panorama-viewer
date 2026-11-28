@@ -32,6 +32,15 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
   const packs = Object.values(config?.oneTimePacks || {}).sort((a, b) => a.credits - b.credits);
 
   useEffect(() => {
+    track('pricing_viewed', { guest, default_interval: initialInterval });
+  }, [guest, initialInterval]);
+
+  const changeBillingMode = (interval: 'packs' | 'monthly' | 'yearly') => {
+    setBillingMode(interval);
+    track('pricing_interval_selected', { interval, guest });
+  };
+
+  useEffect(() => {
     let active = true;
     Promise.allSettled([
       paypalRequest<PayPalConfig>('config'),
@@ -128,18 +137,18 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
         </div>
         <div className="flex flex-wrap justify-center gap-2" role="group" aria-label={t("Billing interval")}>
           <button type="button" aria-pressed={billingMode === 'packs'}
-            onClick={() => setBillingMode('packs')}
+            onClick={() => changeBillingMode('packs')}
             className={`px-5 py-2 rounded-xl border text-sm font-bold flex items-center gap-1.5 transition-colors ${billingMode === 'packs' ? 'bg-cyan-300 border-cyan-300 text-slate-950 shadow-md shadow-cyan-400/20' : 'border-cyan-500/30 text-cyan-100 hover:border-cyan-400/50'}`}>
             <Zap className="w-4 h-4 fill-current" />
             {t("One-Time Packs")}
           </button>
           <button type="button" aria-pressed={billingMode === 'monthly'}
-            onClick={() => { setBillingMode('monthly'); setBillingCycle('monthly'); }}
+            onClick={() => { changeBillingMode('monthly'); setBillingCycle('monthly'); }}
             className={`px-5 py-2 rounded-xl border text-sm font-bold transition-colors ${billingMode === 'monthly' ? 'bg-cyan-300 border-cyan-300 text-slate-950 shadow-md shadow-cyan-400/20' : 'border-cyan-500/30 text-cyan-100 hover:border-cyan-400/50'}`}>
             {t("Monthly billing")}
           </button>
           <button type="button" aria-pressed={billingMode === 'yearly'}
-            onClick={() => { setBillingMode('yearly'); setBillingCycle('yearly'); }}
+            onClick={() => { changeBillingMode('yearly'); setBillingCycle('yearly'); }}
             className={`px-5 py-2 rounded-xl border text-sm font-bold transition-colors ${billingMode === 'yearly' ? 'bg-cyan-300 border-cyan-300 text-slate-950 shadow-md shadow-cyan-400/20' : 'border-cyan-500/30 text-cyan-100 hover:border-cyan-400/50'}`}>
             {t("Annual billing")}
           </button>
@@ -208,7 +217,7 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
                 </div>
                 <div className="space-y-1">
                   <p className="text-3xl font-black text-white">{money(amountCents)} <span className="text-xs font-normal text-cyan-200">{t("One-time payment")}</span></p>
-                  <p className="text-xs text-cyan-200 min-h-8">{t("No recurring charge · Credits never expire")}</p>
+                  <p className="text-xs text-cyan-200 min-h-8">{t("No recurring charge · Credits never expire")} · <span className="text-cyan-300 font-semibold">${(amountCents / 100 / Math.max(1, credits)).toFixed(2)} / {t("credit")}</span></p>
                 </div>
                 <ul className="space-y-3 text-sm text-sky-100 flex-1">
                   {[
@@ -237,6 +246,46 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
               </section>
             );
           })}
+
+          {currentUser.plan === 'free' && (() => {
+            const proOffer = config?.plans?.pro?.monthly;
+            const proPrice = proOffer ? money(proOffer.amountCents) : '$9.90';
+            const proCredits = proOffer?.credits ?? 120;
+            const proPer = proOffer ? (proOffer.amountCents / 100 / Math.max(1, proCredits)).toFixed(2) : '0.08';
+            const starterPack = packs[0];
+            const starterPerCents = starterPack && starterPack.credits > 0 ? starterPack.amountCents / starterPack.credits : 499 / 25;
+            const proPerCents = proOffer && proCredits > 0 ? proOffer.amountCents / proCredits : 990 / 120;
+            const savePct = Math.max(0, Math.round((1 - proPerCents / starterPerCents) * 100));
+            return (
+              <section aria-labelledby="packs-pro-upsell-title" className="glass-panel rounded-3xl border border-cyan-300 bg-cyan-950/30 shadow-lg shadow-cyan-500/10 p-6 flex flex-col gap-5 relative">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 id="packs-pro-upsell-title" className="text-xl font-bold text-white">{t("Pro Creator")}</h2>
+                  <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-cyan-300 text-slate-950">
+                    {t("Save {percent}% vs Starter Pack").replace("{percent}", () => String(savePct))}
+                  </span>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-3xl font-black text-white">{proPrice} <span className="text-xs font-normal text-cyan-200">{t("USD /")} {t("month")}</span></p>
+                  <p className="text-xs text-cyan-200 min-h-8">
+                    {t("Best per-credit value for regular creators")} · <span className="text-teal-300 font-semibold">${proPer} / {t("credit")}</span>
+                  </p>
+                </div>
+                <ul className="space-y-3 text-sm text-sky-100 flex-1">
+                  {[
+                    t("{credits} credits every month").replace("{credits}", () => String(proCredits)),
+                    '1K, 2K and 4K output options',
+                    '512 MiB cloud library',
+                    'Commercial usage rights',
+                    'Cancel anytime in 1 click from your account',
+                  ].map(feature => <li key={feature} className="flex gap-2"><Check className="w-4 h-4 shrink-0 text-cyan-300" />{t(feature)}</li>)}
+                </ul>
+                <button type="button" disabled={!anySubEnabled || !proOffer || Boolean(error)} onClick={() => onChoosePlan('pro', 'monthly')}
+                  className="w-full py-3 rounded-xl bg-cyan-300 hover:bg-cyan-200 text-slate-950 font-bold transition-all disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-cyan-400/20">
+                  <span>{guest ? t("Sign in to choose Pro Creator") : t("Subscribe & save")}</span>
+                </button>
+              </section>
+            );
+          })()}
         </div>
       ) : (
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
@@ -256,6 +305,7 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
           const savings = offer && monthly && billingCycle === 'yearly' && monthly.amountCents > 0 ? Math.max(0, Math.round((1 - offer.amountCents / (monthly.amountCents * 12)) * 100)) : 0;
           const title = plan === 'pro' ? t("Pro Creator") : t("Studio");
           const current = currentUser.plan === plan;
+          const perCredit = offer && offer.credits > 0 ? (offer.amountCents / 100 / offer.credits).toFixed(2) : null;
           return <section key={plan} aria-labelledby={`${plan}-plan-title`} className={`glass-panel rounded-3xl border p-6 flex flex-col gap-5 ${plan === 'pro' ? 'border-cyan-300 bg-cyan-950/25' : 'border-cyan-500/20'}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id={`${plan}-plan-title`} className="text-xl font-bold text-white">{t(title)}</h2>
@@ -263,7 +313,10 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
             </div>
             <div className="space-y-1">
               <p className="text-3xl font-black text-white">{offer ? money(offer.amountCents) : '—'} <span className="text-xs font-normal text-cyan-200">{t("USD /")} {billingCycle === 'yearly' ? t("year") : t("month")}</span></p>
-              <p className="text-xs text-cyan-200 min-h-8">{offer ? billingCycle === 'yearly' ? t("{amount} charged once each year · {monthly}/month equivalent").replace("{amount}", () => String(money(offer.amountCents))).replace("{monthly}", () => String(money(offer.amountCents / 12))) : t("{amount} charged each month").replace("{amount}", () => String(money(offer.amountCents))) : t("Prices are loaded from the payment server.")}</p>
+              <p className="text-xs text-cyan-200 min-h-8">
+                {offer ? billingCycle === 'yearly' ? t("{amount} charged once each year · {monthly}/month equivalent").replace("{amount}", () => String(money(offer.amountCents))).replace("{monthly}", () => String(money(offer.amountCents / 12))) : t("{amount} charged each month").replace("{amount}", () => String(money(offer.amountCents))) : t("Prices are loaded from the payment server.")}
+                {perCredit && <span className="text-teal-300 font-semibold"> · ${perCredit} / {t("credit")}</span>}
+              </p>
               {savings > 0 && <p className="text-xs text-teal-300">{t("Save {percent}% compared with 12 monthly payments").replace("{percent}", () => String(savings))}</p>}
             </div>
             <ul className="space-y-3 text-sm text-sky-100 flex-1">
@@ -277,6 +330,18 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
           </section>;
         })}
       </div>
+      )}
+      {billingMode !== 'packs' && packs.length > 0 && (
+        <div className="rounded-2xl border border-cyan-500/25 bg-cyan-950/20 px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-cyan-100">
+          <span>{t("Just testing a single project? Try a $4.99 one-time pack (25 credits, no subscription).")}</span>
+          <button
+            type="button"
+            onClick={() => changeBillingMode('packs')}
+            className="px-3 py-1.5 rounded-xl border border-cyan-400/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 font-semibold cursor-pointer transition-all"
+          >
+            {t("View One-Time Packs")}
+          </button>
+        </div>
       )}
       <p className="text-center text-xs text-slate-300"><Sparkles className="inline w-4 h-4 mr-1" />{t("Payments are processed via Waffo or PayPal. Credits arrive only after payment confirmation.")}</p>
       <p className="text-center text-xs text-cyan-200/70">{t("AI panorama generation is powered by OpenAI GPT Image (gpt-image-2.5) and Google Gemini Image (gemini-3.1-flash-image-preview).")}</p>

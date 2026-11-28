@@ -159,6 +159,20 @@ export default defineConfig({
           ) {
             return 'vendor-utils';
           }
+          if (
+            id.includes('/src/components/SphereViewer.') ||
+            id.includes('/src/components/commercial/SharePanorama.') ||
+            id.includes('/src/components/commercial/ShowcaseGallery.') ||
+            id.includes('/src/components/commercial/RenewalTerms.') ||
+            id.includes('/src/utils/xmpInjector.') ||
+            id.includes('/src/utils/commercialApi.') ||
+            id.includes('/src/utils/adminStorage.') ||
+            id.includes('/src/utils/sharedTranslations.') ||
+            id.includes('/src/utils/geminiClient.') ||
+            id.includes('/src/utils/poleRepair.')
+          ) {
+            return 'app-core';
+          }
         },
       },
     },

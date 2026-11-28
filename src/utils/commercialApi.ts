@@ -435,6 +435,39 @@ export async function adminSaveModelsConfigServer(payload: { endpoints: any[]; r
   }
 }
 
+export async function adminTestModelServer(endpoint: any): Promise<{ hasImage?: boolean; imageKb?: number; error?: string }> {
+  const res = await fetch('/api/admin/models/test', {
+    method: 'POST',
+    headers: getAdminHeaders(),
+    body: JSON.stringify({ endpoint }),
+    signal: AbortSignal.timeout(180000),
+  });
+  const data = await res.json().catch(() => ({}));
+  return { ...data, error: data.error || (!res.ok ? `Model test failed [HTTP ${res.status}]` : undefined) };
+}
+
+export async function adminTestModelConnectionServer(endpoint: any): Promise<{
+  success: boolean;
+  models?: string[];
+  message: string;
+}> {
+  const res = await fetch('/api/admin/models/test-connection', {
+    method: 'POST',
+    headers: getAdminHeaders(),
+    body: JSON.stringify({ endpoint }),
+    signal: AbortSignal.timeout(30000),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return { success: false, message: data.error || `Connection test failed [HTTP ${res.status}]` };
+  }
+  return {
+    success: Boolean(data.success),
+    models: Array.isArray(data.models) ? data.models : undefined,
+    message: data.message || (data.success ? 'Connected.' : 'Connection failed.'),
+  };
+}
+
 /**
  * Fetches marketing opt-in and campaign send counts for the admin dashboard
  */

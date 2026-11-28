@@ -39,7 +39,7 @@ test('adminStorage: default users and endpoints load correctly', () => {
   assert.equal(users[0].plan, 'pro');
 
   const endpoints = adminStorage.getStoredModelEndpoints();
-  assert.equal(endpoints.length, 4);
+  assert.equal(endpoints.length, 5);
   assert.equal(endpoints[0].isDefault, true);
 });
 
