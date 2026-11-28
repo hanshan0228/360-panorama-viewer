@@ -28,7 +28,7 @@ import type { ActiveTab, StylePresetId, ManagedUser } from './types/panorama';
 import { MetadataInjectorModal } from './components/commercial/MetadataInjectorModal';
 import { CheckoutModal } from './components/commercial/CheckoutModal';
 import { UserAuthModal } from './components/commercial/UserAuthModal';
-import { track, trackPurchaseOnce } from './utils/analytics';
+import { track, trackPurchaseOnce, setAnalyticsUserId } from './utils/analytics';
 import {
   getCurrentUser,
   DEFAULT_GUEST_USER,
@@ -173,6 +173,7 @@ export function App() {
     }
     setCurrentUserId(user.id);
     setCurrentUser(user);
+    if (typeof setAnalyticsUserId === 'function') setAnalyticsUserId(user.id);
   };
 
   const handleChoosePlan = (plan: 'pro' | 'enterprise', cycle: 'monthly' | 'yearly') => {
@@ -558,6 +559,11 @@ export function App() {
         desc: 'Turn a 2:1 panorama into a panning showcase video for a store, portfolio or social feed. Free local MP4 or WebM export, depending on browser support.',
         slug: '360-product-video-generator/',
       },
+      '/fantasy-map-to-globe/': {
+        title: 'Fantasy Map to Globe — Free D&D World Map Sphere Maker',
+        desc: 'Wrap a fantasy world map or D&D campaign map onto a 3D globe in the browser. Free, no upload, no signup, and no MapToGlobe watermark.',
+        slug: 'fantasy-map-to-globe/',
+      },
     };
     const routeSeo = routeSeoMap[`${currentPath.replace(/\/$/, '')}/`];
     const target = routeSeo ?? (isImageMakerPath
@@ -642,6 +648,37 @@ export function App() {
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('hashchange', handlePopState);
     };
+  }, []);
+
+  useEffect(() => {
+    const hashParams = new URLSearchParams(window.location.hash.slice(1));
+    const googleToken = hashParams.get('google-auth');
+    const googleError = hashParams.get('google-auth-error');
+    if (!googleToken && !googleError) return;
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    if (googleError) {
+      Promise.resolve().then(() => {
+        setPaymentNotice({
+          type: 'info',
+          message:
+            googleError === 'cancelled'
+              ? t('Google sign-in was cancelled.')
+              : t('Google sign-in could not be completed. Please try again or use email sign-in.'),
+        });
+        setIsAuthModalOpen(true);
+      });
+      return;
+    }
+    if (googleToken) {
+      try { localStorage.setItem('panorama_server_user_token', googleToken); } catch {}
+      fetchServerUser(googleToken).then((res) => {
+        if (res.success && res.user) {
+          handleAuthSuccess(res.user);
+          setIsAuthModalOpen(false);
+          track('auth_login_google_success');
+        }
+      }).catch(() => {});
+    }
   }, []);
 
   const navigateTo = (tab: ActiveTab, pushPath?: string) => {

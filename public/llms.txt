@@ -16,6 +16,7 @@
 - [Cubemap to Equirectangular](https://360panoramaviewer.com/cubemap-to-equirectangular/): exact inverse projection back to a 2:1 panorama.
 - [Photo to 360 Converter](https://360panoramaviewer.com/photo-to-360-converter/): turn a 2D photo or render into a new AI-generated panorama.
 - [Map to Globe (MapToGlobe Alternative)](https://360panoramaviewer.com/photo-to-globe/): project 2:1 world maps, fantasy/D&D maps, and panoramas onto an interactive 3D sphere with transparent PNG export, lat/lon grid, and bump map relief.
+- [Fantasy Map to Globe](https://360panoramaviewer.com/fantasy-map-to-globe/): wrap D&D and worldbuilding maps onto a 3D planet locally in the browser with no upload or watermark.
 - [HDRI Viewer](https://360panoramaviewer.com/hdri-viewer/) and [HDRI to Cubemap](https://360panoramaviewer.com/hdri-to-cubemap/): inspect Radiance .HDR environments and export tone-mapped cube faces.
 - [360 Metadata Injector](https://360panoramaviewer.com/360-metadata-injector/): add PhotoSphere XMP so Facebook and Street View treat a photo as 360°.
 - [Panorama Showcase](https://360panoramaviewer.com/showcase/): public panoramas shared by creators.

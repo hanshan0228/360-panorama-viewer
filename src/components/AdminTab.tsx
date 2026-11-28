@@ -35,6 +35,7 @@ import {
   GitBranch,
   ArrowRightLeft,
   Shuffle,
+  Mail,
 } from 'lucide-react';
 import type {
   ModelEndpointConfig,
@@ -83,6 +84,8 @@ import {
   adminSaveBillingConfigServer,
   adminSaveModelsConfigServer,
   adminUpdateCredentialsServer,
+  adminFetchMarketingStats,
+  adminTriggerMarketing,
   fetchPublicBillingConfig,
 } from '../utils/commercialApi';
 
@@ -147,6 +150,35 @@ export function AdminTab() {
   const [isServerMode, setIsServerMode] = useState<boolean>(() => {
     return typeof sessionStorage !== 'undefined' && Boolean(sessionStorage.getItem('panorama_admin_server_token'));
   });
+  const [marketingStats, setMarketingStats] = useState<{
+    optedIn: number;
+    unsubscribed: number;
+    remindersSent: number;
+    lifecycleSent: number;
+    abandonedCheckoutSent: number;
+  } | null>(null);
+  const [marketingSending, setMarketingSending] = useState<string | null>(null);
+
+  const handleTriggerMarketing = async (kind: 'abandoned-checkout' | 'lifecycle' | 'reminders', label: string) => {
+    if (!isServerMode) {
+      showToast('仅云端服务器模式支持发送营销邮件。');
+      return;
+    }
+    setMarketingSending(kind);
+    const res = await adminTriggerMarketing(kind);
+    setMarketingSending(null);
+    if (!res.success) {
+      showToast(res.error || `${label} 发送失败`);
+      return;
+    }
+    if (res.enabled === false) {
+      showToast('邮件营销未开启（请确认 MARKETING_REMINDERS_ENABLED=true 及 Resend 配置）。');
+    } else {
+      showToast(`${label}完成：本次共发送 ${res.sent ?? 0} 封。`);
+    }
+    const nextStats = await adminFetchMarketingStats();
+    if (nextStats) setMarketingStats(nextStats);
+  };
 
   // 5. Billing Config State
   const [billingConfig, setBillingConfig] = useState<SystemBillingConfig>(() => getStoredBillingConfig());
@@ -190,6 +222,15 @@ export function AdminTab() {
       }
     });
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || !isServerMode || activeSubSection !== 'billing') return;
+    let active = true;
+    adminFetchMarketingStats().then((stats) => {
+      if (active && stats) setMarketingStats(stats);
+    });
+    return () => { active = false; };
+  }, [isAuthenticated, isServerMode, activeSubSection]);
 
   // Probe server when opening payment section
   const handleOpenPaymentsSection = () => {
@@ -2229,6 +2270,7 @@ export function AdminTab() {
 
       {/* ================= SECTION 5: Billing & Pricing Rules ================= */}
       {activeSubSection === 'billing' && (
+        <>
         <form
           onSubmit={handleSaveBilling}
           className="bg-slate-900/60 backdrop-blur-xl border border-slate-800 p-6 rounded-2xl shadow-xl space-y-6 text-xs"
@@ -2346,6 +2388,70 @@ export function AdminTab() {
             </div>
           </div>
         </form>
+        <div className="mt-6 bg-slate-900/60 backdrop-blur-xl border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+            <div className="flex items-center gap-2">
+              <span className="p-2 bg-indigo-500/20 text-indigo-300 rounded-lg font-bold">
+                <Mail className="w-4 h-4" />
+              </span>
+              <div>
+                <h3 className="font-bold text-white text-sm">邮件营销与弃单召回</h3>
+                <p className="text-slate-400 text-[11px]">仅向注册时勾选营销同意且未退订的用户发送（每次最多 50 封）</p>
+              </div>
+            </div>
+          </div>
+          {marketingStats && (
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3">
+                <div className="text-slate-400 text-[11px]">营销同意人数</div>
+                <div className="text-base font-bold text-white font-mono">{marketingStats.optedIn}</div>
+              </div>
+              <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3">
+                <div className="text-slate-400 text-[11px]">已退订</div>
+                <div className="text-base font-bold text-slate-300 font-mono">{marketingStats.unsubscribed}</div>
+              </div>
+              <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3">
+                <div className="text-slate-400 text-[11px]">弃单召回已发</div>
+                <div className="text-base font-bold text-cyan-300 font-mono">{marketingStats.abandonedCheckoutSent}</div>
+              </div>
+              <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3">
+                <div className="text-slate-400 text-[11px]">积分耗尽已发</div>
+                <div className="text-base font-bold text-teal-300 font-mono">{marketingStats.lifecycleSent}</div>
+              </div>
+              <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3">
+                <div className="text-slate-400 text-[11px]">未活跃提醒已发</div>
+                <div className="text-base font-bold text-amber-300 font-mono">{marketingStats.remindersSent}</div>
+              </div>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={marketingSending !== null}
+              onClick={() => handleTriggerMarketing('abandoned-checkout', '弃单召回')}
+              className="px-3 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white font-semibold rounded-xl transition-all cursor-pointer"
+            >
+              {marketingSending === 'abandoned-checkout' ? '发送中...' : '发送弃单召回（1h-48h 未付款）'}
+            </button>
+            <button
+              type="button"
+              disabled={marketingSending !== null}
+              onClick={() => handleTriggerMarketing('lifecycle', '积分耗尽提醒')}
+              className="px-3 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 font-semibold rounded-xl border border-slate-700 transition-all cursor-pointer"
+            >
+              {marketingSending === 'lifecycle' ? '发送中...' : '发送积分耗尽提醒'}
+            </button>
+            <button
+              type="button"
+              disabled={marketingSending !== null}
+              onClick={() => handleTriggerMarketing('reminders', '7 天未活跃提醒')}
+              className="px-3 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 font-semibold rounded-xl border border-slate-700 transition-all cursor-pointer"
+            >
+              {marketingSending === 'reminders' ? '发送中...' : '发送 7 天未活跃提醒'}
+            </button>
+          </div>
+        </div>
+        </>
       )}
 
       {/* ================= SECTION 6: Security & Admin Password Management ================= */}

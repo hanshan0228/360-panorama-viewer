@@ -238,7 +238,7 @@ export function createCommercialServer(options = {}) {
         const { email, name, password, mode, turnstileToken } = body || {};
         if (password !== undefined && typeof password !== 'string') return sendJson(res, 400, { success: false, error: 'Password must be a string' });
         if (mode !== undefined && mode !== 'login' && mode !== 'register') return sendJson(res, 400, { success: false, error: 'Invalid authentication mode' });
-        if (mode === 'register') {
+        if (mode === 'register' && body.confirmAdult !== true) {
           const error = registrationAgeError(body.birthDate);
           if (error) return sendJson(res, error === AGE_SCREEN_DENIED ? 403 : 400, { success: false, error });
         }
@@ -274,8 +274,10 @@ export function createCommercialServer(options = {}) {
             return sendJson(res, 403, { success: false, error: 'This managed account has no password yet. Contact your administrator.' });
           }
         } else {
-          const ageError = registrationAgeError(body.birthDate);
-          if (ageError) return sendJson(res, ageError === AGE_SCREEN_DENIED ? 403 : 400, { success: false, error: ageError });
+          if (body.confirmAdult !== true) {
+            const ageError = registrationAgeError(body.birthDate);
+            if (ageError) return sendJson(res, ageError === AGE_SCREEN_DENIED ? 403 : 400, { success: false, error: ageError });
+          }
           if (rateLimitExceeded(rateBuckets, `register:${authIp}`, 5, 3600000)) {
             return sendJson(res, 429, { success: false, error: 'Too many new accounts from this address. Try again later.' });
           }

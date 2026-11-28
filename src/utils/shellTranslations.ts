@@ -3,6 +3,8 @@ import type { TranslationMessages } from './i18n';
 export const shellTranslations: TranslationMessages = {
   "en": {},
   "zh": {
+    "Google sign-in was cancelled.": "已取消 Google 登录。",
+    "Google sign-in could not be completed. Please try again or use email sign-in.": "Google 登录未能完成，请重试或使用邮箱登录。",
     "Account created. Verify your email to receive starter credits.": "账户已创建，请验证邮箱以领取新用户积分。",
     "Skip to workspace": "跳到工作区",
     "AI 360° Generator, Free Viewer & VR Skybox": "AI 360° 全景生成器、免费查看器与 VR 天空盒",
@@ -106,6 +108,8 @@ export const shellTranslations: TranslationMessages = {
     "Payment was cancelled. No charges were made.": "支付已取消，未产生任何费用。"
   },
   "es": {
+    "Google sign-in was cancelled.": "Se canceló el inicio de sesión con Google.",
+    "Google sign-in could not be completed. Please try again or use email sign-in.": "No se pudo completar el inicio de sesión con Google. Inténtalo de nuevo o usa tu correo.",
     "Account created. Verify your email to receive starter credits.": "Cuenta creada. Verifica tu correo para recibir los créditos iniciales.",
     "Skip to workspace": "Ir al área de trabajo",
     "AI 360° Generator, Free Viewer & VR Skybox": "Generador IA 360°, visor gratuito y skybox VR",
@@ -209,6 +213,8 @@ export const shellTranslations: TranslationMessages = {
     "Payment was cancelled. No charges were made.": "El pago fue cancelado. No se realizó ningún cargo."
   },
   "de": {
+    "Google sign-in was cancelled.": "Google-Anmeldung wurde abgebrochen.",
+    "Google sign-in could not be completed. Please try again or use email sign-in.": "Google-Anmeldung konnte nicht abgeschlossen werden. Bitte erneut versuchen oder per E-Mail anmelden.",
     "Account created. Verify your email to receive starter credits.": "Konto erstellt. Bestätige deine E-Mail, um Start-Credits zu erhalten.",
     "Skip to workspace": "Zum Arbeitsbereich springen",
     "AI 360° Generator, Free Viewer & VR Skybox": "KI-360°-Generator, kostenloser Viewer und VR-Skybox",
@@ -312,6 +318,8 @@ export const shellTranslations: TranslationMessages = {
     "Payment was cancelled. No charges were made.": "Zahlung wurde abgebrochen. Es wurden keine Gebühren berechnet."
   },
   "ja": {
+    "Google sign-in was cancelled.": "Google ログインがキャンセルされました。",
+    "Google sign-in could not be completed. Please try again or use email sign-in.": "Google ログインを完了できませんでした。もう一度お試しいただくか、メールでログインしてください。",
     "Account created. Verify your email to receive starter credits.": "アカウントを作成しました。メールを確認して初回クレジットを受け取ってください。",
     "Skip to workspace": "ワークスペースへ移動",
     "AI 360° Generator, Free Viewer & VR Skybox": "AI 360° 生成・無料ビューアー・VR スカイボックス",

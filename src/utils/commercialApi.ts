@@ -197,7 +197,7 @@ export async function authServerUser(
   email: string,
   name?: string,
   password?: string,
-  options: { mode?: 'login' | 'register'; signal?: AbortSignal; turnstileToken?: string; birthDate?: string; marketingOptIn?: boolean } = {}
+  options: { mode?: 'login' | 'register'; signal?: AbortSignal; turnstileToken?: string; birthDate?: string; confirmAdult?: boolean; marketingOptIn?: boolean } = {}
 ): Promise<{ success: boolean; user?: any; token?: string; error?: string; verificationSent?: boolean }> {
   try {
     const res = await fetch('/api/user/auth', {
@@ -206,7 +206,19 @@ export async function authServerUser(
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ email, name, password, mode: options.mode, turnstileToken: options.turnstileToken, birthDate: options.birthDate, marketingOptIn: options.marketingOptIn }),
+      body: JSON.stringify({
+        email,
+        name,
+        password,
+        mode: options.mode,
+        turnstileToken: options.turnstileToken,
+        birthDate: options.birthDate,
+        confirmAdult: options.confirmAdult,
+        marketingOptIn: options.marketingOptIn,
+        attribution: options.mode === 'register' && typeof localStorage !== 'undefined'
+          ? (() => { try { const raw = localStorage.getItem('panorama_attribution_v1'); return raw ? JSON.parse(raw) : undefined; } catch { return undefined; } })()
+          : undefined,
+      }),
     });
 
     const data = await res.json();
@@ -226,7 +238,7 @@ export async function authServerUser(
   }
 }
 
-export interface AuthConfiguration { registrationAvailable: boolean; turnstileSiteKey: string; }
+export interface AuthConfiguration { registrationAvailable: boolean; turnstileSiteKey: string; googleAuthEnabled?: boolean; }
 
 export async function fetchAuthConfiguration(signal: AbortSignal): Promise<AuthConfiguration> {
   const response = await fetch('/api/user/auth-config', { signal });
@@ -420,6 +432,45 @@ export async function adminSaveModelsConfigServer(payload: { endpoints: any[]; r
     return res.ok;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Fetches marketing opt-in and campaign send counts for the admin dashboard
+ */
+export async function adminFetchMarketingStats(): Promise<{
+  optedIn: number;
+  unsubscribed: number;
+  remindersSent: number;
+  lifecycleSent: number;
+  abandonedCheckoutSent: number;
+} | null> {
+  try {
+    const res = await fetch('/api/admin/marketing/stats', { headers: getAdminHeaders() });
+    if (res.ok) return await res.json();
+  } catch {
+    // fallback
+  }
+  return null;
+}
+
+export async function adminTriggerMarketing(
+  kind: 'abandoned-checkout' | 'lifecycle' | 'reminders'
+): Promise<{ success: boolean; sent?: number; enabled?: boolean; error?: string }> {
+  try {
+    const res = await fetch(`/api/admin/marketing/${kind}`, {
+      method: 'POST',
+      headers: getAdminHeaders(),
+    });
+    const data = await res.json().catch(() => ({}));
+    return {
+      success: res.ok && Boolean(data.success),
+      sent: data.sent,
+      enabled: data.enabled,
+      error: data.error,
+    };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : 'Network error' };
   }
 }
 

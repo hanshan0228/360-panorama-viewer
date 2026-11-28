@@ -3,7 +3,7 @@ import { WORK_STORAGE_LIMIT, SHARE_STORAGE_LIMIT, ensureByteAccounting } from '.
 import { riskSchema, consumeLimit, sourceKey, acquireGeneration, readJsonLimited, GENERATION_WORKFLOW_TIMEOUT_MS } from '../../server/risk.mjs';
 import { registrationAgeError, AGE_SCREEN_DENIED } from '../../src/utils/registrationAge.mjs';
 import { emailVerificationSchema, verificationConfig, checkVerificationChallenge, createD1VerificationLedger, handleEmailVerification, sendVerificationEmail } from '../../server/emailVerification.mjs';
-import { marketingSchema, marketingSendsSchema, consentStatement, handleUnsubscribe, sendReminderBatch, sendWelcomeEmail, sendLifecycleBatch } from '../../server/marketing.mjs';
+import { marketingSchema, marketingSendsSchema, consentStatement, handleUnsubscribe, sendReminderBatch, sendWelcomeEmail, sendLifecycleBatch, sendAbandonedCheckoutBatch } from '../../server/marketing.mjs';
 import { handleWorksRequest, saveGeneratedWork, workSchema } from '../../server/works.mjs';
 import { handleShareRequest, shareSchema } from '../../server/shares.mjs';
 // Cloudflare Pages Functions - Edge Commercial Backend with D1 Persistence
@@ -37,8 +37,11 @@ interface Env {
   RESEND_API_KEY?: string;
   VERIFICATION_FROM_EMAIL?: string;
   MARKETING_UNSUBSCRIBE_SECRET?: string;
+  MARKETING_CRON_SECRET?: string;
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
   MAX_DAILY_GENERATION_CREDITS?: string;
   MAX_DAILY_FREE_CREDITS?: string;
   MAX_CONCURRENT_GENERATIONS?: string;
@@ -313,6 +316,24 @@ async function initializeDb(db: D1Database): Promise<void> {
         processed_at TEXT NOT NULL
       );
     `),
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS user_attribution (
+        user_id TEXT PRIMARY KEY,
+        first_landing TEXT NOT NULL DEFAULT '',
+        first_referrer TEXT NOT NULL DEFAULT '',
+        utm_source TEXT NOT NULL DEFAULT '',
+        utm_medium TEXT NOT NULL DEFAULT '',
+        utm_campaign TEXT NOT NULL DEFAULT '',
+        utm_term TEXT NOT NULL DEFAULT '',
+        utm_content TEXT NOT NULL DEFAULT '',
+        click_id TEXT NOT NULL DEFAULT '',
+        ga_client_id TEXT NOT NULL DEFAULT '',
+        last_landing TEXT NOT NULL DEFAULT '',
+        last_referrer TEXT NOT NULL DEFAULT '',
+        first_seen_at TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      );
+    `),
     db.prepare('CREATE INDEX IF NOT EXISTS user_sessions_expiry ON user_sessions(expires_at)'),
   ]);
 
@@ -506,7 +527,208 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     const token = authHeader.replace(/^Bearer\s+/i, '');
 
     if (pathname === '/api/user/auth-config' && request.method === 'GET') {
-      return jsonResponse(verificationConfig(env));
+      return jsonResponse({
+        ...verificationConfig(env),
+        googleAuthEnabled: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+      });
+    }
+    if (pathname === '/api/auth/google/start' && request.method === 'GET') {
+      if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.DB) {
+        return Response.redirect(new URL('/#google-auth-error=unavailable', request.url).toString(), 302);
+      }
+      const origin = new URL(request.url).origin;
+      const nonce = crypto.randomUUID().replace(/-/g, '');
+      const exp = Date.now() + 10 * 60000;
+      const payload = `${nonce}.${exp}`;
+      const key = await crypto.subtle.importKey(
+        'raw',
+        new TextEncoder().encode(env.GOOGLE_CLIENT_SECRET),
+        { name: 'HMAC', hash: 'SHA-256' },
+        false,
+        ['sign']
+      );
+      const sigBuf = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload));
+      const sig = Array.from(new Uint8Array(sigBuf), (b) => b.toString(16).padStart(2, '0')).join('');
+      const state = `${payload}.${sig}`;
+      const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+      authUrl.searchParams.set('client_id', env.GOOGLE_CLIENT_ID);
+      authUrl.searchParams.set('redirect_uri', `${origin}/api/auth/google/callback`);
+      authUrl.searchParams.set('response_type', 'code');
+      authUrl.searchParams.set('scope', 'openid email profile');
+      authUrl.searchParams.set('state', state);
+      authUrl.searchParams.set('prompt', 'select_account');
+      const secureFlag = origin.startsWith('https://') ? '; Secure' : '';
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: authUrl.toString(),
+          'Set-Cookie': `panorama_oauth_state=${nonce}; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag}`,
+        },
+      });
+    }
+    if (pathname === '/api/auth/google/callback' && request.method === 'GET') {
+      const origin = new URL(request.url).origin;
+      const clearCookie = `panorama_oauth_state=; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=0${origin.startsWith('https://') ? '; Secure' : ''}`;
+      const failRedirect = (reason: string) =>
+        new Response(null, {
+          status: 302,
+          headers: { Location: `${origin}/#google-auth-error=${encodeURIComponent(reason)}`, 'Set-Cookie': clearCookie },
+        });
+      if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.DB) return failRedirect('unavailable');
+      const url = new URL(request.url);
+      if (url.searchParams.get('error')) return failRedirect('cancelled');
+      const code = url.searchParams.get('code') || '';
+      const state = url.searchParams.get('state') || '';
+      const cookieHeader = request.headers.get('Cookie') || '';
+      const cookieNonce = cookieHeader
+        .split(';')
+        .map((c) => c.trim())
+        .find((c) => c.startsWith('panorama_oauth_state='))
+        ?.slice('panorama_oauth_state='.length);
+      const parts = state.split('.');
+      if (!code || parts.length !== 3 || !cookieNonce || parts[0] !== cookieNonce) {
+        return failRedirect('invalid_state');
+      }
+      const [nonce, expStr, sigHex] = parts;
+      const exp = Number(expStr);
+      if (!Number.isFinite(exp) || exp < Date.now()) return failRedirect('expired_state');
+      const key = await crypto.subtle.importKey(
+        'raw',
+        new TextEncoder().encode(env.GOOGLE_CLIENT_SECRET),
+        { name: 'HMAC', hash: 'SHA-256' },
+        false,
+        ['sign']
+      );
+      const expectedBuf = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${nonce}.${expStr}`));
+      const expectedHex = Array.from(new Uint8Array(expectedBuf), (b) => b.toString(16).padStart(2, '0')).join('');
+      if (expectedHex.length !== sigHex.length || expectedHex !== sigHex) {
+        return failRedirect('invalid_state');
+      }
+
+      try {
+        const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            code,
+            client_id: env.GOOGLE_CLIENT_ID,
+            client_secret: env.GOOGLE_CLIENT_SECRET,
+            redirect_uri: `${origin}/api/auth/google/callback`,
+            grant_type: 'authorization_code',
+          }),
+          signal: AbortSignal.timeout(10000),
+        });
+        const tokenData: any = await tokenRes.json().catch(() => ({}));
+        if (!tokenRes.ok || !tokenData.access_token) return failRedirect('token_exchange_failed');
+
+        const userInfoRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+          headers: { Authorization: `Bearer ${tokenData.access_token}` },
+          signal: AbortSignal.timeout(10000),
+        });
+        const userInfo: any = await userInfoRes.json().catch(() => ({}));
+        const email = typeof userInfo.email === 'string' ? userInfo.email.trim().toLowerCase() : '';
+        if (!email || !userInfo.email_verified) return failRedirect('email_unverified');
+
+        const now = Date.now();
+        const source = await sourceKey(request);
+        const credits = await freeCredits(env.DB);
+        const trialEnabled = env.FREE_TRIAL_ENABLED !== 'false';
+        const dayEnd = now - (now % 86400000) + 86400000;
+        let user: any = await env.DB.prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)').bind(email).first();
+        if (user) {
+          if (user.status !== 'active') return failRedirect('account_suspended');
+          const verRow = await env.DB.prepare('SELECT verified_at, credits_granted FROM email_verifications WHERE user_id = ?').bind(user.id).first<{ verified_at?: number; credits_granted?: number }>();
+          if (!verRow?.verified_at && user.credits_total === 0 && trialEnabled && credits > 0) {
+            const grantId = crypto.randomUUID();
+            await env.DB.batch([
+              env.DB.prepare(
+                `INSERT INTO email_verifications (user_id, email, source, eligible, verified_at, grant_id, credits_granted)
+                 SELECT ?, ?, ?, 1, ?, ?, CASE
+                   WHEN COALESCE((SELECT CASE WHEN expires_at <= ? THEN 0 ELSE used END FROM risk_counters WHERE key = 'trial-google-source:' || ?), 0) < 3
+                   AND COALESCE((SELECT CASE WHEN expires_at <= ? THEN 0 ELSE used END FROM risk_counters WHERE key = 'trial-global'), 0) + ? <= 100
+                   THEN ? ELSE 0 END
+                 ON CONFLICT(user_id) DO UPDATE SET verified_at = excluded.verified_at, grant_id = excluded.grant_id, credits_granted = CASE WHEN email_verifications.verified_at = 0 THEN excluded.credits_granted ELSE email_verifications.credits_granted END`
+              ).bind(user.id, email, source, now, grantId, now, source, now, credits, credits),
+              env.DB.prepare(
+                `UPDATE users SET credits_balance = credits_balance + (SELECT credits_granted FROM email_verifications WHERE grant_id = ?),
+                 credits_total = credits_total + (SELECT credits_granted FROM email_verifications WHERE grant_id = ?)
+                 WHERE id = ?`
+              ).bind(grantId, grantId, user.id),
+              env.DB.prepare(
+                `INSERT INTO risk_counters (key, used, expires_at)
+                 SELECT 'trial-google-source:' || source, 1, ? FROM email_verifications WHERE grant_id = ? AND credits_granted > 0
+                 ON CONFLICT(key) DO UPDATE SET used = CASE WHEN expires_at <= ? THEN 1 ELSE used + 1 END, expires_at = excluded.expires_at`
+              ).bind(dayEnd, grantId, now),
+              env.DB.prepare(
+                `INSERT INTO risk_counters (key, used, expires_at)
+                 SELECT 'trial-global', credits_granted, ? FROM email_verifications WHERE grant_id = ? AND credits_granted > 0
+                 ON CONFLICT(key) DO UPDATE SET used = CASE WHEN expires_at <= ? THEN excluded.used ELSE used + excluded.used END,
+                 expires_at = excluded.expires_at`
+              ).bind(dayEnd, grantId, now),
+            ]);
+          } else {
+            await env.DB.prepare(
+              `INSERT INTO email_verifications (user_id, email, eligible, verified_at, credits_granted)
+               VALUES (?, ?, 0, ?, 0)
+               ON CONFLICT(user_id) DO UPDATE SET verified_at = CASE WHEN verified_at = 0 THEN excluded.verified_at ELSE verified_at END`
+            ).bind(user.id, email, now).run();
+          }
+        } else {
+          const userId = `usr_${crypto.randomUUID().slice(0, 12)}`;
+          const displayName = (typeof userInfo.name === 'string' && userInfo.name.trim()) ? userInfo.name.trim().slice(0, 80) : email.split('@')[0];
+          const randomPwdHash = `oauth_google_${crypto.randomUUID()}`;
+          const createdAtIso = new Date(now).toISOString();
+          const grantId = crypto.randomUUID();
+
+          await env.DB.batch([
+            env.DB.prepare(
+              `INSERT INTO users (id, email, password_hash, name, plan, credits_balance, credits_total, api_calls_count, status, created_at)
+               VALUES (?, ?, ?, ?, 'free', 0, 0, 0, 'active', ?)`
+            ).bind(userId, email, randomPwdHash, displayName, createdAtIso),
+            env.DB.prepare(
+              `INSERT INTO email_verifications (user_id, email, source, eligible, verified_at, grant_id, credits_granted)
+               SELECT ?, ?, ?, 1, ?, ?, CASE
+                 WHEN ? = 1 AND ? > 0
+                 AND COALESCE((SELECT CASE WHEN expires_at <= ? THEN 0 ELSE used END FROM risk_counters WHERE key = 'trial-google-source:' || ?), 0) < 3
+                 AND COALESCE((SELECT CASE WHEN expires_at <= ? THEN 0 ELSE used END FROM risk_counters WHERE key = 'trial-global'), 0) + ? <= 100
+                 THEN ? ELSE 0 END`
+            ).bind(userId, email, source, now, grantId, trialEnabled ? 1 : 0, credits, now, source, now, credits, credits),
+            env.DB.prepare(
+              `UPDATE users SET credits_balance = credits_balance + (SELECT credits_granted FROM email_verifications WHERE grant_id = ?),
+               credits_total = credits_total + (SELECT credits_granted FROM email_verifications WHERE grant_id = ?)
+               WHERE id = ?`
+            ).bind(grantId, grantId, userId),
+            env.DB.prepare(
+              `INSERT INTO risk_counters (key, used, expires_at)
+               SELECT 'trial-google-source:' || source, 1, ? FROM email_verifications WHERE grant_id = ? AND credits_granted > 0
+               ON CONFLICT(key) DO UPDATE SET used = CASE WHEN expires_at <= ? THEN 1 ELSE used + 1 END, expires_at = excluded.expires_at`
+            ).bind(dayEnd, grantId, now),
+            env.DB.prepare(
+              `INSERT INTO risk_counters (key, used, expires_at)
+               SELECT 'trial-global', credits_granted, ? FROM email_verifications WHERE grant_id = ? AND credits_granted > 0
+               ON CONFLICT(key) DO UPDATE SET used = CASE WHEN expires_at <= ? THEN excluded.used ELSE used + excluded.used END,
+               expires_at = excluded.expires_at`
+            ).bind(dayEnd, grantId, now),
+          ]);
+          user = { id: userId };
+        }
+
+        const sessionToken = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
+        const expiresAt = now + 7 * 86400000;
+        await env.DB.prepare('INSERT INTO user_sessions (token, user_id, expires_at) VALUES (?, ?, ?)')
+          .bind(sessionToken, user.id, expiresAt)
+          .run();
+
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: `${origin}/#google-auth=${encodeURIComponent(sessionToken)}`,
+            'Set-Cookie': clearCookie,
+          },
+        });
+      } catch {
+        return failRedirect('oauth_failed');
+      }
     }
     if (pathname === '/api/user/guest' && request.method === 'POST') {
       return jsonResponse({ success: false, code: 'REGISTRATION_REQUIRED', error: 'Register and verify your email to receive starter credits.' }, 403);
@@ -514,6 +736,30 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     if (pathname === '/api/marketing/unsubscribe') {
       if (!env.DB) return jsonResponse({ error: 'Database unavailable' }, 503);
       return handleUnsubscribe({ request, db: env.DB, env });
+    }
+    if (pathname === '/api/marketing/cron' && request.method === 'POST') {
+      const expected = env.MARKETING_CRON_SECRET || '';
+      const provided = request.headers.get('X-Marketing-Cron-Secret') || '';
+      let mismatch = expected.length === 0 || expected.length !== provided.length ? 1 : 0;
+      const len = Math.min(expected.length, provided.length);
+      for (let i = 0; i < len; i += 1) {
+        mismatch |= expected.charCodeAt(i) ^ provided.charCodeAt(i);
+      }
+      if (mismatch !== 0) return jsonResponse({ error: 'Unauthorized' }, 403);
+      if (!env.DB) return jsonResponse({ error: 'Database unavailable' }, 503);
+      const [abandoned, reminders, lifecycle] = await Promise.allSettled([
+        sendAbandonedCheckoutBatch({ db: env.DB, env }),
+        sendReminderBatch({ db: env.DB, env }),
+        sendLifecycleBatch({ db: env.DB, env }),
+      ]);
+      const format = (r: PromiseSettledResult<unknown>) =>
+        r.status === 'fulfilled' ? r.value : { error: r.reason instanceof Error ? r.reason.message : 'failed' };
+      return jsonResponse({
+        success: true,
+        abandoned: format(abandoned),
+        reminders: format(reminders),
+        lifecycle: format(lifecycle),
+      });
     }
     if (pathname === '/api/user/verify-email' || pathname === '/api/user/send-verification') {
       if (!env.DB) return jsonResponse({ error: 'Database unavailable' }, 503);
@@ -546,13 +792,15 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         mode?: 'login' | 'register';
         turnstileToken?: string;
         birthDate?: string;
+        confirmAdult?: boolean;
         marketingOptIn?: boolean;
+        attribution?: Record<string, unknown>;
       };
       const { email, name, password, mode } = body;
       if (password !== undefined && typeof password !== 'string') return jsonResponse({ success: false, error: 'Password must be a string' }, 400);
       if (mode !== undefined && mode !== 'login' && mode !== 'register') return jsonResponse({ success: false, error: 'Invalid authentication mode' }, 400);
       if (body.marketingOptIn !== undefined && typeof body.marketingOptIn !== 'boolean') return jsonResponse({ success: false, error: 'Marketing consent must be a boolean' }, 400);
-      if (mode === 'register') {
+      if (mode === 'register' && body.confirmAdult !== true) {
         const error = registrationAgeError(body.birthDate);
         if (error) return jsonResponse({ success: false, error }, error === AGE_SCREEN_DENIED ? 403 : 400);
       }
@@ -620,8 +868,10 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         }
       } else {
         // Registration starts at zero; only email verification can grant starter credits.
-        const ageError = registrationAgeError(body.birthDate);
-        if (ageError) return jsonResponse({ success: false, error: ageError }, ageError === AGE_SCREEN_DENIED ? 403 : 400);
+        if (body.confirmAdult !== true) {
+          const ageError = registrationAgeError(body.birthDate);
+          if (ageError) return jsonResponse({ success: false, error: ageError }, ageError === AGE_SCREEN_DENIED ? 403 : 400);
+        }
         if (rateLimitExceeded(`register:${authIp}`, 5, 3600000)) {
           return jsonResponse({ success: false, error: 'Too many new accounts from this address. Try again later.' }, 429);
         }
@@ -641,6 +891,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         }
         const credits = 0;
 
+        const attr = body.attribution && typeof body.attribution === 'object' ? body.attribution : {};
+        const attrStr = (key: string, max = 512) => typeof attr[key] === 'string' ? attr[key].slice(0, max) : '';
+
         await env.DB.batch([
           env.DB.prepare(`INSERT INTO users (id, email, name, plan, credits_balance, credits_total, api_calls_count, status, password_hash, created_at)
             VALUES (?, ?, ?, 'free', ?, ?, 0, 'active', ?, ?)`)
@@ -648,6 +901,25 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           env.DB.prepare('INSERT INTO email_verifications (user_id,email,source,eligible) VALUES (?,?,?,1)')
             .bind(userId, email.toLowerCase(), source),
           consentStatement(env.DB, { userId, email: email.toLowerCase(), optedIn: body.marketingOptIn === true, now: Date.now() }),
+          env.DB.prepare(`INSERT OR IGNORE INTO user_attribution
+            (user_id, first_landing, first_referrer, utm_source, utm_medium, utm_campaign, utm_term, utm_content, click_id, ga_client_id, last_landing, last_referrer, first_seen_at, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+            .bind(
+              userId,
+              attrStr('firstLanding'),
+              attrStr('firstReferrer'),
+              attrStr('utmSource', 128),
+              attrStr('utmMedium', 128),
+              attrStr('utmCampaign', 128),
+              attrStr('utmTerm', 128),
+              attrStr('utmContent', 128),
+              attrStr('clickId', 256),
+              attrStr('gaClientId', 128),
+              attrStr('lastLanding'),
+              attrStr('lastReferrer'),
+              attrStr('firstSeenAt', 64),
+              now,
+            ),
         ]);
         recordRateHit(`register:${authIp}`);
 
@@ -878,16 +1150,23 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         return jsonResponse({ success: true, ...result });
       }
 
+      if (pathname === '/api/admin/marketing/abandoned-checkout' && request.method === 'POST') {
+        const result = await sendAbandonedCheckoutBatch({ db: env.DB, env });
+        return jsonResponse({ success: true, ...result });
+      }
+
       if (pathname === '/api/admin/marketing/stats' && request.method === 'GET') {
         const totalOptedIn = await env.DB.prepare('SELECT COUNT(*) AS count FROM marketing_consent WHERE opted_in = 1').first();
         const totalUnsubscribed = await env.DB.prepare('SELECT COUNT(*) AS count FROM marketing_consent WHERE unsubscribed_at IS NOT NULL').first();
         const totalClaimed = await env.DB.prepare('SELECT COUNT(*) AS count FROM marketing_consent WHERE reminder_claimed_at IS NOT NULL').first();
         const totalLifecycle = await env.DB.prepare("SELECT COUNT(*) AS count FROM marketing_sends WHERE kind = 'credits-empty'").first();
+        const totalAbandoned = await env.DB.prepare("SELECT COUNT(*) AS count FROM marketing_sends WHERE kind = 'checkout-abandoned'").first();
         return jsonResponse({
           optedIn: (totalOptedIn as any)?.count || 0,
           unsubscribed: (totalUnsubscribed as any)?.count || 0,
           remindersSent: (totalClaimed as any)?.count || 0,
           lifecycleSent: (totalLifecycle as any)?.count || 0,
+          abandonedCheckoutSent: (totalAbandoned as any)?.count || 0,
         });
       }
 

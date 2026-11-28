@@ -1449,8 +1449,9 @@ test('auth dialog stays English, uses configured trial credits and ignores a lat
   assert.ok(!elementText(tree).includes('9 starter credits'), 'Sign-in must not imply it grants new trial credits');
   buttonIn(tree, 'Create account').props.onClick();
   tree = render();
-  assert.ok(elementText(tree).includes('Date of birth'));
-  assert.ok(!elementsIn(tree).some(element => element.props.id === 'auth-email'));
+  assert.ok(elementText(tree).includes('I confirm I am at least 18 years old'));
+  assert.ok(elementsIn(tree).some(element => element.props.id === 'auth-confirm-adult'));
+  assert.ok(elementsIn(tree).some(element => element.props.id === 'auth-email'));
   buttonIn(tree, 'Sign in').props.onClick();
   tree = render();
   assert.ok(!/\p{Script=Han}/u.test(elementText(tree)));
@@ -1483,9 +1484,7 @@ function authDialogHarness(testContext, props = {}, api = {}) {
 
 function completeAgeScreen(fixture) {
   let tree = fixture.render();
-  elementsIn(tree).find(element => element.props.id === 'auth-birth-date').props.onChange({ target: { value: '1990-01-01' } });
-  tree = fixture.render();
-  elementsIn(tree).find(element => element.type === 'form').props.onSubmit({ preventDefault() {} });
+  elementsIn(tree).find(element => element.props.id === 'auth-confirm-adult').props.onChange({ target: { checked: true } });
   return fixture.render();
 }
 
@@ -1498,6 +1497,7 @@ test('registration allows blank optional name, trims email and reports successfu
       assert.equal(name, undefined);
       assert.equal(password, 'test-password');
       assert.equal(options.mode, 'register');
+      assert.equal(options.confirmAdult, true);
       return { success: true, user: accountFixture() };
     },
   });
@@ -1515,7 +1515,7 @@ test('registration allows blank optional name, trims email and reports successfu
   assert.equal(result[1], 'register');
   assert.equal(result[0].id, accountFixture().id);
   assert.equal(closes, 0);
-  assert.equal(elementsIn(fixture.render()).find(element => element.props.id === 'auth-birth-date').props.value, '');
+  assert.equal(elementsIn(fixture.render()).find(element => element.props.id === 'auth-confirm-adult').props.checked, false);
   fixture.unmount();
 });
 

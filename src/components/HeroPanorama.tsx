@@ -13,7 +13,7 @@
 import { useTranslation } from '../utils/i18n';
 import { sharedMessages } from '../utils/sharedTranslations';
 import { memo, useEffect, useRef } from 'react';
-import * as THREE from 'three';
+import type * as THREE from 'three';
 
 const SPHERE_RADIUS = 500;
 const FOV = 68;
@@ -23,7 +23,7 @@ const FLING_CAP = 2.8; // max momentum, deg per frame at 60 fps
 const FRICTION_PER_FRAME = 0.948; // SphereViewer's momentum decay
 const GLIDE_PER_FRAME = 0.14; // SphereViewer's target/current smoothing
 const AUTO_ROTATE_RESUME_DELAY = 2.2; // seconds of idle before rotation resumes
-const AUTO_ROTATE_DEG_PER_SEC = 1.2;
+const AUTO_ROTATE_DEG_PER_SEC = 2.2;
 
 const clampLat = (value: number) => Math.max(-LAT_LIMIT, Math.min(LAT_LIMIT, value));
 
@@ -42,12 +42,18 @@ export const HeroPanorama = memo(function HeroPanorama({ textureUrl, className =
     const container = containerRef.current;
     if (!container) return;
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-    } catch {
-      return; // keep the static cover fallback
-    }
+    let disposed = false;
+    let cleanup = () => {};
+
+    import('three').then((THREE) => {
+      if (disposed) return;
+
+      let renderer: THREE.WebGLRenderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+      } catch {
+        return; // keep the static cover fallback
+      }
 
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reducedMotion = motionQuery.matches;
@@ -67,6 +73,7 @@ export const HeroPanorama = memo(function HeroPanorama({ textureUrl, className =
     // so it is created imperatively next to the canvas and fades on first use.
     const hint = document.createElement('span');
     hint.className = 'studio-hero-panorama-hint';
+    hint.textContent = hintText;
     hintRef.current = hint;
     container.appendChild(hint);
     requestAnimationFrame(() => {
@@ -256,23 +263,29 @@ export const HeroPanorama = memo(function HeroPanorama({ textureUrl, className =
     };
     canvas.addEventListener('webglcontextlost', handleContextLost, false);
 
+      cleanup = () => {
+        stop();
+        canvas.removeEventListener('webglcontextlost', handleContextLost);
+        motionQuery.removeEventListener('change', onMotionPreferenceChange);
+        abortController.abort();
+        intersectionObserver.disconnect();
+        resizeObserver.disconnect();
+        geometry.dispose();
+        material.dispose();
+        texture.dispose();
+        renderer.dispose();
+        renderer.forceContextLoss();
+        window.clearTimeout(hintTimer);
+        hint.remove();
+        hintRef.current = null;
+        canvas.remove();
+        container.removeAttribute('aria-hidden');
+      };
+    }).catch(() => { /* static cover remains visible if Three.js fails to load */ });
+
     return () => {
-      stop();
-      canvas.removeEventListener('webglcontextlost', handleContextLost);
-      motionQuery.removeEventListener('change', onMotionPreferenceChange);
-      abortController.abort();
-      intersectionObserver.disconnect();
-      resizeObserver.disconnect();
-      geometry.dispose();
-      material.dispose();
-      texture.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
-      window.clearTimeout(hintTimer);
-      hint.remove();
-      hintRef.current = null;
-      canvas.remove();
-      container.removeAttribute('aria-hidden');
+      disposed = true;
+      cleanup();
     };
   }, [textureUrl]);
 

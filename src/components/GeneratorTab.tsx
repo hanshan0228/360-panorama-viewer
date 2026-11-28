@@ -28,6 +28,8 @@ import {
   Compass,
   Sliders,
   RotateCw,
+  Archive,
+  Layers,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { ActiveTab, StylePreset, StylePresetId, ResolutionTier, ManagedUser, SystemBillingConfig } from '../types/panorama';
@@ -264,6 +266,11 @@ export function GeneratorTab({
   const [saveStatus, setSaveStatus] = useState<{ url: string; status: 'saved' | 'unsaved' | 'unknown' } | null>(null);
   const [isPreviewActive, setIsPreviewActive] = useState(false);
   const [previewOnly, setPreviewOnly] = useState(false);
+  const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
+  const [isPackagingZip, setIsPackagingZip] = useState(false);
+  const [recentWorks, setRecentWorks] = useState<Array<{ id: string; prompt: string; thumbnail: string | null; localUrl?: string }>>([]);
+  const [sessionHistory, setSessionHistory] = useState<Array<{ id: string; prompt: string; thumbnail: string; localUrl: string }>>([]);
+  const [loadingQuickWorkId, setLoadingQuickWorkId] = useState<string | null>(null);
 
   const handleAppendTag = (tag: string) => {
     setPrompt((prev) => {
@@ -272,6 +279,77 @@ export function GeneratorTab({
       if (trimmed.toLowerCase().includes(tag.toLowerCase())) return prev;
       return `${trimmed}, ${tag}`;
     });
+  };
+
+  useEffect(() => {
+    if (!currentPanoramaUrl || currentPanoramaUrl === coastalCover) return;
+    setSessionHistory((prev) => {
+      if (prev.some((item) => item.localUrl === currentPanoramaUrl)) return prev;
+      const entry = {
+        id: `session-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        prompt: prompt.trim() || 'Generated 360° panorama',
+        thumbnail: currentPanoramaUrl,
+        localUrl: currentPanoramaUrl,
+      };
+      return [entry, ...prev].slice(0, 8);
+    });
+  }, [currentPanoramaUrl]);
+
+  useEffect(() => {
+    if (!isActive || !currentUser || currentUser.id.startsWith('usr_guest')) {
+      setRecentWorks([]);
+      return;
+    }
+    const token = typeof localStorage !== 'undefined' ? localStorage.getItem('panorama_server_user_token') : null;
+    if (!token) return;
+    const abort = new AbortController();
+    fetch('/api/works', {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: abort.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.works && Array.isArray(data.works)) {
+          setRecentWorks(data.works.slice(0, 8));
+        }
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, [isActive, currentUser?.id, currentPanoramaUrl]);
+
+  const handleSelectHistoryItem = async (item: { id: string; prompt: string; thumbnail: string | null; localUrl?: string }) => {
+    if (item.localUrl) {
+      onPanoramaChange(item.localUrl, currentUser?.id || null);
+      if (item.prompt) setPrompt(item.prompt);
+      setIsPreviewActive(true);
+      track('history_strip_select', { source: 'session' });
+      return;
+    }
+    const token = typeof localStorage !== 'undefined' ? localStorage.getItem('panorama_server_user_token') : null;
+    if (!token || loadingQuickWorkId) return;
+    setLoadingQuickWorkId(item.id);
+    try {
+      const res = await fetch(`/api/works/${item.id}/original`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.imageUrl) {
+        setOriginalRawUrl(data.imageUrl);
+        setEnhanced4kUrl(null);
+        setResultQuality(null);
+        setSaveStatus({ url: data.imageUrl, status: 'saved' });
+        setGenerationTiming(null);
+        setWorkPrompt({ url: data.imageUrl, prompt: item.prompt });
+        if (item.prompt) setPrompt(item.prompt);
+        onPanoramaChange(data.imageUrl, currentUser?.id || null);
+        setIsPreviewActive(true);
+        track('history_strip_select', { source: 'cloud' });
+      }
+    } catch {
+      // Ignore transient load failure
+    } finally {
+      setLoadingQuickWorkId(null);
+    }
   };
 
   // Reference photos state for Image-to-Pano mode
@@ -931,6 +1009,101 @@ export function GeneratorTab({
     }
   };
 
+  const hasPaidExportAccess =
+    Boolean(currentUser && !currentUser.id.startsWith('usr_guest')) &&
+    (currentUser.plan !== 'free' || currentUser.creditsTotal > billingConfig.freeMonthlyCredits);
+
+  const requirePaidExport = (featureLabel: string): boolean => {
+    if (requireAccountForExport()) return true;
+    if (hasPaidExportAccess) return false;
+    setFeedbackNotice(t('{feature} requires a credit pack or paid plan.').replace('{feature}', () => featureLabel));
+    setIsUpgradeOpen(true);
+    track('upgrade_prompt_viewed', { trigger: 'paid_export_gate', feature: featureLabel });
+    return true;
+  };
+
+  const handleDownloadGamePack = async () => {
+    if (isPackagingZip || requirePaidExport('Game-Ready ZIP Pack')) return;
+    setIsPackagingZip(true);
+    setFeedbackNotice(t('Packaging PNG, .HDR, and 6 Cubemap faces...'));
+    try {
+      const [{ default: JSZip }, { sliceEquirectangularToCubemapAsync }, { exportCanvasToDepthPngBlob }] = await Promise.all([
+        import('jszip'),
+        import('../utils/cubemapSlicer'),
+        import('../utils/depthMapExporter'),
+      ]);
+      const zip = new JSZip();
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error(t('Could not load panorama for ZIP packaging.')));
+        img.src = currentPanoramaUrl;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth || img.width;
+      canvas.height = img.naturalHeight || img.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas unavailable');
+      ctx.drawImage(img, 0, 0);
+      const pngBlob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (pngBlob) zip.file('panorama-equirectangular.png', pngBlob);
+      zip.file('environment.hdr', exportCanvasToHdrBlob(canvas));
+      zip.file('depth-map.png', await exportCanvasToDepthPngBlob(canvas));
+
+      const faces = await sliceEquirectangularToCubemapAsync(canvas, 1024);
+      const cubemapFolder = zip.folder('cubemap');
+      for (const face of faces) {
+        const res = await fetch(face.dataUrl);
+        cubemapFolder?.file(`${face.name}.png`, await res.blob());
+      }
+      const archive = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(archive);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `360-game-ready-pack-${selectedStyle}-${Date.now()}.zip`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setFeedbackNotice(t('Game-Ready ZIP downloaded!'));
+      track('panorama_download', { format: 'game_pack_zip', style: selectedStyle });
+    } catch (err) {
+      setFeedbackNotice(err instanceof Error ? err.message : t('Failed to package Game-Ready ZIP.'));
+    } finally {
+      setIsPackagingZip(false);
+    }
+  };
+
+  const handleDownloadDepthMap = async () => {
+    if (requirePaidExport('Depth Map')) return;
+    try {
+      const { exportCanvasToDepthPngBlob } = await import('../utils/depthMapExporter');
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error(t('Could not load panorama for depth map export.')));
+        img.src = currentPanoramaUrl;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth || img.width;
+      canvas.height = img.naturalHeight || img.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas unavailable');
+      ctx.drawImage(img, 0, 0);
+      const blob = await exportCanvasToDepthPngBlob(canvas);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `360-depth-map-${selectedStyle}-${Date.now()}.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setFeedbackNotice(t('Depth map PNG downloaded!'));
+      track('panorama_download', { format: 'depth_map', style: selectedStyle });
+    } catch (err) {
+      setFeedbackNotice(err instanceof Error ? err.message : t('Failed to export depth map.'));
+    }
+  };
+
   const requireAccountForExport = (): boolean => {
     if (!previewOnly) return false;
     window.dispatchEvent(new CustomEvent('panorama-open-auth', {
@@ -1020,24 +1193,29 @@ export function GeneratorTab({
   };
 
   const handleEnhancePrompt = () => {
-    if (!prompt.trim()) {
-      const random = QUICK_TRY_CHIPS[Math.floor(Math.random() * QUICK_TRY_CHIPS.length)];
-      setPrompt(random.prompt);
-      return;
+    const base = prompt.trim() || QUICK_TRY_CHIPS[0].prompt;
+    const lower = base.toLowerCase();
+    const parts: string[] = [base.replace(/[.,;:\s]+$/, '')];
+    const styleObj = STYLE_PRESETS.find((s) => s.id === selectedStyle);
+    const viewpointObj = CAMERA_VIEWPOINTS.find((v) => v.id === selectedViewpoint);
+    if (styleObj && styleObj.id !== 'custom' && !lower.includes(styleObj.name.toLowerCase())) {
+      parts.push(`${styleObj.name} aesthetic`);
     }
-    const enhancements = [
-      'continuous 360 degree equirectangular horizon, 8k resolution, seamless horizontal loop, photorealistic lighting, balanced zenith and nadir',
-      'unreal engine 5 lumen lighting, 360 vr spherical skybox, ultra detailed architectural textures, golden hour volumetric atmosphere',
-      'equirectangular projection 2:1 ratio, vibrant color grading, sharp specular highlights, high dynamic range skybox environment',
-      'seamless 360 pano wrapping, hyper-detailed volumetric clouds, raytraced atmospheric haze, ultra-sharp horizon line',
-      'seamless 360 wrap with centered primary subjects, level horizon, uniform peripheral boundaries, balanced zenith and nadir',
-    ];
-    const picked = enhancements[Math.floor(Math.random() * enhancements.length)];
-    if (!prompt.toLowerCase().includes('equirectangular')) {
-      setPrompt(`${prompt.trim()}, ${picked}`);
-    } else {
-      setPrompt(`${prompt.trim()}, cinematic volumetric lighting, 8k ultra-sharp detail`);
+    if (viewpointObj && !lower.includes('perspective') && !lower.includes('horizon') && !lower.includes('view')) {
+      parts.push(`${viewpointObj.name.toLowerCase()} perspective`);
     }
+    if (!lower.includes('equirectangular') && !lower.includes('360')) {
+      parts.push('seamless 360° equirectangular panorama, continuous wrap-around horizon');
+    }
+    if (!lower.includes('lighting') && !lower.includes('light') && !lower.includes('sun') && !lower.includes('neon')) {
+      parts.push('volumetric cinematic lighting, rich atmospheric depth');
+    }
+    if (!lower.includes('8k') && !lower.includes('photorealistic') && !lower.includes('detailed')) {
+      parts.push('ultra-detailed textures, crisp architectural & environmental realism, zero seam distortion');
+    }
+    setPrompt(parts.join(', '));
+    setFeedbackNotice(t('Prompt enhanced for 360° panorama generation'));
+    track('prompt_enhanced', { style: selectedStyle, had_prompt: Boolean(prompt.trim()) });
   };
 
   const handleManualHealSeam = () => {
@@ -1749,6 +1927,19 @@ export function GeneratorTab({
                   <RotateCw className={`w-3.5 h-3.5 ${isRolled180 ? 'text-zinc-950' : 'text-zinc-400'}`} />
                   <span>{t("Inspect seam (180° roll)")}</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode((m) => (m === '3d' ? '2d' : '3d'))}
+                  className={`flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border transition-all cursor-pointer font-medium active:scale-95 ${
+                    viewMode === '2d'
+                      ? 'bg-white text-zinc-950 border-white'
+                      : 'text-zinc-300 hover:text-white bg-white/5 hover:bg-white/10 border-white/10'
+                  }`}
+                  title={t("Toggle between 3D interactive sphere and 2:1 flat equirectangular unwrap")}
+                >
+                  <Box className={`w-3.5 h-3.5 ${viewMode === '2d' ? 'text-zinc-950' : 'text-zinc-400'}`} />
+                  <span>{viewMode === '3d' ? t("2D Unwrap") : t("3D Sphere")}</span>
+                </button>
               </div>
             </div>
 
@@ -1813,7 +2004,21 @@ export function GeneratorTab({
               className="studio-preview-stage h-[490px] w-full relative bg-[#020712]"
             >
               {isPreviewActive || currentPanoramaUrl !== coastalCover ? (
-                <SphereViewer textureUrl={currentPanoramaUrl} initialAutoRotate={false} className="w-full h-full" />
+                viewMode === '2d' ? (
+                  <div className="relative w-full h-full flex items-center justify-center bg-[#020712] p-3">
+                    <img
+                      src={currentPanoramaUrl}
+                      alt={t("2:1 Equirectangular Panorama")}
+                      className="max-w-full max-h-full object-contain rounded-lg border border-cyan-500/30"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-4 left-1/2 w-px border-l border-dashed border-amber-400/70"
+                    />
+                  </div>
+                ) : (
+                  <SphereViewer textureUrl={currentPanoramaUrl} initialAutoRotate={false} className="w-full h-full" />
+                )
               ) : (
                 <div className="studio-preview-placeholder">
                   <div className="studio-preview-orbit" aria-hidden="true"><Globe2 size={66} strokeWidth={0.7} /></div>
@@ -1825,6 +2030,61 @@ export function GeneratorTab({
                 </div>
               )}
             </div>
+
+            {(sessionHistory.length > 0 || recentWorks.length > 0) && (
+              <div className="px-4 py-2.5 border-t border-cyan-500/20 bg-[#030b1a]/90 flex items-center gap-2 overflow-x-auto">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-cyan-300/70 shrink-0 mr-1">
+                  {t("History")}
+                </span>
+                {[
+                  ...sessionHistory,
+                  ...recentWorks.filter((w) => !sessionHistory.some((s) => s.prompt && s.prompt === w.prompt)),
+                ].slice(0, 8).map((item) => {
+                  const isCurrent = Boolean(item.localUrl && currentPanoramaUrl === item.localUrl);
+                  const isBusy = loadingQuickWorkId === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      disabled={Boolean(loadingQuickWorkId)}
+                      onClick={() => void handleSelectHistoryItem(item)}
+                      title={item.prompt || t("Untitled panorama")}
+                      className={`relative w-16 h-9 rounded-lg overflow-hidden border shrink-0 transition-all cursor-pointer group ${
+                        isCurrent
+                          ? 'border-cyan-400 ring-2 ring-cyan-400/40'
+                          : 'border-cyan-500/25 hover:border-cyan-400/70 opacity-80 hover:opacity-100'
+                      }`}
+                    >
+                      {item.thumbnail ? (
+                        <img
+                          src={item.thumbnail}
+                          alt={item.prompt || t("Panorama thumbnail")}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full bg-slate-900 flex items-center justify-center">
+                          <Globe2 className="w-3.5 h-3.5 text-cyan-400/60" />
+                        </div>
+                      )}
+                      {isBusy && (
+                        <div className="absolute inset-0 bg-slate-950/70 flex items-center justify-center">
+                          <RefreshCw className="w-3 h-3 text-cyan-300 animate-spin" />
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+                {currentUser && !currentUser.id.startsWith('usr_guest') && (
+                  <button
+                    type="button"
+                    onClick={() => onWorksOpenChange(true)}
+                    className="ml-auto px-2.5 py-1 rounded-lg border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-[11px] text-cyan-200 font-semibold shrink-0 cursor-pointer transition-all"
+                  >
+                    {t("My works")}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Multi-Format Export Action Bar */}
@@ -1929,6 +2189,41 @@ export function GeneratorTab({
               </div>
               <div className="text-xs font-bold text-white">{t("Export .HDR")}</div>
               <div className="text-[10px] text-cyan-300/60 mt-0.5">{t("For Blender & Unreal")}</div>
+            </button>
+
+            <button
+              type="button"
+              disabled={isPackagingZip}
+              onClick={() => void handleDownloadGamePack()}
+              className="glass-card p-3.5 rounded-2xl text-left cursor-pointer group hover:border-cyan-400/50 transition-all disabled:opacity-50"
+            >
+              <div className="flex items-center justify-between mb-2 text-cyan-300 group-hover:text-white">
+                <div className="p-1.5 bg-cyan-500/15 rounded-lg group-hover:scale-110 transition-transform">
+                  <Archive className="w-4 h-4" />
+                </div>
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-950/60 text-cyan-300 font-bold border border-cyan-500/20">
+                  {hasPaidExportAccess ? 'ZIP' : 'PRO'}
+                </span>
+              </div>
+              <div className="text-xs font-bold text-white">{isPackagingZip ? t("Packaging...") : t("Game-Ready ZIP")}</div>
+              <div className="text-[10px] text-cyan-300/60 mt-0.5">{t("PNG + .HDR + Depth + Cubemap")}</div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleDownloadDepthMap()}
+              className="glass-card p-3.5 rounded-2xl text-left cursor-pointer group hover:border-teal-400/50 transition-all"
+            >
+              <div className="flex items-center justify-between mb-2 text-teal-300 group-hover:text-white">
+                <div className="p-1.5 bg-teal-500/15 rounded-lg group-hover:scale-110 transition-transform">
+                  <Layers className="w-4 h-4" />
+                </div>
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-teal-950/60 text-teal-300 font-bold border border-teal-500/20">
+                  {hasPaidExportAccess ? 'DEPTH' : 'PRO'}
+                </span>
+              </div>
+              <div className="text-xs font-bold text-white">{t("Depth Map")}</div>
+              <div className="text-[10px] text-cyan-300/60 mt-0.5">{t("8-bit Equirectangular PNG")}</div>
             </button>
 
             <button
@@ -2066,6 +2361,7 @@ export function GeneratorTab({
         costPer2K={billingConfig.creditCostPer2K}
         proPriceCents={Math.round(billingConfig.proMonthlyPriceUsd * 100)}
         proCredits={billingConfig.proMonthlyCredits}
+        hasPurchasedBefore={Boolean(currentUser && !currentUser.id.startsWith('usr_guest') && currentUser.creditsTotal > billingConfig.freeMonthlyCredits)}
         onBuyPack={() => onChoosePack?.('pack-25')}
         onSubscribe={() => onChoosePlan?.('pro', 'monthly')}
         onSeePlans={() => { setIsUpgradeOpen(false); onNavigateTab('pricing'); }}

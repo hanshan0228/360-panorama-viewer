@@ -152,3 +152,21 @@ CREATE TABLE IF NOT EXISTS marketing_consent (
   consented_at INTEGER NOT NULL, activity_at INTEGER NOT NULL, unsubscribe_id TEXT NOT NULL UNIQUE,
   unsubscribed_at INTEGER, reminder_claimed_at INTEGER
 );
+
+-- First-touch / last-touch acquisition attribution captured at registration.
+CREATE TABLE IF NOT EXISTS user_attribution (
+  user_id TEXT PRIMARY KEY,
+  first_landing TEXT NOT NULL DEFAULT '',
+  first_referrer TEXT NOT NULL DEFAULT '',
+  utm_source TEXT NOT NULL DEFAULT '',
+  utm_medium TEXT NOT NULL DEFAULT '',
+  utm_campaign TEXT NOT NULL DEFAULT '',
+  utm_term TEXT NOT NULL DEFAULT '',
+  utm_content TEXT NOT NULL DEFAULT '',
+  click_id TEXT NOT NULL DEFAULT '',
+  ga_client_id TEXT NOT NULL DEFAULT '',
+  last_landing TEXT NOT NULL DEFAULT '',
+  last_referrer TEXT NOT NULL DEFAULT '',
+  first_seen_at TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);

@@ -195,3 +195,60 @@ export async function sendLifecycleBatch({ db, env, fetcher = fetch, now = Date.
   }
   return { sent, enabled: true };
 }
+
+/** One recovery email per 30 days for opted-in accounts with an unfinished order/subscription (1h-48h old). */
+export async function sendAbandonedCheckoutBatch({ db, env, fetcher = fetch, now = Date.now(), limit = 50 }) {
+  if (env.MARKETING_REMINDERS_ENABLED !== 'true') return { sent: 0, enabled: false };
+  const origin = marketingOrigin(env);
+  if (!origin) return { sent: 0, enabled: false };
+  const maxIso = new Date(now - 60 * 60 * 1000).toISOString();
+  const minIso = new Date(now - 48 * 60 * 60 * 1000).toISOString();
+  const candidates = await db.prepare(`SELECT u.id, u.email, m.unsubscribe_id,
+      COALESCE(
+        (SELECT o.created_at FROM orders o WHERE o.user_id = u.id AND o.status = 'pending' AND o.created_at <= ? AND o.created_at >= ? ORDER BY o.created_at DESC LIMIT 1),
+        (SELECT p.created_at FROM paypal_subscriptions p WHERE p.user_id = u.id AND p.status IN ('APPROVAL_PENDING', 'pending') AND p.created_at <= ? AND p.created_at >= ? ORDER BY p.created_at DESC LIMIT 1)
+      ) AS abandoned_at
+    FROM marketing_consent m
+    JOIN users u ON u.id = m.user_id AND u.email = m.email
+    JOIN email_verifications v ON v.user_id = u.id AND v.email = u.email
+    LEFT JOIN marketing_sends s ON s.user_id = u.id AND s.kind = 'checkout-abandoned'
+    WHERE m.opted_in = 1 AND m.unsubscribed_at IS NULL AND u.status = 'active' AND u.id NOT LIKE 'usr_guest%'
+      AND v.verified_at > 0
+      AND (s.sent_at IS NULL OR s.sent_at <= ?)
+      AND (
+        EXISTS (SELECT 1 FROM orders o WHERE o.user_id = u.id AND o.status = 'pending' AND o.created_at <= ? AND o.created_at >= ?)
+        OR EXISTS (SELECT 1 FROM paypal_subscriptions p WHERE p.user_id = u.id AND p.status IN ('APPROVAL_PENDING', 'pending') AND p.created_at <= ? AND p.created_at >= ?)
+      )
+      AND NOT EXISTS (SELECT 1 FROM orders o2 WHERE o2.user_id = u.id AND o2.status = 'fulfilled' AND o2.created_at >= ?)
+      AND NOT EXISTS (SELECT 1 FROM paypal_subscriptions p2 WHERE p2.user_id = u.id AND p2.status = 'ACTIVE')
+      AND NOT EXISTS (SELECT 1 FROM subscriptions s2 WHERE s2.user_id = u.id AND s2.status = 'active')
+    ORDER BY abandoned_at DESC LIMIT ?`).bind(maxIso, minIso, maxIso, minIso, now - 30 * DAY, maxIso, minIso, maxIso, minIso, minIso, limit).all();
+  let sent = 0;
+  for (const candidate of candidates.results) {
+    const claim = await db.prepare(`INSERT INTO marketing_sends (user_id, kind, sent_at) VALUES (?, 'checkout-abandoned', ?)
+      ON CONFLICT(user_id, kind) DO UPDATE SET sent_at = excluded.sent_at WHERE marketing_sends.sent_at <= ?`)
+      .bind(candidate.id, now, now - 30 * DAY).run();
+    if (!claim.meta.changes) continue;
+    const current = await db.prepare(`SELECT u.email, m.unsubscribe_id FROM users u
+      JOIN marketing_consent m ON m.user_id = u.id AND m.email = u.email
+      JOIN email_verifications v ON v.user_id = u.id AND v.email = u.email
+      WHERE u.id = ? AND u.status = 'active' AND v.verified_at > 0 AND m.opted_in = 1 AND m.unsubscribed_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM orders o2 WHERE o2.user_id = u.id AND o2.status = 'fulfilled' AND o2.created_at >= ?)
+        AND NOT EXISTS (SELECT 1 FROM paypal_subscriptions p2 WHERE p2.user_id = u.id AND p2.status = 'ACTIVE')
+        AND NOT EXISTS (SELECT 1 FROM subscriptions s2 WHERE s2.user_id = u.id AND s2.status = 'active')`)
+      .bind(candidate.id, minIso).first();
+    if (!current) continue;
+    const checkoutUrl = `${origin}/pricing/?utm_source=email&utm_medium=abandoned_checkout`;
+    const body = `Hi,\n\nIt looks like you didn't finish checking out on 360 Panorama Viewer.\n\nIf you'd rather not start a recurring subscription, you can grab a one-time $4.99 Trial Pack (25 credits — never expires, no renewal).\n\nReserved credits are automatically returned if a generation fails quality checks.\n\nContinue here: ${checkoutUrl}`;
+    try {
+      const response = await deliverMarketingEmail({ env, fetcher, origin, email: current.email, unsubscribeId: current.unsubscribe_id, kind: 'checkout-abandoned', subject: 'Complete your 360° panorama credits', body });
+      if (response.ok) sent++;
+      else {
+        console.error('[marketing-abandoned] provider rejected request', response.status);
+        await db.prepare("DELETE FROM marketing_sends WHERE user_id = ? AND kind = 'checkout-abandoned'").bind(candidate.id).run();
+        if ([401, 403].includes(response.status)) break;
+      }
+    } catch { console.error('[marketing-abandoned] provider outcome unknown; claim retained'); }
+  }
+  return { sent, enabled: true };
+}

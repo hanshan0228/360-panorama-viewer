@@ -429,6 +429,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://360panoramaviewer.com/fantasy-map-to-globe/</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://360panoramaviewer.com/blog/panorama-to-skybox-threejs-unity/</loc>
     <lastmod>2026-10-22</lastmod>
     <changefreq>monthly</changefreq>
