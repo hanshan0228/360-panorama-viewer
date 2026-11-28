@@ -46,7 +46,7 @@ import { ShowcaseGallery } from './commercial/ShowcaseGallery';
 import { FeatureMatrix } from './commercial/FeatureMatrix';
 import { HowItWorksSteps } from './commercial/HowItWorksSteps';
 import { IntegrationBadges } from './commercial/IntegrationBadges';
-import coastalCover from '../assets/coastal-cover.png';
+import coastalCover from '../assets/coastal-cover.webp';
 import { CommercialFaq } from './commercial/CommercialFaq';
 import { PhotoToVideoModal } from './commercial/PhotoToVideoModal';
 import { exportVrReadyJpegBlob } from '../utils/xmpInjector';

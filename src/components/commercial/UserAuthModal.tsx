@@ -42,15 +42,25 @@ export function UserAuthModal({ isOpen, onClose, onOpenWorks, currentUser, onAut
   const dialogRef = useRef<HTMLDialogElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const requestRef = useRef<AbortController | null>(null);
+  const viewedTrackedRef = useRef(false);
   const isGuest = currentUser.id.startsWith('usr_guest');
   const isLoggedIn = !isGuest && typeof localStorage !== 'undefined' && Boolean(localStorage.getItem('panorama_server_user_token'));
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      viewedTrackedRef.current = false;
+      return;
+    }
+    if (viewedTrackedRef.current) return;
+    viewedTrackedRef.current = true;
     track('auth_modal_viewed', {
       mode: isRegisterMode ? 'register' : 'login',
       checkout_intent: checkoutIntent ? ('packId' in checkoutIntent ? 'pack' : 'plan') : 'none',
     });
+  }, [isOpen, isRegisterMode, checkoutIntent]);
+
+  useEffect(() => {
+    if (!isOpen) return;
     const controller = new AbortController();
     fetchAuthConfiguration(controller.signal).then(config => {
       if (!controller.signal.aborted) setAuthConfig(config);

@@ -42,7 +42,7 @@ import {
   saveStoredBillingConfig,
   DEFAULT_BILLING_CONFIG,
 } from './utils/adminStorage';
-import samplePanoramaUrl from './assets/coastal-cover.png';
+import samplePanoramaUrl from './assets/coastal-cover.webp';
 import { fetchServerUser, fetchPublicModelsConfig, fetchPublicBillingConfig, paypalRequest, waffoRequest, type WaffoConfig } from './utils/commercialApi';
 
 const AdminTab = lazy(() => import('./components/AdminTab').then(module => ({ default: module.AdminTab })));

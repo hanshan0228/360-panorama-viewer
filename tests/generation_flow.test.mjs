@@ -1160,7 +1160,7 @@ function studioHarness(testContext, moduleOverrides = {}) {
   harness = componentHarness('../src/components/GeneratorTab.tsx', 'GeneratorTab', {
     ...overrides, './commercial/MyWorks': { MyWorks: () => null }, './commercial/SharePanorama': { SharePanoramaModal: () => null }, './SphereViewer': { SphereViewer: 'sphere-preview' },
     './HeroPanorama': { HeroPanorama: 'hero-panorama' },
-    '../assets/coastal-cover.png': '/coastal-cover.png',
+    '../assets/coastal-cover.webp': '/coastal-cover.webp',
     '../utils/hdrExporter': {}, '../utils/geminiClient': {}, '../utils/xmpInjector': {},
    '../utils/seamHealer': {}, '../utils/panoramaProcessor': {}, '../utils/adminStorage': {}, '../utils/poleRepair': {}, '../utils/seamInpaint': {},
     ...moduleOverrides,
@@ -1169,7 +1169,7 @@ function studioHarness(testContext, moduleOverrides = {}) {
     isActive: true, isWorksOpen: false, onWorksOpenChange() {}, getPanoramaOwner: () => null,
     currentUser: accountFixture('usr_guest_studio'),
     billingConfig: { freeMonthlyCredits: 8, creditCostPer1K: 1, creditCostPer2K: 2, creditCostPer4K: 2 },
-    currentPanoramaUrl: '/coastal-cover.png', onUserChange() {}, onPanoramaChange() {}, onNavigateTab() {},
+    currentPanoramaUrl: '/coastal-cover.webp', onUserChange() {}, onPanoramaChange() {}, onNavigateTab() {},
   };
   return { ...harness, props, focused, scrolled };
 }
@@ -1245,7 +1245,7 @@ test('homepage keeps the interactive coastal panorama over its static cover', te
   const tree = fixture.render({ ...fixture.props, isViewerHomepage: true });
   const heroPanorama = elementsIn(tree).find(element => element.type === 'hero-panorama');
   assert.ok(heroPanorama, 'homepage panorama layer missing');
-  assert.equal(heroPanorama.props.textureUrl, '/coastal-cover.png');
+  assert.equal(heroPanorama.props.textureUrl, '/coastal-cover.webp');
   assert.equal(elementsIn(tree).some(element => element.type === 'sphere-preview'), false);
 });
 
@@ -1257,7 +1257,7 @@ test('studio hero renders the interactive panorama over a static cover fallback 
   assert.equal(cover.props.fetchPriority, 'high');
   const heroPanorama = elementsIn(tree).find(element => element.type === 'hero-panorama');
   assert.ok(heroPanorama, 'hero panorama layer missing');
-  assert.equal(heroPanorama.props.textureUrl, '/coastal-cover.png');
+  assert.equal(heroPanorama.props.textureUrl, '/coastal-cover.webp');
   assert.equal(elementsIn(tree).some(element => element.type === 'sphere-preview'), false);
   assert.equal(elementsIn(tree).filter(element => element.type === 'details').every(element => !element.props.open), true);
   assert.ok(!elementText(tree).includes('38,000'));
@@ -1268,7 +1268,7 @@ test('studio hero renders the interactive panorama over a static cover fallback 
   buttonIn(tree, 'Try the 360° demo').props.onClick();
   tree = fixture.render(fixture.props);
   const viewer = elementsIn(tree).find(element => element.type === 'sphere-preview');
-  assert.equal(viewer.props.textureUrl, '/coastal-cover.png');
+  assert.equal(viewer.props.textureUrl, '/coastal-cover.webp');
   assert.equal(viewer.props.initialAutoRotate, false);
   assert.equal(fixture.focused.at(-1), 'studio-preview');
 });
@@ -3456,7 +3456,7 @@ test('text generation excludes retained references and their prompt cues, includ
 });
 
 test('bundled coastal reference loads the actual asset via the image processor without modifying the prompt', async t => {
-  const encodedAsset = 'data:image/png;base64,' + fs.readFileSync(new URL('../src/assets/coastal-cover.png', import.meta.url)).toString('base64');
+  const encodedAsset = 'data:image/webp;base64,' + fs.readFileSync(new URL('../src/assets/coastal-cover.webp', import.meta.url)).toString('base64');
   const loads = [];
   const fixture = studioHarness(t, { '../utils/panoramaProcessor': { processPanoramaImage: async (...args) => {
     loads.push(args);
@@ -3467,7 +3467,7 @@ test('bundled coastal reference loads the actual asset via the image processor w
   assert.equal(elementsIn(tree).filter(element => element.type === 'button' && elementText(element) === 'Use coastal sample').length, 1);
   await buttonIn(tree, 'Use coastal sample').props.onClick();
   tree = fixture.render({ ...fixture.props, externalInputMode: 'image' });
-  assert.deepEqual(loads, [['/coastal-cover.png', { preserveNative: true, sharpness: 0, contrastBoost: 1 }, false]]);
+  assert.deepEqual(loads, [['/coastal-cover.webp', { preserveNative: true, sharpness: 0, contrastBoost: 1 }, false]]);
   const image = elementsIn(tree).find(element => element.type === 'img' && element.props.alt === 'Bundled coastal sample');
   assert.equal(image.props.src, encodedAsset);
   assert.equal(elementsIn(tree).find(element => element.type === 'textarea').props.value, originalPrompt);
@@ -3620,7 +3620,7 @@ test('exports retain primary PNG and sharing, with advanced formats in native de
   tree = fixture.render(fixture.props);
   const share = elementsIn(tree).find(element => element.props.imageUrl && element.props.accountId);
   assert.equal(share.props.isOpen, true);
-  assert.equal(share.props.imageUrl, '/coastal-cover.png');
+  assert.equal(share.props.imageUrl, '/coastal-cover.webp');
   assert.equal(share.props.prompt, 'Demo panorama — not generated from your prompt');
 });
 
@@ -3636,8 +3636,8 @@ test('an initial user-supplied panorama is previewed without a demo label and de
   assert.notEqual(share.props.prompt, 'Demo panorama — not generated from your prompt');
   buttonIn(tree, 'Try the 360° demo').props.onClick();
   tree = fixture.render(fixture.props);
-  assert.equal(fixture.props.currentPanoramaUrl, '/coastal-cover.png');
-  assert.equal(elementsIn(tree).find(element => element.type === 'sphere-preview').props.textureUrl, '/coastal-cover.png');
+  assert.equal(fixture.props.currentPanoramaUrl, '/coastal-cover.webp');
+  assert.equal(elementsIn(tree).find(element => element.type === 'sphere-preview').props.textureUrl, '/coastal-cover.webp');
   assert.ok(elementsIn(tree).some(element => element.props.className?.includes('studio-demo-notice')));
   share = elementsIn(tree).find(element => element.props.imageUrl && element.props.accountId);
   assert.equal(share.props.prompt, 'Demo panorama — not generated from your prompt');
@@ -3692,7 +3692,7 @@ test('image generation waits for a pending coastal reference and then includes t
         calls.push(photos);
         return { imageUrl: 'model-original', remainingCredits: 0, imageResolution: { status: 'met' } };
       } },
-    '../utils/panoramaProcessor': { processPanoramaImage: url => url === '/coastal-cover.png'
+    '../utils/panoramaProcessor': { processPanoramaImage: url => url === '/coastal-cover.webp'
       ? new Promise(resolve => { finishSample = resolve; }) : Promise.resolve('prepared') },
   });
   fixture.props.currentUser = user;
@@ -3729,7 +3729,7 @@ test('sharpening the initial bundled placeholder reveals a preview that remains 
   assert.match(elementText(tree), /Light sharpening applied at the existing resolution/);
   buttonIn(tree, 'Try the 360° demo').props.onClick();
   tree = fixture.render(fixture.props);
-  assert.equal(fixture.props.currentPanoramaUrl, '/coastal-cover.png');
+  assert.equal(fixture.props.currentPanoramaUrl, '/coastal-cover.webp');
   assert.ok(!elementText(tree).includes('Light sharpening applied at the existing resolution'));
 });
 
@@ -3852,7 +3852,7 @@ for (const intent of ['description', 'reference', 'preset']) {
         calls.push({ prompt, photos });
         return { imageUrl: 'original', remainingCredits: 0, imageResolution: { status: 'met' } };
       } },
-      '../utils/panoramaProcessor': { processPanoramaImage: async url => url === '/coastal-cover.png' ? 'data:image/png;base64,COASTAL' : 'prepared' },
+      '../utils/panoramaProcessor': { processPanoramaImage: async url => url === '/coastal-cover.webp' ? 'data:image/png;base64,COASTAL' : 'prepared' },
     });
     fixture.props.currentUser = user;
     fixture.props.externalInputMode = intent === 'reference' ? 'image' : 'text';

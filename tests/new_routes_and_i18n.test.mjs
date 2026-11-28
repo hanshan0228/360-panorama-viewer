@@ -445,7 +445,8 @@ for (const status of [200, 202, 403, 429, 500, 'network error']) {
         assert.ok(options.signal instanceof AbortSignal);
         const payload = JSON.parse(options.body);
         assert.equal(payload.host, '360panoramaviewer.com');
-        assert.equal(payload.urlList.length, 27);
+        const expectedUrls = Array.from(read('public/sitemap.xml').matchAll(/<loc>(https:\/\/[^<]+)<\/loc>/g), match => match[1]);
+        assert.deepEqual(payload.urlList, expectedUrls);
         if (status === 'network error') throw new Error('ECONNRESET');
         return { status, text: async () => 'response' };
       },
