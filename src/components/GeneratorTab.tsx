@@ -358,6 +358,16 @@ export function GeneratorTab({
   const [isLoadingSample, setIsLoadingSample] = useState(false);
   const [feedbackNotice, setFeedbackNotice] = useState<string | null>(null);
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
+  const upgradePromptTracked = useRef(false);
+
+  useEffect(() => {
+    if (isUpgradeOpen && !upgradePromptTracked.current && !previewOnly) {
+      upgradePromptTracked.current = true;
+      track('upgrade_prompt_viewed', { trigger: 'credits_exhausted', resolution });
+    } else if (!isUpgradeOpen && upgradePromptTracked.current) {
+      upgradePromptTracked.current = false;
+    }
+  }, [isUpgradeOpen, previewOnly, resolution]);
 
   // Restore unauthenticated draft once user signs in / verifies
   useEffect(() => {
@@ -1020,6 +1030,7 @@ export function GeneratorTab({
     if (requireAccountForExport()) return true;
     if (hasPaidExportAccess) return false;
     setFeedbackNotice(t('{feature} requires a credit pack or paid plan.').replace('{feature}', () => featureLabel));
+    upgradePromptTracked.current = true;
     setIsUpgradeOpen(true);
     track('upgrade_prompt_viewed', { trigger: 'paid_export_gate', feature: featureLabel });
     return true;

@@ -1795,16 +1795,17 @@ export function App() {
         onClose={handleCloseAuth}
         currentUser={currentUser}
         verificationToken={verificationToken}
-        onVerificationComplete={() => {
+        onVerificationComplete={(creditsGranted) => {
           setVerificationToken('');
-          track('email_verification_complete');
           window.dispatchEvent(new Event('panorama-user-refresh'));
-          try {
-            sessionStorage.setItem('panorama_first_generation', '1');
-          } catch {}
-          setIsAuthModalOpen(false);
-          navigateTo('generator', '/360-image-maker/');
-          window.dispatchEvent(new Event('panorama-first-generation'));
+          if (creditsGranted > 0) {
+            try {
+              sessionStorage.setItem('panorama_first_generation', '1');
+            } catch {}
+            setIsAuthModalOpen(false);
+            navigateTo('generator', '/360-image-maker/');
+            window.dispatchEvent(new Event('panorama-first-generation'));
+          }
         }}
         trialCredits={billingConfig.freeMonthlyCredits}
         continueToCheckout={Boolean(pendingCheckout || pendingPack)}

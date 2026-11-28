@@ -19,7 +19,7 @@ interface UserAuthModalProps {
   checkoutIntent?: { plan: 'pro' | 'enterprise'; cycle: 'monthly' | 'yearly' } | { packId: string } | null;
   initialNotice?: string;
   verificationToken?: string;
-  onVerificationComplete?: () => void;
+  onVerificationComplete?: (creditsGranted: number) => void;
 }
 
 export function UserAuthModal({ isOpen, onClose, onOpenWorks, currentUser, onAuthSuccess, initialMode = 'login', initialNotice = '', trialCredits = 8, continueToCheckout = false, checkoutIntent = null, verificationToken = '', onVerificationComplete }: UserAuthModalProps) {
@@ -47,6 +47,10 @@ export function UserAuthModal({ isOpen, onClose, onOpenWorks, currentUser, onAut
 
   useEffect(() => {
     if (!isOpen) return;
+    track('auth_modal_viewed', {
+      mode: isRegisterMode ? 'register' : 'login',
+      checkout_intent: checkoutIntent ? ('packId' in checkoutIntent ? 'pack' : 'plan') : 'none',
+    });
     const controller = new AbortController();
     fetchAuthConfiguration(controller.signal).then(config => {
       if (!controller.signal.aborted) setAuthConfig(config);
@@ -164,8 +168,12 @@ export function UserAuthModal({ isOpen, onClose, onOpenWorks, currentUser, onAut
       if (request.signal.aborted) return;
       if (verificationToken || result.alreadyVerified) {
         setNotice(result.creditsGranted ? t('Email verified. {credits} starter credits have been added.').replace('{credits}', String(result.creditsGranted)) : t('Email verified. You can sign in to use your account.'));
-        onVerificationComplete?.();
-      } else setNotice('Verification email sent. Check your inbox and spam folder.');
+        track('email_verification_complete', { credits_granted: result.creditsGranted, already_verified: Boolean(result.alreadyVerified) });
+        onVerificationComplete?.(result.creditsGranted ?? 0);
+      } else {
+        track('email_verification_sent', { method: 'email' });
+        setNotice('Verification email sent. Check your inbox and spam folder.');
+      }
     } catch (error) {
       if (!request.signal.aborted) setErrorMsg(error instanceof Error ? error.message : 'Verification is temporarily unavailable. Please try again later.');
     } finally {
