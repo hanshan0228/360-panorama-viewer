@@ -252,8 +252,9 @@ test('fal.ai routing uses Key auth, 2:1 image_size, optional references/loras, a
   }, { prompt: 'mountain lake at sunrise', resolution: '2K' });
   assert.equal(defaultLoraReq.payload.loras[0].path, 'https://huggingface.co/jbilcke-hf/flux-dev-panorama-lora-2/resolve/main/flux_train_replicate.safetensors');
   assert.equal(defaultLoraReq.payload.loras[0].scale, 1);
-  assert.equal(defaultLoraReq.payload.guidance_scale, 2.5);
+  assert.equal(defaultLoraReq.payload.guidance_scale, 3.5);
   assert.equal(defaultLoraReq.payload.num_inference_steps, 28);
+  assert.equal(defaultLoraReq.upscale, true);
   assert.ok(defaultLoraReq.payload.prompt.startsWith('HDRI panoramic view of TOK, '));
 
   const customPathReq = buildImageModelRequest({
@@ -271,6 +272,20 @@ test('fal.ai routing uses Key auth, 2:1 image_size, optional references/loras, a
 
 test('resolveFalImageResponse downloads sync results as data URLs and rejects untrusted queue URLs', async () => {
   const pngBytes = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const upscaledUrl = await resolveFalImageResponse({
+    data: { images: [{ url: 'https://v3.fal.media/files/raw.png' }] },
+    headers: { Authorization: 'Key fal-key-123' },
+    upscale: true,
+    fetchImpl: async (url) => {
+      if (url === 'https://fal.run/fal-ai/esrgan') {
+        return new Response(JSON.stringify({ image: { url: 'https://v3.fal.media/files/upscaled.png' } }), { status: 200 });
+      }
+      assert.equal(url, 'https://v3.fal.media/files/upscaled.png');
+      return new Response(pngBytes, { status: 200, headers: { 'content-type': 'image/png' } });
+    },
+  });
+  assert.equal(upscaledUrl, `data:image/png;base64,${Buffer.from(pngBytes).toString('base64')}`);
+
   const syncUrl = await resolveFalImageResponse({
     data: { images: [{ url: 'https://v3.fal.media/files/sample.png' }] },
     headers: { Authorization: 'Key fal-key-123' },

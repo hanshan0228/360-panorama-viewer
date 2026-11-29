@@ -2024,6 +2024,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
               data,
               headers,
               signal: generationSignal,
+              upscale: Boolean(upstreamRequest.upscale),
             });
           } else {
             const item = data.data?.[0];

@@ -32,7 +32,7 @@ function assertFalUrl(rawUrl) {
   return parsed.toString();
 }
 
-export async function resolveFalImageResponse({ data, headers, fetchImpl = globalThis.fetch, signal } = {}) {
+export async function resolveFalImageResponse({ data, headers, fetchImpl = globalThis.fetch, signal, upscale = false } = {}) {
   let current = data;
   if (current?.status && current.status !== 'COMPLETED') {
     if (current.status === 'FAILED') {
@@ -66,8 +66,32 @@ export async function resolveFalImageResponse({ data, headers, fetchImpl = globa
     current = await resultRes.json();
   }
 
-  const rawUrl = current?.images?.[0]?.url || current?.image?.url || current?.output?.url || null;
+  let rawUrl = current?.images?.[0]?.url || current?.image?.url || current?.output?.url || null;
   if (!rawUrl || typeof rawUrl !== 'string') return null;
+  if (rawUrl.startsWith('data:image/')) return rawUrl;
+
+  if (upscale && rawUrl.startsWith('https://') && headers?.Authorization) {
+    try {
+      const upscaleRes = await fetchImpl('https://fal.run/fal-ai/esrgan', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: headers.Authorization,
+        },
+        body: JSON.stringify({ image_url: rawUrl, scale: 2 }),
+        signal,
+      });
+      if (upscaleRes.ok) {
+        const upData = await upscaleRes.json();
+        const upUrl = upData?.image?.url || upData?.images?.[0]?.url || upData?.output?.url;
+        if (typeof upUrl === 'string' && (upUrl.startsWith('https://') || upUrl.startsWith('data:image/'))) {
+          rawUrl = upUrl;
+        }
+      }
+    } catch {
+      // Best-effort upscale: keep original image if upscaling fails or times out.
+    }
+  }
   if (rawUrl.startsWith('data:image/')) return rawUrl;
 
   const parsed = new URL(rawUrl);
@@ -184,12 +208,12 @@ export function buildImageModelRequest(endpoint, { prompt, referenceImages = [],
       num_images: 1,
       output_format: 'png',
       enable_safety_checker: true,
-      ...(isFluxLora ? { guidance_scale: 2.5, num_inference_steps: 28 } : {}),
+      ...(isFluxLora ? { guidance_scale: 3.5, num_inference_steps: 28 } : {}),
       ...(refs.length ? { image_url: refs[0] } : {}),
       ...(refs.length > 1 ? { image_url: refs[0], image_urls: refs } : {}),
       ...(loras ? { loras } : {}),
     };
-    return { url, headers, mode: 'fal', payload };
+    return { url, headers, mode: 'fal', upscale: resolution !== '1K', payload };
   }
 
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;

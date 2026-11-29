@@ -540,6 +540,7 @@ export function createCommercialServer(options = {}) {
                 headers,
                 fetchImpl: fetchUpstream,
                 signal: generationSignal,
+                upscale: Boolean(upstreamRequest.upscale),
               });
             } else {
               const item = data.data?.[0];
