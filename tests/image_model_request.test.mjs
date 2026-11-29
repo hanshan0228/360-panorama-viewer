@@ -241,7 +241,7 @@ test('fal.ai routing uses Key auth, 2:1 image_size, optional references/loras, a
   assert.equal(req.mode, 'fal');
   assert.equal(req.url, 'https://fal.run/fal-ai/flux-lora');
   assert.equal(req.headers.Authorization, 'Key fal-key-123');
-  assert.deepEqual(req.payload.image_size, { width: 2048, height: 1024 });
+  assert.deepEqual(req.payload.image_size, { width: 1408, height: 704 });
   assert.equal(req.payload.image_url, reference);
   assert.equal(req.payload.loras[0].scale, 1);
 

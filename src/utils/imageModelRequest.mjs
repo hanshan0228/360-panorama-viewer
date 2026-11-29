@@ -187,8 +187,8 @@ export function buildImageModelRequest(endpoint, { prompt, referenceImages = [],
     const url = cleanPath ? `${base.origin}/${cleanPath}` : `${base.origin}/${cleanModel}`;
     const falSizes = {
       '1K': { width: 1024, height: 512 },
-      '2K': { width: 2048, height: 1024 },
-      '4K': { width: 2048, height: 1024 },
+      '2K': { width: 1408, height: 704 },
+      '4K': { width: 1408, height: 704 },
     };
     const isFluxLora = /(?:^|\/)flux-lora(?:$|\/)/.test(modelName);
     const defaultPanoramaLoras = [
