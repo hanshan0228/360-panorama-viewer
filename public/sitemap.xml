@@ -429,6 +429,24 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://360panoramaviewer.com/blog/custom-minecraft-panorama-guide/</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://360panoramaviewer.com/blog/wrap-fantasy-map-onto-3d-globe/</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://360panoramaviewer.com/blog/seamless-ai-skybox-hdri-unity-blender/</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://360panoramaviewer.com/blog/maptoglobe-alternative/</loc>
     <lastmod>2026-11-28T16:44:18.383Z</lastmod>
     <changefreq>monthly</changefreq>

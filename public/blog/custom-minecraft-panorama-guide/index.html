@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>How to Make a Custom Minecraft Panorama (1.21+ Resource Pack Guide)</title>
+<meta name="description" content="Exact folder layout, pack.mcmeta JSON, face order (panorama_0.png to 5.png), and common seam fixes to build a custom Minecraft title screen panorama." />
+<meta name="author" content="360 Panorama Viewer" />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<meta name="theme-color" content="#040c1a" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="canonical" href="https://360panoramaviewer.com/blog/custom-minecraft-panorama-guide/" />
+<link rel="stylesheet" href="/blog/blog.css" />
+<meta property="og:type" content="article" />
+<meta property="article:published_time" content="2026-11-29" />
+<meta property="article:modified_time" content="2026-11-29" />
+<meta property="og:site_name" content="360 Panorama Viewer" />
+<meta property="og:title" content="How to Make a Custom Minecraft Panorama (1.21+ Resource Pack Guide)" />
+<meta property="og:description" content="Exact folder layout, pack.mcmeta JSON, face order (panorama_0.png to 5.png), and seam fixes for a custom Minecraft title screen panorama." />
+<meta property="og:url" content="https://360panoramaviewer.com/blog/custom-minecraft-panorama-guide/" />
+<meta property="og:image" content="https://360panoramaviewer.com/og-preview.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="How to Make a Custom Minecraft Panorama (1.21+ Resource Pack Guide)" />
+<meta name="twitter:description" content="Exact folder layout, pack.mcmeta JSON, face order (panorama_0.png to 5.png), and seam fixes for a custom Minecraft title screen panorama." />
+<meta name="twitter:image" content="https://360panoramaviewer.com/og-preview.png" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BlogPosting",
+      "@id": "https://360panoramaviewer.com/blog/custom-minecraft-panorama-guide/#post",
+      "headline": "How to Make a Custom Minecraft Panorama (1.21+ Resource Pack Guide)",
+      "description": "Exact folder layout, pack.mcmeta JSON, face order (panorama_0.png to 5.png), and common seam fixes to build a custom Minecraft title screen panorama.",
+      "datePublished": "2026-11-29",
+      "dateModified": "2026-11-29",
+      "inLanguage": "en",
+      "author": { "@type": "Organization", "name": "360 Panorama Viewer", "url": "https://360panoramaviewer.com/" },
+      "publisher": { "@type": "Organization", "name": "360 Panorama Viewer", "url": "https://360panoramaviewer.com/" },
+      "mainEntityOfPage": "https://360panoramaviewer.com/blog/custom-minecraft-panorama-guide/",
+      "image": "https://360panoramaviewer.com/og-preview.png"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://360panoramaviewer.com/" },
+        { "@type": "ListItem", "position": 2, "name": "Guides", "item": "https://360panoramaviewer.com/blog/" },
+        { "@type": "ListItem", "position": 3, "name": "Custom Minecraft Panorama Guide", "item": "https://360panoramaviewer.com/blog/custom-minecraft-panorama-guide/" }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="topbar"><div class="wrap"><a class="brand" href="/">360 Panorama Viewer</a><nav aria-label="Main navigation"><a href="/360-panorama-viewer/">360 Viewer</a><a href="/minecraft-panorama-maker/">Minecraft Maker</a><a href="/cubemap-generator/">Cubemap</a><a href="/blog/">Guides</a></nav></div></header>
+<main id="main-content" class="wrap">
+<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/blog/">Guides</a> / <span aria-current="page">Custom Minecraft Panorama Guide</span></nav>
+<article>
+<p class="eyebrow">Minecraft / Resource Packs</p>
+<h1>How to Make a Custom Minecraft Panorama (1.21+ Resource Pack Guide)</h1>
+<p class="standfirst">Minecraft's title screen expects six square PNGs named <code>panorama_0.png</code> through <code>panorama_5.png</code> inside a specific resource-pack directory. If you already have a 2:1 equirectangular image, the <a href="/minecraft-panorama-maker/">panorama maker for Minecraft</a> slices and zips the entire pack in your browser. Below is the exact spec if you want to build or debug the pack yourself.</p>
+
+<section>
+<h2>1. Required Folder Structure &amp; File Names</h2>
+<p>Put <code>pack.mcmeta</code> at the root of your ZIP archive (not inside an extra wrapper folder), and place the six <code>1024×1024</code> PNG tiles under <code>assets/minecraft/textures/gui/title/background/</code>:</p>
+<pre><code>my-panorama-pack.zip
+├── pack.mcmeta
+└── assets/
+    └── minecraft/
+        └── textures/
+            └── gui/
+                └── title/
+                    └── background/
+                        ├── panorama_0.png
+                        ├── panorama_1.png
+                        ├── panorama_2.png
+                        ├── panorama_3.png
+                        ├── panorama_4.png
+                        └── panorama_5.png</code></pre>
+<p>For Minecraft 1.21+, set <code>pack_format</code> to <code>34</code> (1.21–1.21.1) or <code>46</code> (1.21.4) inside <code>pack.mcmeta</code>:</p>
+<pre><code>{
+  "pack": {
+    "pack_format": 34,
+    "description": "Custom 360 title screen panorama"
+  }
+}</code></pre>
+</section>
+
+<section>
+<h2>2. Face Order: Which Number Points Where</h2>
+<table>
+<thead>
+<tr><th>File</th><th>Direction</th><th>Common Mistake</th></tr>
+</thead>
+<tbody>
+<tr><td><code>panorama_0.png</code></td><td>Front (+Z / South)</td><td>Starting view when the main menu opens</td></tr>
+<tr><td><code>panorama_1.png</code></td><td>Right (-X / West)</td><td>Swapped with <code>panorama_3</code> when using left-handed coordinates</td></tr>
+<tr><td><code>panorama_2.png</code></td><td>Back (-Z / North)</td><td>Visible seam if the source image was not a true 360° wrap</td></tr>
+<tr><td><code>panorama_3.png</code></td><td>Left (+X / East)</td><td>Must match the right edge of <code>2</code> and left edge of <code>0</code></td></tr>
+<tr><td><code>panorama_4.png</code></td><td>Top (+Y / Sky)</td><td>Often rotated 90° or 180° wrong when sliced manually</td></tr>
+<tr><td><code>panorama_5.png</code></td><td>Bottom (-Y / Ground)</td><td>Flipped vertically if exported from a different engine</td></tr>
+</tbody>
+</table>
+</section>
+
+<section>
+<h2>3. Fast Workflow Without Manual Slicing</h2>
+<ol>
+<li>Prepare a <code>2:1</code> equirectangular image (for example <code>4096×2048</code> or <code>2048×1024</code>), either from a screenshot/shader mod or generated via the <a href="/skybox-generator/">AI Skybox Generator</a>.</li>
+<li>Open the <a href="/minecraft-panorama-maker/">Minecraft Panorama Maker</a> and drop the image in. Nothing is uploaded; slicing happens locally in JavaScript.</li>
+<li>Inspect the 3D preview to verify the sky and ground tiles line up, then click download to export the ready-to-drop <code>.zip</code> resource pack.</li>
+<li>Move the ZIP into <code>.minecraft/resourcepacks/</code>, enable it under <em>Options → Resource Packs</em>, and return to the title screen.</li>
+</ol>
+</section>
+
+<section>
+<h2>4. Quick Fixes When the Menu Shows Purple/Black Checkerboards</h2>
+<ul>
+<li><strong>Extra parent folder inside the ZIP:</strong> If opening the ZIP shows a single folder instead of <code>pack.mcmeta</code> + <code>assets/</code>, Minecraft ignores the pack. Zip the contents, not the containing folder.</li>
+<li><strong>Wrong <code>pack_format</code>:</strong> An outdated number triggers a red "Made for an older version" warning, though it usually still loads if forced.</li>
+<li><strong>Non-square tiles:</strong> Every tile must be square (e.g., <code>1024×1024</code> or <code>512×512</code>) and 90° rectilinear, not a stretched crop from a 2:1 image.</li>
+</ul>
+</section>
+</article>
+</main>
+</body>
+</html>
