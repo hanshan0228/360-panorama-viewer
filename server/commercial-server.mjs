@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { handlePayPalRequest, createJsonPayPalLedger, paypalConfigured, formatAdminBilling } from './paypal.mjs';
 import { handleWaffoRequest, createJsonWaffoLedger, waffoConfigured, resolveWaffoMode, enforceWaffoPromptSafety } from './waffo.mjs';
-import { buildImageModelRequest, inspectImageResolution, IMAGE_GENERATION_TIMEOUT_MS } from '../src/utils/imageModelRequest.mjs';
+import { buildImageModelRequest, resolveFalImageResponse, inspectImageResolution, IMAGE_GENERATION_TIMEOUT_MS } from '../src/utils/imageModelRequest.mjs';
 import { modelCoolingDown, markModelFailure, clearModelFailure, createMemoryModelHealthStore } from './modelHealth.mjs';
 
 const STORE_FILE = fileURLToPath(new URL('./data/store.json', import.meta.url));
@@ -534,6 +534,13 @@ export function createCommercialServer(options = {}) {
                 const b64 = msg.content.match(/data:image\/[^;]+;base64,[A-Za-z0-9+/=]+/);
                 imageUrl = b64 ? b64[0] : (msg.content.match(/https?:\/\/[^\s"'<>]+\.(?:png|jpg|jpeg|webp)/i)?.[0] || null);
               }
+            } else if (mode === 'fal') {
+              imageUrl = await resolveFalImageResponse({
+                data,
+                headers,
+                fetchImpl: fetchUpstream,
+                signal: generationSignal,
+              });
             } else {
               const item = data.data?.[0];
               if (item?.b64_json) {

@@ -1479,7 +1479,7 @@ export function AdminTab() {
                     required
                     value={editingEndpoint.baseUrl}
                     onChange={(e) => setEditingEndpoint({ ...editingEndpoint, baseUrl: e.target.value })}
-                    placeholder="http://localhost:8317 或 https://generativelanguage.googleapis.com"
+                    placeholder="http://localhost:8317、https://generativelanguage.googleapis.com 或 https://fal.run"
                     className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 font-mono"
                   />
                   <p className="text-[11px] text-slate-400 mt-1">
@@ -1524,14 +1524,14 @@ export function AdminTab() {
                     placeholder="AIzaSy... 或 sk-..."
                     className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 font-mono"
                   />
-                  {editingEndpoint.baseUrl.includes('generativelanguage.googleapis.com') && (
+                  {(editingEndpoint.baseUrl.includes('generativelanguage.googleapis.com') || editingEndpoint.baseUrl.includes('fal.run')) && (
                     <p className="text-[11px] text-emerald-300/90 mt-1">
                       Official endpoint: the API Key is only used for “Test generation”. Saved keys are hidden from the admin UI; leaving this blank preserves the server-side key.
                     </p>
                   )}
                 </div>
 
-                {editingEndpoint.baseUrl.includes('generativelanguage.googleapis.com') && (
+                {(editingEndpoint.baseUrl.includes('generativelanguage.googleapis.com') || editingEndpoint.baseUrl.includes('fal.run')) && (
                   <div className="flex justify-end">
                     <button
                       type="button"

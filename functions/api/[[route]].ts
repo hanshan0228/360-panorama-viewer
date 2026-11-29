@@ -9,7 +9,7 @@ import { handleShareRequest, shareSchema } from '../../server/shares.mjs';
 // Cloudflare Pages Functions - Edge Commercial Backend with D1 Persistence
 import { handlePayPalRequest, createD1PayPalLedger, paypalConfigured, paypalSchema, formatAdminBilling } from '../../server/paypal.mjs';
 import { handleWaffoRequest, createD1WaffoLedger, waffoConfigured, resolveWaffoMode, enforceWaffoPromptSafety } from '../../server/waffo.mjs';
-import { buildImageModelRequest, inspectImageResolution, supportsRequestedResolution, IMAGE_GENERATION_TIMEOUT_MS } from '../../src/utils/imageModelRequest.mjs';
+import { buildImageModelRequest, resolveFalImageResponse, inspectImageResolution, supportsRequestedResolution, IMAGE_GENERATION_TIMEOUT_MS } from '../../src/utils/imageModelRequest.mjs';
 import { modelCoolingDown, markModelFailure, clearModelFailure } from '../../server/modelHealth.mjs';
 import {
   deleteQualityReviewPayload,
@@ -1414,6 +1414,17 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           }
         } else if (upstreamRequest.mode === 'images') {
           imageData = data?.data?.[0]?.b64_json || '';
+        } else if (upstreamRequest.mode === 'fal') {
+          try {
+            const falDataUrl = await resolveFalImageResponse({
+              data,
+              headers: upstreamRequest.headers,
+              signal: AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS),
+            });
+            imageData = falDataUrl?.replace(/^data:image\/[^;]+;base64,/, '') || '';
+          } catch (error) {
+            return jsonResponse({ success: false, error: error instanceof Error ? error.message : 'fal.ai image resolution failed.' }, 422);
+          }
         }
         if (!imageData) {
           return jsonResponse({ success: false, error: 'The model responded without a valid image.' }, 422);
@@ -1651,17 +1662,26 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           return jsonResponse({ success: false, error: `Model endpoint returned HTTP ${response.status}: ${detail.slice(0, 200)}` }, 502);
         }
         const data = (await response.json()) as any;
-        const parts = data?.candidates?.[0]?.content?.parts || [];
-        const inline = parts.find((part: any) => part?.inlineData?.data)?.inlineData;
-        const chatMessage = data?.choices?.[0]?.message;
-        const imageUrl: string | null =
-          (data?.predictions?.[0]?.bytesBase64Encoded && `data:image/png;base64,${data.predictions[0].bytesBase64Encoded}`)
-          || (inline?.data && `data:${inline.mimeType || 'image/png'};base64,${inline.data}`)
-          || (chatMessage?.images?.[0]?.image_url?.url as string | undefined)
-          || (typeof chatMessage?.content === 'string' && chatMessage.content.match(/data:image\/[^;]+;base64,[A-Za-z0-9+/=]+/)?.[0])
-          || (chatMessage?.content?.match(/https?:\/\/[^\s"'<>]+\.(?:png|jpg|jpeg|webp)/i)?.[0] ?? null)
-          || (data?.data?.[0]?.b64_json && `data:image/png;base64,${data.data[0].b64_json}`)
-          || (data?.data?.[0]?.url ?? null);
+        let imageUrl: string | null = null;
+        if (mode === 'fal') {
+          imageUrl = await resolveFalImageResponse({
+            data,
+            headers,
+            signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS)]),
+          });
+        } else {
+          const parts = data?.candidates?.[0]?.content?.parts || [];
+          const inline = parts.find((part: any) => part?.inlineData?.data)?.inlineData;
+          const chatMessage = data?.choices?.[0]?.message;
+          imageUrl =
+            (data?.predictions?.[0]?.bytesBase64Encoded && `data:image/png;base64,${data.predictions[0].bytesBase64Encoded}`)
+            || (inline?.data && `data:${inline.mimeType || 'image/png'};base64,${inline.data}`)
+            || (chatMessage?.images?.[0]?.image_url?.url as string | undefined)
+            || (typeof chatMessage?.content === 'string' && chatMessage.content.match(/data:image\/[^;]+;base64,[A-Za-z0-9+/=]+/)?.[0])
+            || (chatMessage?.content?.match(/https?:\/\/[^\s"'<>]+\.(?:png|jpg|jpeg|webp)/i)?.[0] ?? null)
+            || (data?.data?.[0]?.b64_json && `data:image/png;base64,${data.data[0].b64_json}`)
+            || (data?.data?.[0]?.url ?? null);
+        }
         if (!imageUrl) return jsonResponse({ success: false, error: 'The model responded without a valid image.' }, 502);
         await clearModelFailure(env.PANORAMA_SHARES, targetEp);
         return jsonResponse({
@@ -1956,6 +1976,12 @@ export const onRequest: PagesFunction<Env> = async (context) => {
               const b64 = msg.content.match(/data:image\/[^;]+;base64,[A-Za-z0-9+/=]+/);
               imageUrl = b64 ? b64[0] : (msg.content.match(/https?:\/\/[^\s"'<>]+\.(?:png|jpg|jpeg|webp)/i)?.[0] || null);
             }
+          } else if (mode === 'fal') {
+            imageUrl = await resolveFalImageResponse({
+              data,
+              headers,
+              signal: generationSignal,
+            });
           } else {
             const item = data.data?.[0];
             if (item?.b64_json) {

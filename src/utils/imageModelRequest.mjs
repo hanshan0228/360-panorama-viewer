@@ -10,6 +10,83 @@ export function supportsRequestedResolution(maxResolution, requestedResolution) 
   return maxIdx === -1 ? true : maxIdx >= reqIdx;
 }
 
+export function isFalHostname(hostname) {
+  const normalized = String(hostname || '').trim().toLowerCase();
+  return normalized === 'fal.run' || normalized.endsWith('.fal.run');
+}
+
+function bytesToBase64(bytes) {
+  const chunkSize = 0x8000;
+  const chunks = [];
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    chunks.push(String.fromCharCode(...bytes.subarray(i, i + chunkSize)));
+  }
+  return btoa(chunks.join(''));
+}
+
+function assertFalUrl(rawUrl) {
+  const parsed = new URL(String(rawUrl || ''));
+  if (parsed.protocol !== 'https:' || !isFalHostname(parsed.hostname)) {
+    throw new Error('Invalid fal.ai status or response URL.');
+  }
+  return parsed.toString();
+}
+
+export async function resolveFalImageResponse({ data, headers, fetchImpl = globalThis.fetch, signal } = {}) {
+  let current = data;
+  if (current?.status && current.status !== 'COMPLETED') {
+    if (current.status === 'FAILED') {
+      throw new Error(current?.error?.message || current?.error || 'fal.ai generation failed.');
+    }
+    const statusUrl = assertFalUrl(current.status_url);
+    const responseUrl = assertFalUrl(current.response_url);
+    const authHeaders = headers?.Authorization ? { Authorization: headers.Authorization } : {};
+    while (current?.status && current.status !== 'COMPLETED') {
+      if (signal?.aborted) throw signal.reason ?? new Error('Aborted');
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(resolve, 1500);
+        signal?.addEventListener('abort', () => {
+          clearTimeout(timer);
+          reject(signal.reason ?? new Error('Aborted'));
+        }, { once: true });
+      });
+      const statusRes = await fetchImpl(statusUrl, { headers: authHeaders, signal });
+      if (!statusRes.ok) {
+        throw new Error(`fal.ai queue status returned HTTP ${statusRes.status}`);
+      }
+      current = await statusRes.json();
+      if (current?.status === 'FAILED') {
+        throw new Error(current?.error?.message || current?.error || 'fal.ai generation failed.');
+      }
+    }
+    const resultRes = await fetchImpl(responseUrl, { headers: authHeaders, signal });
+    if (!resultRes.ok) {
+      throw new Error(`fal.ai queue result returned HTTP ${resultRes.status}`);
+    }
+    current = await resultRes.json();
+  }
+
+  const rawUrl = current?.images?.[0]?.url || current?.image?.url || current?.output?.url || null;
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  if (rawUrl.startsWith('data:image/')) return rawUrl;
+
+  const parsed = new URL(rawUrl);
+  if (parsed.protocol !== 'https:') {
+    throw new Error('fal.ai returned an unsupported image URL protocol.');
+  }
+  const imageRes = await fetchImpl(parsed.toString(), { signal });
+  if (!imageRes.ok) {
+    throw new Error(`Failed to fetch fal.ai image asset (HTTP ${imageRes.status}).`);
+  }
+  const contentType = String(imageRes.headers?.get?.('content-type') || 'image/png').split(';')[0].trim().toLowerCase();
+  const mime = ['image/png', 'image/jpeg', 'image/webp'].includes(contentType) ? contentType : 'image/png';
+  const bytes = new Uint8Array(await imageRes.arrayBuffer());
+  if (!bytes.length || bytes.length > 36 * 1024 * 1024) {
+    throw new Error('fal.ai image payload is empty or exceeds size limit.');
+  }
+  return `data:${mime};base64,${bytesToBase64(bytes)}`;
+}
+
 export function buildImageModelRequest(endpoint, { prompt, referenceImages = [], resolution = '4K' }) {
   if (!['1K', '2K', '4K'].includes(resolution)) throw new Error('Invalid resolution');
   if (!Array.isArray(referenceImages) || referenceImages.some(image => typeof image !== 'string')) {
@@ -75,6 +152,30 @@ export function buildImageModelRequest(endpoint, { prompt, referenceImages = [],
         ...(lowLatencyGemini ? { thinkingConfig: { thinkingLevel: 'minimal', includeThoughts: false } } : {}),
       },
     } };
+  }
+
+  if (isFalHostname(base.hostname)) {
+    if (!apiKey) throw new Error('The fal.ai endpoint requires a valid API Key.');
+    headers.Authorization = `Key ${apiKey}`;
+    const cleanPath = path.replace(/^\/+/, '');
+    const cleanModel = model.replace(/^\/+/, '');
+    const url = cleanPath ? `${base.origin}/${cleanPath}` : `${base.origin}/${cleanModel}`;
+    const falSizes = {
+      '1K': { width: 1024, height: 512 },
+      '2K': { width: 2048, height: 1024 },
+      '4K': { width: 2048, height: 1024 },
+    };
+    const payload = {
+      prompt,
+      image_size: falSizes[resolution],
+      num_images: 1,
+      output_format: 'png',
+      enable_safety_checker: true,
+      ...(refs.length ? { image_url: refs[0] } : {}),
+      ...(refs.length > 1 ? { image_urls: refs } : {}),
+      ...(Array.isArray(endpoint.loras) && endpoint.loras.length ? { loras: endpoint.loras } : {}),
+    };
+    return { url, headers, mode: 'fal', payload };
   }
 
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;

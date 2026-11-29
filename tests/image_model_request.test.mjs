@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildImageModelRequest, inspectImageResolution } from '../src/utils/imageModelRequest.mjs';
+import { buildImageModelRequest, resolveFalImageResponse, inspectImageResolution } from '../src/utils/imageModelRequest.mjs';
 
 const endpoint = { baseUrl: 'https://proxy.example', apiKey: 'synthetic-key', model: 'gemini-3.1-flash-image' };
 const reference = 'data:image/png;base64,AA==';
@@ -229,4 +229,54 @@ test('Flash Image requests lowest latency while preserving native 4K and referen
     const request = buildImageModelRequest({ ...endpoint, model }, { prompt: 'Test', resolution: '4K' });
     assert.equal(request.payload.reasoning_effort, undefined, 'do not send Flash-only thinking controls to other models');
   }
+});
+
+test('fal.ai routing uses Key auth, 2:1 image_size, optional references/loras, and exact hostname matching', () => {
+  const req = buildImageModelRequest({
+    baseUrl: 'https://fal.run',
+    apiKey: 'fal-key-123',
+    model: 'fal-ai/flux-lora',
+    loras: [{ path: 'https://example.test/360.safetensors', scale: 1 }],
+  }, { prompt: '360 equirectangular panorama', resolution: '2K', referenceImages: [reference] });
+  assert.equal(req.mode, 'fal');
+  assert.equal(req.url, 'https://fal.run/fal-ai/flux-lora');
+  assert.equal(req.headers.Authorization, 'Key fal-key-123');
+  assert.deepEqual(req.payload.image_size, { width: 2048, height: 1024 });
+  assert.equal(req.payload.image_url, reference);
+  assert.equal(req.payload.loras[0].scale, 1);
+
+  const customPathReq = buildImageModelRequest({
+    baseUrl: 'https://queue.fal.run/fal-ai/flux/dev',
+    apiKey: 'fal-key-123',
+    model: 'fal-ai/flux/dev',
+  }, { prompt: '360 panorama', resolution: '1K' });
+  assert.equal(customPathReq.url, 'https://queue.fal.run/fal-ai/flux/dev');
+  assert.deepEqual(customPathReq.payload.image_size, { width: 1024, height: 512 });
+
+  assert.throws(() => buildImageModelRequest({ baseUrl: 'https://fal.run', apiKey: '', model: 'fal-ai/flux/dev' }, { prompt: 'Test' }), /API Key/);
+  const spoofed = buildImageModelRequest({ ...endpoint, baseUrl: 'https://fal.run.attacker.example' }, { prompt: 'Test' });
+  assert.equal(spoofed.mode, 'chat');
+});
+
+test('resolveFalImageResponse downloads sync results as data URLs and rejects untrusted queue URLs', async () => {
+  const pngBytes = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const syncUrl = await resolveFalImageResponse({
+    data: { images: [{ url: 'https://v3.fal.media/files/sample.png' }] },
+    headers: { Authorization: 'Key fal-key-123' },
+    fetchImpl: async (url) => {
+      assert.equal(url, 'https://v3.fal.media/files/sample.png');
+      return new Response(pngBytes, { status: 200, headers: { 'content-type': 'image/png' } });
+    },
+  });
+  assert.equal(syncUrl, `data:image/png;base64,${Buffer.from(pngBytes).toString('base64')}`);
+
+  await assert.rejects(() => resolveFalImageResponse({
+    data: {
+      status: 'IN_QUEUE',
+      status_url: 'https://attacker.example/status',
+      response_url: 'https://queue.fal.run/resp',
+    },
+    headers: { Authorization: 'Key fal-key-123' },
+    fetchImpl: async () => new Response('{}'),
+  }), /Invalid fal\.ai/);
 });
