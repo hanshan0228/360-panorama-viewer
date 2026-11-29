@@ -541,6 +541,7 @@ export function createCommercialServer(options = {}) {
                 fetchImpl: fetchUpstream,
                 signal: generationSignal,
                 upscale: Boolean(upstreamRequest.upscale),
+                upscaleScale: upstreamRequest.upscaleScale,
               });
             } else {
               const item = data.data?.[0];
@@ -676,7 +677,7 @@ export function createCommercialServer(options = {}) {
           enterpriseCustomPricing: true,
           creditCostPer1K: 1,
           creditCostPer2K: 2,
-          creditCostPer4K: 2,
+          creditCostPer4K: 4,
         };
         return sendJson(res, 200, { success: true, config });
       }

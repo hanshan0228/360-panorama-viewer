@@ -477,7 +477,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           enterpriseCustomPricing: true,
           creditCostPer1K: 1,
           creditCostPer2K: 2,
-          creditCostPer4K: 2,
+          creditCostPer4K: 4,
         },
       }, 200, 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
     }
@@ -1799,7 +1799,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       }
 
       const resolution = body.resolution ?? '4K';
-      const defaultCosts: Record<string, number> = { '1K': 1, '2K': 2, '4K': 2 };
+      const defaultCosts: Record<string, number> = { '1K': 1, '2K': 2, '4K': 4 };
       if (typeof resolution !== 'string' || !Object.hasOwn(defaultCosts, resolution)) {
         return jsonResponse({ success: false, error: 'Invalid resolution' }, 400);
       }
@@ -2025,6 +2025,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
               headers,
               signal: generationSignal,
               upscale: Boolean(upstreamRequest.upscale),
+              upscaleScale: upstreamRequest.upscaleScale,
             });
           } else {
             const item = data.data?.[0];

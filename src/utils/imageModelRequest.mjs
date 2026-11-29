@@ -32,7 +32,7 @@ function assertFalUrl(rawUrl) {
   return parsed.toString();
 }
 
-export async function resolveFalImageResponse({ data, headers, fetchImpl = globalThis.fetch, signal, upscale = false } = {}) {
+export async function resolveFalImageResponse({ data, headers, fetchImpl = globalThis.fetch, signal, upscale = false, upscaleScale = null } = {}) {
   let current = data;
   if (current?.status && current.status !== 'COMPLETED') {
     if (current.status === 'FAILED') {
@@ -70,7 +70,8 @@ export async function resolveFalImageResponse({ data, headers, fetchImpl = globa
   if (!rawUrl || typeof rawUrl !== 'string') return null;
   if (rawUrl.startsWith('data:image/')) return rawUrl;
 
-  if (upscale && rawUrl.startsWith('https://') && headers?.Authorization) {
+  const targetScale = Number.isInteger(upscaleScale) && upscaleScale > 1 ? upscaleScale : (upscale ? 2 : 0);
+  if (targetScale > 1 && rawUrl.startsWith('https://') && headers?.Authorization) {
     try {
       const upscaleRes = await fetchImpl('https://fal.run/fal-ai/esrgan', {
         method: 'POST',
@@ -78,7 +79,7 @@ export async function resolveFalImageResponse({ data, headers, fetchImpl = globa
           'Content-Type': 'application/json',
           Authorization: headers.Authorization,
         },
-        body: JSON.stringify({ image_url: rawUrl, scale: 2 }),
+        body: JSON.stringify({ image_url: rawUrl, scale: targetScale }),
         signal,
       });
       if (upscaleRes.ok) {
@@ -213,7 +214,8 @@ export function buildImageModelRequest(endpoint, { prompt, referenceImages = [],
       ...(refs.length > 1 ? { image_url: refs[0], image_urls: refs } : {}),
       ...(loras ? { loras } : {}),
     };
-    return { url, headers, mode: 'fal', upscale: resolution !== '1K', payload };
+    const upscaleScale = resolution === '4K' ? 3 : resolution === '2K' ? 2 : null;
+    return { url, headers, mode: 'fal', upscale: resolution !== '1K', upscaleScale, payload };
   }
 
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;

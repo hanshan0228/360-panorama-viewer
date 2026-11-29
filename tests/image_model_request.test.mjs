@@ -255,7 +255,15 @@ test('fal.ai routing uses Key auth, 2:1 image_size, optional references/loras, a
   assert.equal(defaultLoraReq.payload.guidance_scale, 3.5);
   assert.equal(defaultLoraReq.payload.num_inference_steps, 28);
   assert.equal(defaultLoraReq.upscale, true);
+  assert.equal(defaultLoraReq.upscaleScale, 2);
   assert.ok(defaultLoraReq.payload.prompt.startsWith('HDRI panoramic view of TOK, '));
+
+  const fourKReq = buildImageModelRequest({
+    baseUrl: 'https://fal.run',
+    apiKey: 'fal-key-123',
+    model: 'fal-ai/flux-lora',
+  }, { prompt: 'mountain lake at sunrise', resolution: '4K' });
+  assert.equal(fourKReq.upscaleScale, 3);
 
   const customPathReq = buildImageModelRequest({
     baseUrl: 'https://queue.fal.run/fal-ai/flux/dev',
