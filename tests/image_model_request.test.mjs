@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildImageModelRequest, resolveFalImageResponse, inspectImageResolution } from '../src/utils/imageModelRequest.mjs';
+import { buildImageModelRequest, resolveFalImageResponse, estimateUpstreamCostUsd, inspectImageResolution } from '../src/utils/imageModelRequest.mjs';
 
 const endpoint = { baseUrl: 'https://proxy.example', apiKey: 'synthetic-key', model: 'gemini-3.1-flash-image' };
 const reference = 'data:image/png;base64,AA==';
@@ -313,4 +313,8 @@ test('resolveFalImageResponse downloads sync results as data URLs and rejects un
     headers: { Authorization: 'Key fal-key-123' },
     fetchImpl: async () => new Response('{}'),
   }), /Invalid fal\.ai/);
+
+  assert.equal(estimateUpstreamCostUsd({ mode: 'fal', model: 'fal-ai/flux-lora', resolution: '1K' }), 0.035);
+  assert.equal(estimateUpstreamCostUsd({ mode: 'fal', model: 'fal-ai/flux-lora', resolution: '2K', upscaled: true, upscaleMs: 2700 }), 0.038);
+  assert.equal(estimateUpstreamCostUsd({ mode: 'google-gemini', model: 'gemini-3.1-flash-image', resolution: '4K' }), 0.067);
 });

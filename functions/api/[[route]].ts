@@ -9,7 +9,7 @@ import { handleShareRequest, shareSchema } from '../../server/shares.mjs';
 // Cloudflare Pages Functions - Edge Commercial Backend with D1 Persistence
 import { handlePayPalRequest, createD1PayPalLedger, paypalConfigured, paypalSchema, formatAdminBilling } from '../../server/paypal.mjs';
 import { handleWaffoRequest, createD1WaffoLedger, waffoConfigured, resolveWaffoMode, enforceWaffoPromptSafety } from '../../server/waffo.mjs';
-import { buildImageModelRequest, resolveFalImageResponse, isFalHostname, inspectImageResolution, supportsRequestedResolution, IMAGE_GENERATION_TIMEOUT_MS } from '../../src/utils/imageModelRequest.mjs';
+import { buildImageModelRequest, resolveFalImageResponse, estimateUpstreamCostUsd, isFalHostname, inspectImageResolution, supportsRequestedResolution, IMAGE_GENERATION_TIMEOUT_MS } from '../../src/utils/imageModelRequest.mjs';
 import { modelCoolingDown, markModelFailure, clearModelFailure } from '../../server/modelHealth.mjs';
 import {
   deleteQualityReviewPayload,
@@ -346,6 +346,14 @@ async function initializeDb(db: D1Database): Promise<void> {
       // Another isolate may have completed the same migration after our check.
       const current = await db.prepare('PRAGMA table_info(users)').all<{ name: string }>();
       if (!current.results.some(column => column.name === 'password_hash')) throw error;
+    }
+  }
+  const latestUserCols = await db.prepare('PRAGMA table_info(users)').all<{ name: string }>();
+  if (!latestUserCols.results.some(column => column.name === 'actual_cost_usd')) {
+    try {
+      await db.prepare('ALTER TABLE users ADD COLUMN actual_cost_usd REAL NOT NULL DEFAULT 0').run();
+    } catch {
+      // Another isolate may have completed the same migration concurrently.
     }
   }
 }
@@ -1186,6 +1194,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           creditsBalance: u.credits_balance,
           creditsTotal: u.credits_total,
           apiCallsCount: u.api_calls_count,
+          actualCostUsd: Number(u.actual_cost_usd || 0),
           status: u.status,
           createdAt: u.created_at,
         }));
@@ -1950,6 +1959,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       const timer = setTimeout(() => ctrl.abort(), workflowBudgetMs);
 
       let currentImageReceived = false;
+      let actualCostUsd = 0;
       try {
         const generationTiming = { upstreamWaitMs: 0, upstreamBodyMs: 0 };
         for (let attempts = 1; attempts <= 2; attempts++) {
@@ -2020,12 +2030,21 @@ export const onRequest: PagesFunction<Env> = async (context) => {
               imageUrl = b64 ? b64[0] : (msg.content.match(/https?:\/\/[^\s"'<>]+\.(?:png|jpg|jpeg|webp)/i)?.[0] || null);
             }
           } else if (mode === 'fal') {
+            let falMetrics = { upscaled: false, upscaleMs: 0 };
             imageUrl = await resolveFalImageResponse({
               data,
               headers,
               signal: generationSignal,
               upscale: Boolean(upstreamRequest.upscale),
               upscaleScale: upstreamRequest.upscaleScale,
+              onMetrics: (m) => { falMetrics = m; },
+            });
+            actualCostUsd += estimateUpstreamCostUsd({
+              mode,
+              model,
+              resolution,
+              upscaled: falMetrics.upscaled,
+              upscaleMs: falMetrics.upscaleMs,
             });
           } else {
             const item = data.data?.[0];
@@ -2034,6 +2053,10 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             } else if (item?.url) {
               imageUrl = item.url;
             }
+          }
+
+          if (mode !== 'fal') {
+            actualCostUsd += estimateUpstreamCostUsd({ mode, model, resolution });
           }
 
           if (!imageUrl) {
@@ -2049,8 +2072,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           // burns the edge timeout and returns a late "review unavailable"; skip it early.
           if (!asyncQualityReviews && attempts === 1 && workflowBudgetMs - (Date.now() - workflowStarted) < 45_000) {
             completed = true;
-            await env.DB.prepare('UPDATE users SET api_calls_count = api_calls_count + ? WHERE id = ?')
-              .bind(attempts, user.id).run();
+            await env.DB.prepare('UPDATE users SET api_calls_count = api_calls_count + ?, actual_cost_usd = COALESCE(actual_cost_usd, 0) + ? WHERE id = ?')
+              .bind(attempts, actualCostUsd, user.id).run();
             const updated = await env.DB.prepare('SELECT credits_balance FROM users WHERE id = ?')
               .bind(user.id)
               .first<{ credits_balance: number }>();
@@ -2103,8 +2126,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
                 reviewModel: 'skipped',
               });
               completed = true;
-              await env.DB.prepare('UPDATE users SET api_calls_count = api_calls_count + ? WHERE id = ?')
-                .bind(attempts, user.id).run();
+              await env.DB.prepare('UPDATE users SET api_calls_count = api_calls_count + ?, actual_cost_usd = COALESCE(actual_cost_usd, 0) + ? WHERE id = ?')
+                .bind(attempts, actualCostUsd, user.id).run();
               const updated = await env.DB.prepare('SELECT credits_balance FROM users WHERE id = ?')
                 .bind(user.id)
                 .first<{ credits_balance: number }>();
@@ -2128,8 +2151,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
               });
             }
             completed = true;
-            await env.DB.prepare('UPDATE users SET api_calls_count = api_calls_count + ? WHERE id = ?')
-              .bind(attempts, user.id).run();
+            await env.DB.prepare('UPDATE users SET api_calls_count = api_calls_count + ?, actual_cost_usd = COALESCE(actual_cost_usd, 0) + ? WHERE id = ?')
+              .bind(attempts, actualCostUsd, user.id).run();
             const updated = await env.DB.prepare('SELECT credits_balance FROM users WHERE id = ?')
               .bind(user.id)
               .first<{ credits_balance: number }>();
@@ -2175,8 +2198,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           }
 
           await env.DB.prepare(`
-            UPDATE users SET api_calls_count = api_calls_count + ? WHERE id = ?
-          `).bind(attempts, user.id).run();
+            UPDATE users SET api_calls_count = api_calls_count + ?, actual_cost_usd = COALESCE(actual_cost_usd, 0) + ? WHERE id = ?
+          `).bind(attempts, actualCostUsd, user.id).run();
 
           const updated = await env.DB.prepare('SELECT credits_balance FROM users WHERE id = ?')
             .bind(user.id)

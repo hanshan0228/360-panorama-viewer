@@ -32,7 +32,25 @@ function assertFalUrl(rawUrl) {
   return parsed.toString();
 }
 
-export async function resolveFalImageResponse({ data, headers, fetchImpl = globalThis.fetch, signal, upscale = false, upscaleScale = null } = {}) {
+export function estimateUpstreamCostUsd({ mode, model, resolution = '2K', upscaled = false, upscaleMs = 0 } = {}) {
+  const modelName = String(model || '').toLowerCase();
+  if (mode === 'fal') {
+    const baseCost = modelName.includes('schnell') ? 0.003 : 0.035;
+    const upscaleCost = upscaled
+      ? Math.max(0.002, ((Number(upscaleMs) || 3000) / 1000) * 0.00111)
+      : 0;
+    return Number((baseCost + upscaleCost).toFixed(4));
+  }
+  if (modelName.includes('gpt-image')) {
+    return resolution === '4K' ? 0.16 : resolution === '2K' ? 0.11 : 0.08;
+  }
+  if (modelName.includes('gemini')) {
+    return resolution === '4K' ? 0.067 : 0.039;
+  }
+  return 0.03;
+}
+
+export async function resolveFalImageResponse({ data, headers, fetchImpl = globalThis.fetch, signal, upscale = false, upscaleScale = null, onMetrics } = {}) {
   let current = data;
   if (current?.status && current.status !== 'COMPLETED') {
     if (current.status === 'FAILED') {
@@ -72,6 +90,7 @@ export async function resolveFalImageResponse({ data, headers, fetchImpl = globa
 
   const targetScale = Number.isInteger(upscaleScale) && upscaleScale > 1 ? upscaleScale : (upscale ? 2 : 0);
   if (targetScale > 1 && rawUrl.startsWith('https://') && headers?.Authorization) {
+    const upscaleStarted = Date.now();
     try {
       const upscaleRes = await fetchImpl('https://fal.run/fal-ai/esrgan', {
         method: 'POST',
@@ -87,6 +106,7 @@ export async function resolveFalImageResponse({ data, headers, fetchImpl = globa
         const upUrl = upData?.image?.url || upData?.images?.[0]?.url || upData?.output?.url;
         if (typeof upUrl === 'string' && (upUrl.startsWith('https://') || upUrl.startsWith('data:image/'))) {
           rawUrl = upUrl;
+          onMetrics?.({ upscaled: true, upscaleMs: Date.now() - upscaleStarted });
         }
       }
     } catch {

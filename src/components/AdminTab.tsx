@@ -1627,6 +1627,7 @@ export function AdminTab() {
                     <th className="px-5 py-3">会员套餐</th>
                     <th className="px-5 py-3">积分余额</th>
                     <th className="px-5 py-3">调用次数</th>
+                    <th className="px-5 py-3">预估消耗 ($)</th>
                     <th className="px-5 py-3">账号状态</th>
                     <th className="px-5 py-3 text-right">管理操作</th>
                   </tr>
@@ -1680,6 +1681,10 @@ export function AdminTab() {
                         </td>
 
                         <td className="px-5 py-3.5 font-mono text-slate-300">{u.apiCallsCount} 次</td>
+
+                        <td className="px-5 py-3.5 font-mono text-amber-300">
+                          ${Number(u.actualCostUsd || 0).toFixed(3)}
+                        </td>
 
                         <td className="px-5 py-3.5">
                           <span

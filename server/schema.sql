@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS users (
   credits_balance INTEGER NOT NULL DEFAULT 4,
   credits_total INTEGER NOT NULL DEFAULT 4,
   api_calls_count INTEGER NOT NULL DEFAULT 0,
+  actual_cost_usd REAL NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'active',
   password_hash TEXT,
   created_at TEXT NOT NULL
