@@ -1465,7 +1465,7 @@ export function AdminTab() {
                     >
                       <option value="gemini">Google Gemini / 8317 本地代理协议 (已实装)</option>
                       <option value="openai">OpenAI 兼容协议 (/v1/images/generations) (已实装)</option>
-                      <option value="fal" disabled>Fal.ai Serverless (暂未实装 · 需接入专用 SDK)</option>
+                      <option value="fal">Fal.ai Serverless (已实装)</option>
                       <option value="replicate" disabled>Replicate 图像生成接口 (暂未实装 · 需接入专用 SDK)</option>
                       <option value="custom">自建服务器 / 自定义反向代理</option>
                     </select>
