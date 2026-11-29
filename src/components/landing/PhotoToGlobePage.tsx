@@ -143,6 +143,27 @@ export function PhotoToGlobePage({ currentPanoramaUrl, onNavigateTab, onLaunchSt
       {/* Interactive 3D globe tool */}
       <GlobeTab currentPanoramaUrl={currentPanoramaUrl} onNavigateTab={onNavigateTab} onLaunchStudio={onLaunchStudio} />
 
+      {/* AI Planet Map Conversion Banner */}
+      <div className="rounded-2xl border border-cyan-500/30 bg-gradient-to-r from-cyan-950/50 via-[#041229] to-blue-950/50 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-sm font-bold text-white flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-cyan-300" />
+            <span>{t("Need a custom world map or alien planet texture?")}</span>
+          </p>
+          <p className="text-xs text-cyan-200/75">
+            {t("Generate a seamless 2:1 equirectangular fantasy map or sci-fi planet texture with AI and wrap it onto your 3D globe.")}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onLaunchStudio('2:1 equirectangular fantasy world map texture, detailed continents, oceans, mountain ranges, seamless wrap for 3D globe')}
+          className="shrink-0 px-4 py-2.5 rounded-xl bg-cyan-300 hover:bg-cyan-200 text-slate-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+        >
+          <span>{t("Generate AI Planet Map")}</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
       {/* Definition */}
       <section className="space-y-6">
         <div className="text-center max-w-2xl mx-auto space-y-2">
