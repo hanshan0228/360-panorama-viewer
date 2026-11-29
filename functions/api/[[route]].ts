@@ -9,7 +9,7 @@ import { handleShareRequest, shareSchema } from '../../server/shares.mjs';
 // Cloudflare Pages Functions - Edge Commercial Backend with D1 Persistence
 import { handlePayPalRequest, createD1PayPalLedger, paypalConfigured, paypalSchema, formatAdminBilling } from '../../server/paypal.mjs';
 import { handleWaffoRequest, createD1WaffoLedger, waffoConfigured, resolveWaffoMode, enforceWaffoPromptSafety } from '../../server/waffo.mjs';
-import { buildImageModelRequest, resolveFalImageResponse, inspectImageResolution, supportsRequestedResolution, IMAGE_GENERATION_TIMEOUT_MS } from '../../src/utils/imageModelRequest.mjs';
+import { buildImageModelRequest, resolveFalImageResponse, isFalHostname, inspectImageResolution, supportsRequestedResolution, IMAGE_GENERATION_TIMEOUT_MS } from '../../src/utils/imageModelRequest.mjs';
 import { modelCoolingDown, markModelFailure, clearModelFailure } from '../../server/modelHealth.mjs';
 import {
   deleteQualityReviewPayload,
@@ -1456,7 +1456,50 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         };
         const normalizedBase = (endpoint.baseUrl || '').replace(/\/+$/, '');
         const isGoogle = normalizedBase.includes('googleapis.com');
+        let isFal = false;
+        try { isFal = isFalHostname(new URL(normalizedBase).hostname); } catch {}
         const apiKey = String(endpoint.apiKey || '').trim();
+
+        if (isFal) {
+          if (!apiKey) {
+            return jsonResponse({
+              success: false,
+              error: 'The fal.ai endpoint requires a valid API Key.',
+            }, 400);
+          }
+          try {
+            const targetModel = String(endpoint.model || '').trim();
+            const probeUrl = targetModel
+              ? `https://api.fal.ai/v1/models?endpoint_id=${encodeURIComponent(targetModel)}&limit=1`
+              : 'https://api.fal.ai/v1/models?limit=1';
+            const upstreamRes = await fetch(probeUrl, {
+              headers: { Authorization: `Key ${apiKey}` },
+              signal: AbortSignal.timeout(30000),
+            });
+            const text = await upstreamRes.text();
+            let data: any = null;
+            try { data = JSON.parse(text); } catch {}
+            if (!upstreamRes.ok) {
+              const detail = data?.detail || data?.error?.message || text.slice(0, 160) || `HTTP ${upstreamRes.status}`;
+              return jsonResponse({ success: false, error: `fal.ai HTTP ${upstreamRes.status}: ${detail}` }, 422);
+            }
+            const models: string[] = Array.isArray(data?.models)
+              ? data.models.map((item: { endpoint_id?: string }) => String(item?.endpoint_id || '')).filter(Boolean)
+              : [];
+            return jsonResponse({
+              success: true,
+              models,
+              message: targetModel && models.length === 0
+                ? `Connected to fal.ai, but model "${targetModel}" was not found in the catalog.`
+                : `Successfully connected to fal.ai!${targetModel ? ` Verified endpoint ${targetModel}.` : ''}`,
+            });
+          } catch (error) {
+            return jsonResponse({
+              success: false,
+              error: `Unable to connect to fal.ai (${error instanceof Error ? error.message : String(error)}).`,
+            }, 422);
+          }
+        }
 
         if (isGoogle) {
           if (!apiKey) {
