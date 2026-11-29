@@ -193,6 +193,9 @@ const QUICK_TRY_CHIPS = [
   { label: 'Ancient Shinto Shrine', prompt: 'tranquil Japanese ancient Shinto temple garden in autumn, crimson maple leaves, stone lanterns, misty sacred forest pond, 8k 360' },
   { label: 'Deep Space Ringed Planet', prompt: 'deep space nebula, purple and teal cosmic dust, glowing galaxies, massive ringed planet, volumetric stellar skybox, 8k equirectangular 360' },
   { label: 'Medieval Fantasy Tavern', prompt: 'warm cozy medieval fantasy tavern interior, glowing fireplace, rustic wooden beams, candlelight, cobblestone floor, high fantasy game skybox, 8k 360' },
+  { label: '3D Studio Softbox HDRI', prompt: 'professional photography lighting studio cyclorama, giant overhead softboxes, rim lights, clean neutral floor reflections, 3D rendering HDRI environment map, 8k 360' },
+  { label: 'Game Skybox: Stylized Fantasy', prompt: 'stylized hand-painted floating sky islands, glowing crystal monoliths, golden clouds, Unreal Engine 5 game skybox environment, seamless 8k 360' },
+  { label: 'Modern Showroom Interior', prompt: 'sleek contemporary architectural showroom interior, polished concrete floor, diffused skylight ceiling, minimalist product display plinths, 8k 360' },
 ];
 
 interface CameraViewpoint {
@@ -253,6 +256,7 @@ export function GeneratorTab({
   const [resolution, setResolution] = useState<ResolutionTier>('2K');
   const [seamCorrection, setSeamCorrection] = useState<boolean | 'auto'>('auto');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isRepairingSeam, setIsRepairingSeam] = useState(false);
   const [selectedViewpoint, setSelectedViewpoint] = useState<string>('auto');
   const [negativePrompt, setNegativePrompt] = useState('');
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
@@ -1236,6 +1240,96 @@ export function GeneratorTab({
     track('prompt_enhanced', { style: selectedStyle, had_prompt: Boolean(prompt.trim()) });
   };
 
+  const handleAiSeamRepair = async () => {
+    const sourceOwner = getPanoramaOwner();
+    if (!currentPanoramaUrl || isBundledPreview || isRepairingSeam) return;
+    if (previewOnly || !currentUser || currentUser.id.startsWith('usr_guest')) {
+      setIsUpgradeOpen(true);
+      return;
+    }
+    const token = typeof localStorage !== 'undefined' ? localStorage.getItem('panorama_server_user_token') : null;
+    if (!token) {
+      setApiError(t("Sign in again to use AI seam repair."));
+      return;
+    }
+    setIsRepairingSeam(true);
+    setApiError('');
+    setFeedbackNotice(t("Rolling seam to center and running AI seam repair (1 credit)..."));
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.crossOrigin = 'anonymous';
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Could not load current panorama.'));
+        el.src = currentPanoramaUrl;
+      });
+      const maxW = 1408;
+      const scale = img.width > maxW ? maxW / img.width : 1;
+      const w = Math.max(64, Math.round((img.width * scale) / 2) * 2);
+      const h = Math.max(32, Math.round(w / 2));
+      const half = Math.floor(w / 2);
+
+      const rolledCanvas = document.createElement('canvas');
+      rolledCanvas.width = w;
+      rolledCanvas.height = h;
+      const rCtx = rolledCanvas.getContext('2d')!;
+      rCtx.drawImage(img, img.width / 2, 0, img.width / 2, img.height, 0, 0, half, h);
+      rCtx.drawImage(img, 0, 0, img.width / 2, img.height, half, 0, w - half, h);
+
+      const maskCanvas = document.createElement('canvas');
+      maskCanvas.width = w;
+      maskCanvas.height = h;
+      const mCtx = maskCanvas.getContext('2d')!;
+      mCtx.fillStyle = '#000000';
+      mCtx.fillRect(0, 0, w, h);
+      const band = Math.max(24, Math.round(w * 0.1));
+      mCtx.fillStyle = '#ffffff';
+      mCtx.fillRect(Math.floor((w - band) / 2), 0, band, h);
+
+      const res = await fetch('/api/seam-repair', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          imageUrl: rolledCanvas.toDataURL('image/png'),
+          maskUrl: maskCanvas.toDataURL('image/png'),
+          prompt: workPrompt?.url === currentPanoramaUrl ? workPrompt.prompt : prompt,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.imageUrl) {
+        if (res.status === 400 && /insufficient credit/i.test(data.error || '')) setIsUpgradeOpen(true);
+        throw new Error(data.error || 'AI seam repair failed.');
+      }
+
+      const repairedImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Could not decode repaired image.'));
+        el.src = data.imageUrl;
+      });
+      const finalCanvas = document.createElement('canvas');
+      finalCanvas.width = repairedImg.width;
+      finalCanvas.height = repairedImg.height;
+      const fCtx = finalCanvas.getContext('2d')!;
+      const fHalf = Math.floor(repairedImg.width / 2);
+      fCtx.drawImage(repairedImg, fHalf, 0, repairedImg.width - fHalf, repairedImg.height, 0, 0, repairedImg.width - fHalf, repairedImg.height);
+      fCtx.drawImage(repairedImg, 0, 0, fHalf, repairedImg.height, repairedImg.width - fHalf, 0, fHalf, repairedImg.height);
+      const finalDataUrl = finalCanvas.toDataURL('image/png');
+
+      onPanoramaChange(finalDataUrl, sourceOwner);
+      setOriginalRawUrl(finalDataUrl);
+      if (typeof data.remainingCredits === 'number') {
+        onUserChange({ ...currentUser, creditsBalance: data.remainingCredits, apiCallsCount: (currentUser.apiCallsCount || 0) + 1 });
+      }
+      setFeedbackNotice(t("AI seam repair complete!"));
+      track('ai_seam_repair_success');
+    } catch (err) {
+      setApiError(err instanceof Error ? err.message : 'AI seam repair failed.');
+    } finally {
+      setIsRepairingSeam(false);
+    }
+  };
+
   const handleManualHealSeam = () => {
     const sourceOwner = getPanoramaOwner();
     if (!originalRawUrl) {
@@ -1958,6 +2052,16 @@ export function GeneratorTab({
                 >
                   <ShieldCheck className="w-3.5 h-3.5 text-zinc-400" />
                   <span>{t("Blend seam (optional)")}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAiSeamRepair}
+                  disabled={isGenerating || isUpscalingClarity || isRepairingSeam}
+                  className="flex items-center gap-1.5 text-[11px] text-cyan-200 hover:text-white bg-cyan-500/15 hover:bg-cyan-500/25 px-2.5 py-1 rounded-full border border-cyan-400/35 transition-all cursor-pointer font-semibold active:scale-95 disabled:opacity-50"
+                  title={t("Roll seam to center and redraw seamlessly with AI (1 credit)")}
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+                  <span>{isRepairingSeam ? t("Repairing seam...") : t("AI Seam Repair (1 cr)")}</span>
                 </button>
                 <button
                   type="button"

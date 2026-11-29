@@ -138,7 +138,11 @@ export function App() {
   const [isToolsDropdownOpen, setIsToolsDropdownOpen] = useState(false);
   const [generatorInputMode, setGeneratorInputMode] = useState<'text' | 'image'>('text');
   const [isMetadataModalOpen, setIsMetadataModalOpen] = useState(false);
-  const [studioPresetPrompt, setStudioPresetPrompt] = useState<string | undefined>(undefined);
+  const [studioPresetPrompt, setStudioPresetPrompt] = useState<string | undefined>(() => {
+    if (typeof window === 'undefined' || !window.location?.search) return undefined;
+    const p = new URLSearchParams(window.location.search).get('prompt');
+    return p && p.trim() ? p.trim().slice(0, 2000) : undefined;
+  });
   const [studioPresetStyle, setStudioPresetStyle] = useState<StylePresetId | undefined>(undefined);
   const toolsDropdownRef = useRef<HTMLDivElement>(null);
   const closeTimerRef = useRef<NodeJS.Timeout | null>(null);

@@ -2264,6 +2264,99 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         }
       }
     }
+
+    // 9. AI Seam Repair (1 credit, rolls seam to center and inpaints via fal-ai/flux-pro/v1/fill)
+    if (pathname === '/api/seam-repair' && request.method === 'POST') {
+      if (!token) return jsonResponse({ success: false, error: 'Sign in to use AI seam repair.' }, 401);
+      if (!env.DB) return jsonResponse({ success: false, error: 'Database service unavailable' }, 503);
+      if (Number(request.headers.get('Content-Length')) > 24 * 1024 * 1024) return jsonResponse({ error: 'Input is too large.' }, 413);
+      const body = (await readJsonLimited(request, 24 * 1024 * 1024)) as {
+        imageUrl?: string;
+        maskUrl?: string;
+        prompt?: string;
+      };
+      if (!body.imageUrl || !/^data:image\/(png|jpeg|webp);base64,/.test(body.imageUrl) || !body.maskUrl || !/^data:image\/png;base64,/.test(body.maskUrl)) {
+        return jsonResponse({ success: false, error: 'Valid image and mask data URLs are required.' }, 400);
+      }
+      const session = await env.DB.prepare('SELECT user_id FROM user_sessions WHERE token = ? AND expires_at > ?')
+        .bind(token, Date.now()).first<{ user_id: string }>();
+      if (!session) return jsonResponse({ success: false, error: 'Your session has expired. Please sign in again.' }, 401);
+      const user = await env.DB.prepare('SELECT id, status, credits_balance, plan FROM users WHERE id = ?')
+        .bind(session.user_id).first<{ id: string; status: string; credits_balance: number; plan: string }>();
+      if (!user || user.status !== 'active') return jsonResponse({ success: false, error: 'Account unavailable.' }, 403);
+      if (!['pro', 'enterprise'].includes(user.plan) && !(await createD1VerificationLedger(env.DB).state(user.id))?.verified_at) {
+        return jsonResponse({ success: false, code: 'EMAIL_VERIFICATION_REQUIRED', error: 'Verify your email before using AI seam repair.' }, 403);
+      }
+
+      let endpoints: any[] = [];
+      const modelsRow = await env.DB.prepare('SELECT value FROM admin_config WHERE key = ?').bind('models_config').first<{ value: string }>();
+      if (modelsRow?.value) {
+        try {
+          const parsed = JSON.parse(modelsRow.value);
+          endpoints = Array.isArray(parsed) ? parsed : parsed.endpoints || [];
+        } catch {}
+      }
+      const falEp = endpoints.find((ep) => {
+        if (!ep?.isEnabled || !ep?.apiKey) return false;
+        try { return isFalHostname(new URL(String(ep.baseUrl || '')).hostname); } catch { return false; }
+      });
+      if (!falEp) {
+        return jsonResponse({ success: false, error: 'AI seam repair requires an enabled fal.ai endpoint in Admin Console.' }, 503);
+      }
+
+      const cost = 1;
+      const debit = await env.DB.prepare('UPDATE users SET credits_balance = credits_balance - ? WHERE id = ? AND status = \'active\' AND credits_balance >= ?')
+        .bind(cost, user.id, cost).run();
+      if (!debit.meta.changes) {
+        return jsonResponse({ success: false, error: 'Insufficient credits. AI seam repair costs 1 credit.' }, 400);
+      }
+
+      let repaired = false;
+      try {
+        const headers = { 'Content-Type': 'application/json', Authorization: `Key ${String(falEp.apiKey).trim()}` };
+        const fillRes = await fetch('https://fal.run/fal-ai/flux-pro/v1/fill', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            image_url: body.imageUrl,
+            mask_url: body.maskUrl,
+            prompt: `${String(body.prompt || '360 equirectangular panorama').slice(0, 600)}, seamless continuous horizon blending across the center`,
+            output_format: 'png',
+            safety_tolerance: 2,
+          }),
+          signal: AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS),
+        });
+        if (!fillRes.ok) {
+          const detail = await fillRes.text();
+          return jsonResponse({ success: false, error: `Seam repair upstream HTTP ${fillRes.status}: ${detail.slice(0, 160)}` }, 502);
+        }
+        const fillData = await fillRes.json();
+        const repairedUrl = await resolveFalImageResponse({
+          data: fillData,
+          headers,
+          signal: AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS),
+        });
+        if (!repairedUrl) {
+          return jsonResponse({ success: false, error: 'Seam repair returned no image.' }, 502);
+        }
+        repaired = true;
+        await env.DB.prepare('UPDATE users SET api_calls_count = api_calls_count + 1, actual_cost_usd = COALESCE(actual_cost_usd, 0) + 0.05 WHERE id = ?')
+          .bind(user.id).run();
+        const updated = await env.DB.prepare('SELECT credits_balance FROM users WHERE id = ?')
+          .bind(user.id).first<{ credits_balance: number }>();
+        return jsonResponse({
+          success: true,
+          imageUrl: repairedUrl,
+          remainingCredits: updated?.credits_balance ?? Math.max(0, user.credits_balance - cost),
+        });
+      } catch (error) {
+        return jsonResponse({ success: false, error: error instanceof Error ? error.message : 'Seam repair failed.' }, 502);
+      } finally {
+        if (!repaired) {
+          await env.DB.prepare('UPDATE users SET credits_balance = credits_balance + ? WHERE id = ?').bind(cost, user.id).run();
+        }
+      }
+    }
     return jsonResponse({ error: 'Route not found' }, 404);
   } catch (err: unknown) {
     if (err instanceof RangeError) return jsonResponse({ error: 'Request body is too large.' }, 413);
