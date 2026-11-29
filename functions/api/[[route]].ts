@@ -1657,14 +1657,22 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         || endpoints.find((ep) => ep.isEnabled && ep.isDefault)
         || endpoints.find((ep) => ep.isEnabled);
       if (!targetEp) return jsonResponse({ success: false, error: 'No image model is configured on this server.' }, 503);
-      const model = targetEp.model || 'gemini-3.1-flash-image';
-      if (await modelCoolingDown(env.PANORAMA_SHARES, targetEp)) {
+      let model = targetEp.model || 'gemini-3.1-flash-image';
+      let previewEp = targetEp;
+      try {
+        const epUrl = new URL(String(targetEp.baseUrl || '').trim());
+        if (isFalHostname(epUrl.hostname) && referenceImages.length === 0) {
+          model = 'fal-ai/flux/schnell';
+          previewEp = { ...targetEp, baseUrl: `${epUrl.origin}`, model };
+        }
+      } catch {}
+      if (await modelCoolingDown(env.PANORAMA_SHARES, previewEp)) {
         return jsonResponse({ success: false, code: 'MODEL_COOLING_DOWN', error: 'The model is cooling down after a timeout. Try again in a few minutes.' }, 503);
       }
 
       let upstreamRequest;
       try {
-        upstreamRequest = buildImageModelRequest({ ...targetEp, model }, { prompt, referenceImages, resolution: '1K' });
+        upstreamRequest = buildImageModelRequest({ ...previewEp, model }, { prompt, referenceImages, resolution: '1K' });
       } catch (error) {
         return jsonResponse({ success: false, error: error instanceof Error ? error.message : 'Invalid model configuration' }, 400);
       }
@@ -1688,7 +1696,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       if (sourceRow && sourceRow.used >= 1) {
         return jsonResponse({ success: false, code: 'PREVIEW_USED', error: 'This network already used its free preview. Create an account to keep generating.' }, 429);
       }
-      const dailyPreviewBudget = Math.min(200, Math.max(1, Number(env.FREE_PREVIEW_DAILY_LIMIT) || 15));
+      const dailyPreviewBudget = Math.min(200, Math.max(1, Number(env.FREE_PREVIEW_DAILY_LIMIT) || 60));
       if (!await consumeLimit(env.DB, 'preview-global', dailyPreviewBudget, 86400000, 1)) {
         return jsonResponse({ success: false, code: 'PREVIEW_BUDGET', error: 'Free previews are busy today. Try again tomorrow or create an account.' }, 429);
       }
