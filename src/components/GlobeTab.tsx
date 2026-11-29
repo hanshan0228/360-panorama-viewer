@@ -306,14 +306,14 @@ export function GlobeTab({ currentPanoramaUrl, onNavigateTab, onLaunchStudio }: 
             <div className="flex items-center justify-between text-amber-400 mb-2">
               <Compass className="w-4 h-4" />
               <span className="text-[10px] font-mono font-bold bg-amber-500/15 px-1.5 py-0.5 rounded text-amber-300">
-                {t("AI Studio")}
+                {t("Free Trial Credits")}
               </span>
             </div>
             <div className="text-xs font-bold text-white group-hover:text-amber-300 transition-colors">
               {t("AI 360 Panorama Studio")}
             </div>
             <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
-              {t("Generate new photorealistic sci-fi planets, fantasy lands, and deep space nebulas from text prompts.")}
+              {t("Need custom planet or fantasy world maps? Generate seamless 2:1 equirectangular textures with AI.")}
             </p>
           </button>
         </div>

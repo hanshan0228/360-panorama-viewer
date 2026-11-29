@@ -22,7 +22,7 @@ interface UserAuthModalProps {
   onVerificationComplete?: (creditsGranted: number) => void;
 }
 
-export function UserAuthModal({ isOpen, onClose, onOpenWorks, currentUser, onAuthSuccess, initialMode = 'login', initialNotice = '', trialCredits = 8, continueToCheckout = false, checkoutIntent = null, verificationToken = '', onVerificationComplete }: UserAuthModalProps) {
+export function UserAuthModal({ isOpen, onClose, onOpenWorks, currentUser, onAuthSuccess, initialMode = 'login', initialNotice = '', trialCredits = 4, continueToCheckout = false, checkoutIntent = null, verificationToken = '', onVerificationComplete }: UserAuthModalProps) {
   const t = useTranslation(generatorMessages);
   const [isRegisterMode, setIsRegisterMode] = useState(initialMode === 'register');
   const [email, setEmail] = useState('');
@@ -258,6 +258,11 @@ export function UserAuthModal({ isOpen, onClose, onOpenWorks, currentUser, onAut
               </svg>
               <span>{t("Continue with Google")}</span>
             </a>
+            {isRegisterMode && (
+              <p className="text-center text-[11px] text-cyan-200/80">
+                {t("Instant {credits} starter credits — no email verification wait.").replace("{credits}", () => String(trialCredits))}
+              </p>
+            )}
             <div className="relative flex items-center py-1">
               <div className="flex-grow border-t border-slate-700/80" />
               <span className="shrink mx-3 text-[11px] uppercase tracking-wider text-slate-400">{t("or")}</span>

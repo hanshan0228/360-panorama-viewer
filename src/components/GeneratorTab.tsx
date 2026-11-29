@@ -1921,7 +1921,23 @@ export function GeneratorTab({
                 <p>{currentUser.id.startsWith('usr_guest')
                   ? t('Try one free 1K preview without an account. Create an account and verify your email for 2K/4K generation, downloads, and {credits} starter credits.').replace('{credits}', () => String(billingConfig.freeMonthlyCredits))
                   : t('Verify your email to generate at 2K/4K and download files. You can still try one free 1K preview.')}</p>
-                <button type="button" onClick={() => onNavigateTab('pricing')} className="mt-1 underline">{t('View plans')}</button>
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new CustomEvent('panorama-open-auth', {
+                      detail: {
+                        mode: currentUser.id.startsWith('usr_guest') ? 'register' : 'login',
+                        notice: currentUser.id.startsWith('usr_guest')
+                          ? t('Create a free account and verify your email for 2K/4K generation, downloads, and {credits} starter credits.').replace('{credits}', () => String(billingConfig.freeMonthlyCredits))
+                          : t('Verify your email to unlock 2K/4K generation, downloads, and starter credits.'),
+                      },
+                    }))}
+                    className="px-3 py-1.5 rounded-lg bg-cyan-300 text-slate-950 font-bold hover:bg-cyan-200 transition-colors cursor-pointer"
+                  >
+                    {currentUser.id.startsWith('usr_guest') ? t('Create free account') : t('Verify email')}
+                  </button>
+                  <button type="button" onClick={() => onNavigateTab('pricing')} className="underline text-cyan-200 hover:text-white cursor-pointer">{t('View plans')}</button>
+                </div>
               </div>
             )}
             <button
@@ -1938,6 +1954,11 @@ export function GeneratorTab({
                   <span>
                     {t("Generating —")} {generationElapsed} {t("s elapsed")}
                   </span>
+                </>
+              ) : (currentUser.id.startsWith('usr_guest') || (currentUser.plan === 'free' && !currentUser.emailVerified)) ? (
+                <>
+                  <Sparkles className="w-4 h-4 fill-current text-slate-950" />
+                  <span>{t("Try 1 Free 1K Preview")}</span>
                 </>
               ) : (
                 <>
@@ -2257,6 +2278,40 @@ export function GeneratorTab({
                   : 'The model original save status is unknown. Download the original and current version before leaving.')}</p>
               <button type="button" onClick={handleDownloadOriginal} className="mt-2 underline">{t('Download model original')}</button>
               <button type="button" onClick={handleDownloadPng} className="ml-3 mt-2 underline">{t('Download current version')}</button>
+            </div>
+          )}
+          {previewOnly && currentPanoramaUrl && (
+            <div role="region" aria-label={t('Unlock full resolution and downloads')} className="rounded-2xl border border-cyan-400/40 bg-gradient-to-r from-cyan-950/75 via-slate-900/90 to-blue-950/70 p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-bold text-white">{t('Free 1K preview ready')}</p>
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30">
+                  +{billingConfig.freeMonthlyCredits} {t('starter credits')}
+                </span>
+              </div>
+              <p className="text-xs text-cyan-100/85 leading-relaxed">
+                {currentUser.id.startsWith('usr_guest')
+                  ? t('Create a free account to download this panorama, unlock 2K/4K generation, and get {credits} starter credits.').replace('{credits}', () => String(billingConfig.freeMonthlyCredits))
+                  : t('Verify your email to download this panorama, unlock 2K/4K generation, and claim your starter credits.')}
+              </p>
+              <div className="flex flex-wrap items-center gap-3 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent('panorama-open-auth', {
+                    detail: {
+                      mode: currentUser.id.startsWith('usr_guest') ? 'register' : 'login',
+                      notice: currentUser.id.startsWith('usr_guest')
+                        ? t('Create a free account to download this panorama in full resolution.')
+                        : t('Verify your email to download this panorama in full resolution.'),
+                    },
+                  }))}
+                  className="px-4 py-2 rounded-xl bg-cyan-300 hover:bg-cyan-200 text-slate-950 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  {currentUser.id.startsWith('usr_guest') ? t('Create free account') : t('Verify email')}
+                </button>
+                <button type="button" onClick={() => onNavigateTab('pricing')} className="text-xs underline text-cyan-200 hover:text-white cursor-pointer">
+                  {t('View plans')}
+                </button>
+              </div>
             </div>
           )}
           <div className="studio-export-actions grid grid-cols-2 gap-3">
