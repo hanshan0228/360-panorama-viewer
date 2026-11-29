@@ -117,8 +117,8 @@ export const HeroPanorama = memo(function HeroPanorama({ textureUrl, className =
     resizeObserver.observe(container);
 
     // ---- look-around state (degrees) ----
-    let targetLon = 52; // yaw, frames sunset palm canopy away from center mirror seam
-    let targetLat = 2; // pitch, slightly above horizon to show sky & palms
+    let targetLon = 200; // yaw, frames the glowing ringed planet and nebula core in view
+    let targetLat = 4; // pitch, centered slightly above the galactic plane
     let curLon = targetLon;
     let curLat = targetLat;
     let velLon = 0;
