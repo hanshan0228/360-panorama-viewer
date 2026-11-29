@@ -250,7 +250,7 @@ export function GeneratorTab({
     if (externalInputMode !== previousPresets.inputMode && externalInputMode) setInputMode(externalInputMode);
   }
 
-  const [resolution] = useState<ResolutionTier>('4K');
+  const [resolution, setResolution] = useState<ResolutionTier>('2K');
   const [seamCorrection, setSeamCorrection] = useState<boolean | 'auto'>('auto');
   const [isGenerating, setIsGenerating] = useState(false);
   const [selectedViewpoint, setSelectedViewpoint] = useState<string>('auto');
@@ -1761,6 +1761,44 @@ export function GeneratorTab({
               </div>
             </div>
           )}
+
+          {/* Resolution Tier Selector */}
+          <div className="space-y-1.5 pt-1 relative z-10">
+            <div className="flex items-center justify-between text-[11px] text-cyan-200/80 px-0.5">
+              <span className="font-semibold">{t("Output Resolution")}</span>
+              <span className="text-[10px] font-mono text-cyan-400/70">
+                {resolution === '1K' ? '1024×512' : resolution === '2K' ? '2048×1024+' : '3840×1920+'}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                { tier: '1K' as const, label: '1K', credits: billingConfig.creditCostPer1K },
+                { tier: '2K' as const, label: '2K', credits: billingConfig.creditCostPer2K },
+                { tier: '4K' as const, label: '4K', credits: billingConfig.creditCostPer4K },
+              ]).map((item) => {
+                const isSelected = resolution === item.tier;
+                const isLockedPreview = (currentUser.id.startsWith('usr_guest') || (currentUser.plan === 'free' && !currentUser.emailVerified)) && item.tier !== '1K';
+                return (
+                  <button
+                    key={item.tier}
+                    type="button"
+                    disabled={isGenerating || isLockedPreview}
+                    onClick={() => setResolution(item.tier)}
+                    className={`px-2.5 py-2 rounded-xl border text-xs font-semibold transition-all flex items-center justify-between cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                      isSelected
+                        ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-sm shadow-cyan-500/20'
+                        : 'bg-[#030e20]/70 border-cyan-500/20 text-cyan-200/75 hover:border-cyan-400/50 hover:text-white'
+                    }`}
+                  >
+                    <span className="font-bold">{item.label}</span>
+                    <span className="text-[10px] font-mono text-amber-300/90">
+                      {item.credits} {t("cr")}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           {/* Active User Account & Balance Bar */}
           <div className="flex items-center justify-between text-[11px] text-cyan-300/80 px-1 pt-1">
