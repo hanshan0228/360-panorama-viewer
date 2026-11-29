@@ -165,15 +165,29 @@ export function buildImageModelRequest(endpoint, { prompt, referenceImages = [],
       '2K': { width: 2048, height: 1024 },
       '4K': { width: 2048, height: 1024 },
     };
+    const isFluxLora = /(?:^|\/)flux-lora(?:$|\/)/.test(modelName);
+    const defaultPanoramaLoras = [
+      {
+        path: 'https://huggingface.co/jbilcke-hf/flux-dev-panorama-lora-2/resolve/main/flux_train_replicate.safetensors',
+        scale: 1,
+      },
+    ];
+    const loras = Array.isArray(endpoint.loras) && endpoint.loras.length
+      ? endpoint.loras
+      : isFluxLora ? defaultPanoramaLoras : null;
+    const effectivePrompt = isFluxLora && !/\bTOK\b/i.test(prompt)
+      ? `HDRI panoramic view of TOK, ${prompt}`
+      : prompt;
     const payload = {
-      prompt,
+      prompt: effectivePrompt,
       image_size: falSizes[resolution],
       num_images: 1,
       output_format: 'png',
       enable_safety_checker: true,
+      ...(isFluxLora ? { guidance_scale: 2.5, num_inference_steps: 28 } : {}),
       ...(refs.length ? { image_url: refs[0] } : {}),
-      ...(refs.length > 1 ? { image_urls: refs } : {}),
-      ...(Array.isArray(endpoint.loras) && endpoint.loras.length ? { loras: endpoint.loras } : {}),
+      ...(refs.length > 1 ? { image_url: refs[0], image_urls: refs } : {}),
+      ...(loras ? { loras } : {}),
     };
     return { url, headers, mode: 'fal', payload };
   }
