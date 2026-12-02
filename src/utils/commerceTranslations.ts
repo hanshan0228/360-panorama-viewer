@@ -3,6 +3,7 @@ import type { TranslationMessages } from './i18n';
 export const commerceMessages: TranslationMessages = {
   "en": {},
   "zh": {
+    "Remix this 360° →": "基于此全景二次创作 →",
     "credit": "积分",
     "Save {percent}% vs Starter Pack": "比新手包省 {percent}%",
     "Best per-credit value for regular creators": "高频创作者单积分最划算",
@@ -328,6 +329,7 @@ export const commerceMessages: TranslationMessages = {
     "Recurring charges begin only after you complete checkout on Waffo.": "仅在您于 Waffo 完成结账后才会开始周期扣款。"
   },
   "es": {
+    "Remix this 360° →": "Remezclar este 360° →",
     "credit": "crédito",
     "Save {percent}% vs Starter Pack": "Ahorra {percent}% vs. Paquete inicial",
     "Best per-credit value for regular creators": "Mejor precio por crédito para creadores habituales",
@@ -653,6 +655,7 @@ export const commerceMessages: TranslationMessages = {
     "Recurring charges begin only after you complete checkout on Waffo.": "Los cargos recurrentes comienzan solo después de completar el pago en Waffo."
   },
   "de": {
+    "Remix this 360° →": "Dieses 360° remixen →",
     "credit": "Credit",
     "Save {percent}% vs Starter Pack": "{percent}% sparen vs. Starter-Paket",
     "Best per-credit value for regular creators": "Bester Credit-Preis für regelmäßige Nutzung",
@@ -978,6 +981,7 @@ export const commerceMessages: TranslationMessages = {
     "Recurring charges begin only after you complete checkout on Waffo.": "Wiederkehrende Abbuchungen beginnen erst nach Abschluss des Checkouts bei Waffo."
   },
   "ja": {
+    "Remix this 360° →": "この360°をリミックス →",
     "credit": "クレジット",
     "Save {percent}% vs Starter Pack": "スターターパックより {percent}% お得",
     "Best per-credit value for regular creators": "継続利用で 1 クレジットあたり最安",

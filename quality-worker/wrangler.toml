@@ -12,4 +12,4 @@ binding = "PANORAMA_SHARES"
 id = "8f4f2171d5bb4990a2b4268964157be0"
 
 [triggers]
-crons = ["* * * * *"]
+crons = ["0 * * * *"]

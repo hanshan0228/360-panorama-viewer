@@ -33,6 +33,41 @@ async function shareApi(token: string | null, path = "", init: RequestInit = {},
   return data;
 }
 
+async function uploadShareThumbnail(id: string, source: Blob, token: string): Promise<void> {
+  if (!token || typeof createImageBitmap !== "function") return;
+  const bitmap = await createImageBitmap(source);
+  try {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    let thumbnail = "";
+    for (const width of [480, 320, 240]) {
+      canvas.width = Math.min(width, bitmap.width);
+      canvas.height = Math.max(1, Math.round(canvas.width / 2));
+      ctx.fillStyle = "#0b1115";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.78, 0.6, 0.42]) {
+        const candidate = canvas.toDataURL("image/jpeg", quality);
+        if (candidate.startsWith("data:image/jpeg;base64,") && JSON.stringify({ thumbnail: candidate }).length <= 28 * 1024) {
+          thumbnail = candidate;
+          break;
+        }
+      }
+      if (thumbnail) break;
+    }
+    if (!thumbnail || localStorage.getItem("panorama_server_user_token") !== token) return;
+    await fetch(`/api/shares/${id}/thumbnail`, {
+      method: "POST",
+      signal: AbortSignal.timeout(8000),
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ thumbnail }),
+    });
+  } finally {
+    bitmap.close();
+  }
+}
+
 export function SharePanoramaModal({
   isOpen,
   onClose,
@@ -105,6 +140,7 @@ export function SharePanoramaModal({
     if (signal.aborted || localStorage.getItem("panorama_server_user_token") !== token) return;
     const newShare = data.share;
     const shareUrl = linkFor(newShare.id, lang);
+    void uploadShareThumbnail(newShare.id, blob, token || "").catch(() => {});
     track('panorama_share_created', { listed, allowDownload });
     setShares(prev => [newShare, ...prev.filter(row => row.id !== newShare.id)]);
     setNewlyCreatedShareId(newShare.id);

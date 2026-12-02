@@ -3,6 +3,11 @@ import type { TranslationMessages } from './i18n';
 export const landingMessages: TranslationMessages = {
   "en": {},
   "zh": {
+    "Free Trial Credits": "免费试用积分",
+    "Need custom planet or fantasy world maps? Generate seamless 2:1 equirectangular textures with AI.": "需要定制星球或奇幻世界地图？用 AI 生成无缝 2:1 等距柱状贴图。",
+    "Need a custom world map or alien planet texture?": "需要定制世界地图或外星星球贴图？",
+    "Generate a seamless 2:1 equirectangular fantasy map or sci-fi planet texture with AI and wrap it onto your 3D globe.": "用 AI 生成无缝 2:1 等距柱状奇幻地图或科幻星球纹理，并一键包裹到 3D 球体上。",
+    "Generate AI Planet Map": "生成 AI 星球地图",
     "Load a map, image, or 360° photo": "加载地图、图片或 360° 照片",
     "Click \"Upload Custom Map Texture\" and pick any 2:1 image: a geographic world map, a fictional continent chart, a flat equirectangular photograph, or an exported 360° panorama.": "点击“上传自定义地图纹理”，选择 2:1 图片：世界地图、虚构大陆图、等距柱状照片或导出的 360° 全景。",
     "It wraps around the sphere instantly": "立即环绕贴合球体",
@@ -239,6 +244,11 @@ export const landingMessages: TranslationMessages = {
     "Click Export PNG in the globe controls to download a transparent-background image of your 3D planet, or toggle the Lat/Lon Grid to verify continent alignment.": "点击底部控制栏的“导出 PNG”即可下载透明背景的 3D 星球图，也可切换“经纬网格”核对大陆位置。"
   },
   "es": {
+    "Free Trial Credits": "Créditos de prueba gratis",
+    "Need custom planet or fantasy world maps? Generate seamless 2:1 equirectangular textures with AI.": "¿Necesitas mapas de mundos o planetas? Genera texturas equirectangulares 2:1 sin costuras con IA.",
+    "Need a custom world map or alien planet texture?": "¿Necesitas un mapa mundial o textura de planeta alienígena?",
+    "Generate a seamless 2:1 equirectangular fantasy map or sci-fi planet texture with AI and wrap it onto your 3D globe.": "Genera con IA un mapa de fantasía o textura planetaria 2:1 sin costuras y envuélvelo en tu globo 3D.",
+    "Generate AI Planet Map": "Generar mapa planetario con IA",
     "Load a map, image, or 360° photo": "Cargar un mapa, imagen o foto 360°",
     "Click \"Upload Custom Map Texture\" and pick any 2:1 image: a geographic world map, a fictional continent chart, a flat equirectangular photograph, or an exported 360° panorama.": "Pulsa «Subir textura de mapa» y elige una imagen 2:1: un mapa mundial, continentes ficticios, una foto equirectangular o un panorama 360° exportado.",
     "It wraps around the sphere instantly": "Se adapta a la esfera al instante",
@@ -475,6 +485,11 @@ export const landingMessages: TranslationMessages = {
     "Click Export PNG in the globe controls to download a transparent-background image of your 3D planet, or toggle the Lat/Lon Grid to verify continent alignment.": "Pulsa Exportar PNG en los controles del globo para descargar tu planeta con fondo transparente o activa la cuadrícula Lat/Lon."
   },
   "de": {
+    "Free Trial Credits": "Kostenloses Testguthaben",
+    "Need custom planet or fantasy world maps? Generate seamless 2:1 equirectangular textures with AI.": "Eigene Planeten- oder Fantasy-Weltkarten benötigt? Nahtlose 2:1-Equirektangular-Texturen mit KI erzeugen.",
+    "Need a custom world map or alien planet texture?": "Eigene Weltkarte oder fremde Planetentextur benötigt?",
+    "Generate a seamless 2:1 equirectangular fantasy map or sci-fi planet texture with AI and wrap it onto your 3D globe.": "Erzeuge mit KI eine nahtlose 2:1-Fantasy-Karte oder Sci-Fi-Planetentextur und lege sie auf deinen 3D-Globus.",
+    "Generate AI Planet Map": "KI-Planetenkarte erstellen",
     "Load a map, image, or 360° photo": "Karte, Bild oder 360°-Foto laden",
     "Click \"Upload Custom Map Texture\" and pick any 2:1 image: a geographic world map, a fictional continent chart, a flat equirectangular photograph, or an exported 360° panorama.": "Klicke auf „Eigene Kartentextur hochladen“ und wähle ein 2:1-Bild: Weltkarte, fiktive Kontinente, equirektangulares Foto oder exportiertes 360°-Panorama.",
     "It wraps around the sphere instantly": "Wird sofort um die Kugel gelegt",
@@ -711,6 +726,11 @@ export const landingMessages: TranslationMessages = {
     "Click Export PNG in the globe controls to download a transparent-background image of your 3D planet, or toggle the Lat/Lon Grid to verify continent alignment.": "Klicke auf PNG exportieren, um ein freigestelltes Planetenbild herunterzuladen, oder aktiviere das Gradnetz zur Prüfung."
   },
   "ja": {
+    "Free Trial Credits": "無料トライアルクレジット",
+    "Need custom planet or fantasy world maps? Generate seamless 2:1 equirectangular textures with AI.": "カスタム惑星やファンタジー世界地図が必要ですか？AIでシームレスな2:1正距円筒図法テクスチャを生成できます。",
+    "Need a custom world map or alien planet texture?": "カスタム世界地図や異星惑星のテクスチャが必要ですか？",
+    "Generate a seamless 2:1 equirectangular fantasy map or sci-fi planet texture with AI and wrap it onto your 3D globe.": "AIでシームレスな2:1ファンタジー地図やSF惑星テクスチャを生成し、3D地球儀に貼り付けられます。",
+    "Generate AI Planet Map": "AI惑星マップを生成",
     "Load a map, image, or 360° photo": "地図・画像・360° 写真を読み込む",
     "Click \"Upload Custom Map Texture\" and pick any 2:1 image: a geographic world map, a fictional continent chart, a flat equirectangular photograph, or an exported 360° panorama.": "「カスタム地図テクスチャをアップロード」で、世界地図、架空の大陸図、正距円筒写真、書き出した 360° パノラマなどの 2:1 画像を選びます。",
     "It wraps around the sphere instantly": "すぐに球体に貼り付け",

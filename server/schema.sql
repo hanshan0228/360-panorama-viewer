@@ -97,7 +97,7 @@ CREATE TABLE IF NOT EXISTS processed_events (
 CREATE TABLE IF NOT EXISTS panorama_shares (
   id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, title TEXT NOT NULL, width INTEGER NOT NULL,
   height INTEGER NOT NULL, size INTEGER NOT NULL, allow_download INTEGER NOT NULL,
-  created_at INTEGER NOT NULL, revoked_at INTEGER, ready INTEGER NOT NULL DEFAULT 0, stored_bytes INTEGER NOT NULL DEFAULT 20971520
+  listed INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, revoked_at INTEGER, ready INTEGER NOT NULL DEFAULT 0, stored_bytes INTEGER NOT NULL DEFAULT 20971520, thumbnail TEXT
 );
 CREATE INDEX IF NOT EXISTS panorama_shares_owner ON panorama_shares(owner_id, created_at);
 

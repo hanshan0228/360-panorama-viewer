@@ -34,6 +34,7 @@ export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: Sho
   const localHref = (path: string) => lang === 'en' ? path : `${path}?lang=${lang}`;
   const [shares, setShares] = useState<PublicShare[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [loadedThumbs, setLoadedThumbs] = useState<Record<string, boolean>>({});
   const [activeFaq, setActiveFaq] = useState<number | null>(0);
 
   useEffect(() => {
@@ -133,21 +134,22 @@ export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: Sho
         {/* ponytail: full-resolution images share the image-transfer safety limit, so cap the grid and let the browser lazy-load it. Move to a thumbnail endpoint if the showcase grows. */}
         {shares.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {shares.slice(0, 24).map(share => (
+            {shares.slice(0, 24).map((share, index) => (
               <a
                 key={share.id}
                 href={localHref(`/s/${share.id}`)}
                 className="group rounded-2xl overflow-hidden border border-cyan-500/20 bg-[#030c1d]/80 hover:border-cyan-400/60 transition-colors"
               >
-                <div className="aspect-[2/1] overflow-hidden bg-[#020914]">
+                <div className={`aspect-[2/1] overflow-hidden ${loadedThumbs[share.id] ? 'bg-[#020914]' : 'bg-gradient-to-br from-[#061833] via-[#082240] to-[#041225] animate-pulse'}`}>
                   <img
-                    src={`/api/shares/${share.id}/image`}
+                    src={`/api/shares/${share.id}/thumbnail`}
                     alt={t("{title} — 360° equirectangular panorama ({width}×{height})").replace("{title}", () => String(share.title)).replace("{width}", () => String(share.width)).replace("{height}", () => String(share.height))}
                     width={share.width}
                     height={share.height}
-                    loading="lazy"
+                    loading={index < 6 ? 'eager' : 'lazy'}
                     decoding="async"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    onLoad={() => setLoadedThumbs(prev => (prev[share.id] ? prev : { ...prev, [share.id]: true }))}
+                    className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-500 ${loadedThumbs[share.id] ? 'opacity-100' : 'opacity-0'}`}
                   />
                 </div>
                 <div className="p-4 space-y-1">

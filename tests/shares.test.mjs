@@ -31,7 +31,7 @@ function fixture(t) {
       method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
       ...(body === undefined ? {} : { body: typeof body === 'object' && !ArrayBuffer.isView(body) ? JSON.stringify(body) : body }),
     }) });
-    return { response, data: response.headers.get('Content-Type')?.startsWith('application/json') ? await response.json() : null };
+    return { response, data: method !== 'HEAD' && response.headers.get('Content-Type')?.startsWith('application/json') ? await response.json() : null };
   };
   const create = (options, listed = false) => call(`?title=Alpine%20lake&allowDownload=1${listed ? '&listed=1' : ''}`, { body: png, headers: { 'Content-Type': 'image/png' }, ...options });
   return { db, sqlite, storage, objects, metadata, call, create };
@@ -185,4 +185,35 @@ test('share storage budgets apply across owners and keep failed deletion capacit
  await f.call('/'+id,{token:'other',body:{action:'revoke'}});
  assert.equal((await f.call('/'+id+'/image',{token:null})).response.status,404);
  assert.equal(f.sqlite.prepare('SELECT stored_bytes FROM panorama_shares WHERE id = ?').get(id).stored_bytes,128*1024*1024);
+});
+
+test('HEAD requests and share thumbnails work anonymously and respect ownership and revocation', async t => {
+  const f = fixture(t);
+  const created = await f.create({}, true);
+  const id = created.data.share.id;
+  for (const suffix of ['', '/image', '/download', '/thumbnail']) {
+    const res = await f.call(`/${id}${suffix}`, { token: null, method: 'HEAD' });
+    assert.equal(res.response.status, 200);
+    assert.equal(await res.response.text(), '');
+  }
+  // Fallback when no thumbnail has been uploaded yet serves the original image.
+  const fallbackThumb = await f.call(`/${id}/thumbnail`, { token: null });
+  assert.equal(fallbackThumb.response.status, 200);
+  assert.deepEqual(Buffer.from(await fallbackThumb.response.arrayBuffer()), png);
+
+  const thumbUrl = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+  assert.equal((await f.call(`/${id}/thumbnail`, { token: 'other', body: { thumbnail: thumbUrl } })).response.status, 404);
+  assert.equal((await f.call(`/${id}/thumbnail`, { body: { thumbnail: 'not-a-data-url' } })).response.status, 400);
+  assert.equal((await f.call(`/${id}/thumbnail`, { body: { thumbnail: thumbUrl } })).response.status, 200);
+
+  const servedThumb = await f.call(`/${id}/thumbnail`, { token: null });
+  assert.equal(servedThumb.response.status, 200);
+  assert.equal(servedThumb.response.headers.get('Content-Type'), 'image/jpeg');
+  const headThumb = await f.call(`/${id}/thumbnail`, { token: null, method: 'HEAD' });
+  assert.equal(headThumb.response.status, 200);
+  assert.equal(headThumb.response.headers.get('Content-Type'), 'image/jpeg');
+
+  await f.call('/' + id, { body: { action: 'revoke' } });
+  assert.equal((await f.call(`/${id}/thumbnail`, { token: null })).response.status, 404);
+  assert.equal((await f.call(`/${id}/image`, { token: null, method: 'HEAD' })).response.status, 404);
 });

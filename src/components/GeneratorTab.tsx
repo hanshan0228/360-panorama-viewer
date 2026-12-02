@@ -57,7 +57,6 @@ import { repairPanoramaPoles } from '../utils/poleRepair';
 import { rollPanoramaCanvas } from '../utils/seamInpaint';
 import { inspectImageResolution, type ImageResolution } from '../utils/imageModelRequest.mjs';
 import { saveWorkThumbnail } from '../utils/workThumbnail';
-import { requestAnonymousPreview } from '../utils/commercialApi';
 import { track } from '../utils/analytics';
 import {
   getCurrentUser,
@@ -269,7 +268,6 @@ export function GeneratorTab({
   const [workPrompt, setWorkPrompt] = useState<{ url: string; prompt: string } | null>(null);
   const [saveStatus, setSaveStatus] = useState<{ url: string; status: 'saved' | 'unsaved' | 'unknown' } | null>(null);
   const [isPreviewActive, setIsPreviewActive] = useState(false);
-  const [previewOnly, setPreviewOnly] = useState(false);
   const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
   const [isPackagingZip, setIsPackagingZip] = useState(false);
   const [recentWorks, setRecentWorks] = useState<Array<{ id: string; prompt: string; thumbnail: string | null; localUrl?: string }>>([]);
@@ -365,13 +363,13 @@ export function GeneratorTab({
   const upgradePromptTracked = useRef(false);
 
   useEffect(() => {
-    if (isUpgradeOpen && !upgradePromptTracked.current && !previewOnly) {
+    if (isUpgradeOpen && !upgradePromptTracked.current) {
       upgradePromptTracked.current = true;
       track('upgrade_prompt_viewed', { trigger: 'credits_exhausted', resolution });
     } else if (!isUpgradeOpen && upgradePromptTracked.current) {
       upgradePromptTracked.current = false;
     }
-  }, [isUpgradeOpen, previewOnly, resolution]);
+  }, [isUpgradeOpen, resolution]);
 
   // Restore unauthenticated draft once user signs in / verifies
   useEffect(() => {
@@ -634,7 +632,6 @@ export function GeneratorTab({
 
   const handlePreviewSample = () => {
     if (isGenerating || isUpscalingClarity) return;
-    setPreviewOnly(false);
     originalOwner.current = null;
     setOriginalRawUrl(null); setEnhanced4kUrl(null); setResultQuality(null); setSaveStatus(null); setWorkPrompt(null); setGenerationTiming(null);
     setFeedbackNotice(null); setApiError(null);
@@ -648,7 +645,6 @@ export function GeneratorTab({
 
   const handleRemixScene = () => {
     if (!currentPanoramaUrl || isGenerating || currentPanoramaUrl === coastalCover) return;
-    if (requireAccountForExport()) return;
     setInputMode('image');
     setReferenceImages([{
       id: `remix-${Date.now()}`,
@@ -660,72 +656,6 @@ export function GeneratorTab({
     if (promptInput) {
       promptInput.focus();
       promptInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  };
-
-  // One free 1K preview per visitor network per week; the server enforces the allowance.
-  const handleFreePreview = async (styleSuffix: string, isCurrentGeneration: () => boolean) => {
-    const isUnauth = currentUser.id.startsWith('usr_guest') || !localStorage.getItem('panorama_server_user_token');
-    const askForAccount = (notice: string) => {
-      try {
-        if (typeof sessionStorage !== 'undefined') {
-          sessionStorage.setItem('panorama_pending_draft', JSON.stringify({
-            prompt,
-            selectedStyle,
-            selectedViewpoint,
-            negativePrompt,
-            resolution,
-            inputMode,
-            referenceImages,
-          }));
-        }
-      } catch { /* the draft is a convenience only */ }
-      window.dispatchEvent(new CustomEvent('panorama-open-auth', {
-        detail: { mode: isUnauth ? 'register' : 'login', notice },
-      }));
-    };
-    const refPreviews = inputMode === 'image' ? referenceImages.map(r => r.preview) : [];
-    const viewpoint = typeof CAMERA_VIEWPOINTS !== 'undefined' ? CAMERA_VIEWPOINTS.find(v => v.id === selectedViewpoint) : undefined;
-    const previewPrompt = buildPanoramaPrompt(
-      viewpoint?.promptSnippet && prompt.trim() ? `${prompt.trim()}, ${viewpoint.promptSnippet}` : prompt,
-      styleSuffix,
-      refPreviews.length > 0,
-      typeof negativePrompt === 'string' ? negativePrompt : ''
-    );
-    setIsGenerating(true);
-    setApiError(null);
-    setGenerationStage(t('Generating your free 1K preview'));
-    try {
-      const preview = await requestAnonymousPreview(previewPrompt, refPreviews);
-      if (!isCurrentGeneration()) return;
-      if (!preview.success || !preview.imageUrl) {
-        if (preview.code === 'PREVIEW_USED' || preview.code === 'PREVIEW_BUDGET') {
-          askForAccount(t('Free previews are limited. Create an account to keep generating.'));
-        } else {
-          setApiError(t(preview.error || 'Preview generation is temporarily unavailable.'));
-        }
-        return;
-      }
-      originalOwner.current = null;
-      setPreviewOnly(true);
-      setOriginalRawUrl(preview.imageUrl);
-      setResultQuality(null);
-      setWorkPrompt(null);
-      setSaveStatus(null);
-      setEnhanced4kUrl(null);
-      setIsPreviewActive(false);
-      setGenerationTiming(`${t('Free 1K preview')}${preview.modelUsed ? ` · ${preview.modelUsed}` : ''}`);
-      onPanoramaChange(preview.imageUrl, null);
-      if (typeof document !== 'undefined') {
-        document.getElementById('studio-preview-stage')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-      track('preview_generated', { model: preview.modelUsed || 'unknown', resolution: '1K' });
-      setFeedbackNotice(t('Free 1K preview ready. Create a free account for 2K/4K generation and downloads.'));
-    } catch (error) {
-      if (isCurrentGeneration()) setApiError(error instanceof Error ? t(error.message) : t('Preview generation is temporarily unavailable.'));
-    } finally {
-      setIsGenerating(false);
-      setGenerationStage('');
     }
   };
 
@@ -751,7 +681,31 @@ export function GeneratorTab({
       return;
     }
     if (user.id.startsWith('usr_guest') || !sessionToken || (user.plan === 'free' && !user.emailVerified)) {
-      await handleFreePreview(styleObj?.promptSuffix || '', isCurrentGeneration);
+      const isUnauth = user.id.startsWith('usr_guest') || !sessionToken;
+      setApiError(t(isUnauth
+        ? 'Register and verify your email before using free AI generation.'
+        : 'Verify your email before generating. Trial credits are subject to eligibility.'));
+      try {
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem('panorama_pending_draft', JSON.stringify({
+            prompt,
+            selectedStyle,
+            selectedViewpoint,
+            negativePrompt,
+            resolution,
+            inputMode,
+            referenceImages,
+          }));
+        }
+      } catch { /* the draft is a convenience only */ }
+      window.dispatchEvent(new CustomEvent('panorama-open-auth', {
+        detail: {
+          mode: isUnauth ? 'register' : 'login',
+          notice: isUnauth
+            ? t('Create a free account and verify your email for 2K/4K generation, downloads, and {credits} starter credits.').replace('{credits}', () => String(billingConfig.freeMonthlyCredits))
+            : t('Verify your email to unlock 2K/4K generation, downloads, and starter credits.'),
+        },
+      }));
       return;
     }
 
@@ -944,7 +898,6 @@ export function GeneratorTab({
       setGenerationTiming(`${t('Requested:')} ${resolution} · ${originalSize} · ${t('Model/network (including failover):')} ${(modelElapsed / 1000).toFixed(1)} s · ${t('Image processing:')} ${(processingElapsed / 1000).toFixed(1)} s${processingFailed ? ` ${t('(processing failed; original image preserved)')}` : ''} · ${t('Attempts:')} ${attemptSummary}${bestAttempt?.library ? bestAttempt.library.saved ? ` · ${t('Saved privately in My works')}` : ` · ${t('NOT saved:')} ${t(bestAttempt.library.error ?? '')}` : ''}`);
       originalOwner.current = sessionToken;
       setOriginalRawUrl(rawGenUrl);
-      setPreviewOnly(false);
       setWorkPrompt(null);
       setSaveStatus({ url: rawGenUrl, status: bestAttempt?.library ? bestAttempt.library.saved ? 'saved' : 'unsaved' : 'unknown' });
       setResultQuality({ url: finalDataUrl, quality: bestAttempt?.quality });
@@ -1031,7 +984,6 @@ export function GeneratorTab({
     (currentUser.plan !== 'free' || currentUser.creditsTotal > billingConfig.freeMonthlyCredits);
 
   const requirePaidExport = (featureLabel: string): boolean => {
-    if (requireAccountForExport()) return true;
     if (hasPaidExportAccess) return false;
     setFeedbackNotice(t('{feature} requires a credit pack or paid plan.').replace('{feature}', () => featureLabel));
     upgradePromptTracked.current = true;
@@ -1122,26 +1074,16 @@ export function GeneratorTab({
     }
   };
 
-  const requireAccountForExport = (): boolean => {
-    if (!previewOnly) return false;
-    window.dispatchEvent(new CustomEvent('panorama-open-auth', {
-      detail: { mode: 'register', notice: t('Create a free account to download this panorama in full resolution.') },
-    }));
-    return true;
-  };
-
   const handleDownloadPng = () => {
-    if (requireAccountForExport()) return;
     const a = document.createElement('a');
     a.href = currentPanoramaUrl;
     a.download = `360-panorama-${selectedStyle}-${Date.now()}.png`;
     a.click();
-    if (typeof track === 'function') track('panorama_download', { format: 'png', source: previewOnly ? 'preview' : 'generated' });
+    if (typeof track === 'function') track('panorama_download', { format: 'png', source: 'generated' });
   };
 
   const handleDownloadOriginal = async () => {
     if (!originalRawUrl) return;
-    if (requireAccountForExport()) return;
     try {
       const response = await fetch(originalRawUrl, { signal: AbortSignal.timeout(30000) });
       if (!response.ok) throw new Error(t("Original image download failed"));
@@ -1161,7 +1103,6 @@ export function GeneratorTab({
   };
 
   const handleExportHdr = () => {
-    if (requireAccountForExport()) return;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
@@ -1178,7 +1119,7 @@ export function GeneratorTab({
         a.download = `360-environment-${selectedStyle}.hdr`;
         a.click();
         URL.revokeObjectURL(url);
-        if (typeof track === 'function') track('panorama_download', { format: 'hdr', source: previewOnly ? 'preview' : 'generated' });
+        if (typeof track === 'function') track('panorama_download', { format: 'hdr', source: 'generated' });
       }
     };
     img.onerror = () => {
@@ -1188,7 +1129,6 @@ export function GeneratorTab({
   };
 
   const handleDownloadVrJpg = () => {
-    if (requireAccountForExport()) return;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = async () => {
@@ -1205,7 +1145,7 @@ export function GeneratorTab({
         a.download = `360-vr-photosphere-${selectedStyle}-${canvas.width}x${canvas.height}-${Date.now()}.jpg`;
         a.click();
         URL.revokeObjectURL(url);
-        if (typeof track === 'function') track('panorama_download', { format: 'vr_jpg', source: previewOnly ? 'preview' : 'generated' });
+        if (typeof track === 'function') track('panorama_download', { format: 'vr_jpg', source: 'generated' });
       }
     };
     img.onerror = () => {
@@ -1243,7 +1183,7 @@ export function GeneratorTab({
   const handleAiSeamRepair = async () => {
     const sourceOwner = getPanoramaOwner();
     if (!currentPanoramaUrl || isBundledPreview || isRepairingSeam) return;
-    if (previewOnly || !currentUser || currentUser.id.startsWith('usr_guest')) {
+    if (!currentUser || currentUser.id.startsWith('usr_guest')) {
       setIsUpgradeOpen(true);
       return;
     }
@@ -1483,7 +1423,7 @@ export function GeneratorTab({
               document.getElementById('studio-preview')?.focus({ preventScroll: true });
             }}><Play aria-hidden="true" size={15} /> {t("Try the 360° demo")}</button>}
           </div>
-          <span className="studio-hero-note">{isViewerHomepage ? t("Viewing is free · AI generation uses credits") : t("AI generation uses credits. Preview is free.")}</span>
+          <span className="studio-hero-note">{t("Viewing is free · AI generation uses credits")}</span>
         </div>
         <div className="studio-hero-caption"><span>{t("DEEP SPACE NEBULA")} <span>{t("/ 360° PANORAMA")}</span></span><span aria-hidden="true">{t("↗ A DIFFERENT PERSPECTIVE")}</span></div>
       </section>
@@ -1871,12 +1811,11 @@ export function GeneratorTab({
                 { tier: '4K' as const, label: '4K', credits: billingConfig.creditCostPer4K },
               ]).map((item) => {
                 const isSelected = resolution === item.tier;
-                const isLockedPreview = (currentUser.id.startsWith('usr_guest') || (currentUser.plan === 'free' && !currentUser.emailVerified)) && item.tier !== '1K';
                 return (
                   <button
                     key={item.tier}
                     type="button"
-                    disabled={isGenerating || isLockedPreview}
+                    disabled={isGenerating}
                     onClick={() => setResolution(item.tier)}
                     className={`px-2.5 py-2 rounded-xl border text-xs font-semibold transition-all flex items-center justify-between cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                       isSelected
@@ -1919,8 +1858,8 @@ export function GeneratorTab({
               <div id="studio-trial-notice" className="studio-trial-notice mb-3 text-xs text-cyan-200">
                 <p className="font-semibold">{t('Before you generate')}</p>
                 <p>{currentUser.id.startsWith('usr_guest')
-                  ? t('Try one free 1K preview without an account. Create an account and verify your email for 2K/4K generation, downloads, and {credits} starter credits.').replace('{credits}', () => String(billingConfig.freeMonthlyCredits))
-                  : t('Verify your email to generate at 2K/4K and download files. You can still try one free 1K preview.')}</p>
+                  ? t('Create an account and verify your email. Eligible accounts receive {credits} starter credits once; no subscription required.').replace('{credits}', () => String(billingConfig.freeMonthlyCredits))
+                  : t('Verify your email before generating. Trial credits are subject to eligibility.')}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-3">
                   <button
                     type="button"
@@ -1954,11 +1893,6 @@ export function GeneratorTab({
                   <span>
                     {t("Generating —")} {generationElapsed} {t("s elapsed")}
                   </span>
-                </>
-              ) : (currentUser.id.startsWith('usr_guest') || (currentUser.plan === 'free' && !currentUser.emailVerified)) ? (
-                <>
-                  <Sparkles className="w-4 h-4 fill-current text-slate-950" />
-                  <span>{t("Try 1 Free 1K Preview")}</span>
                 </>
               ) : (
                 <>
@@ -2280,40 +2214,6 @@ export function GeneratorTab({
               <button type="button" onClick={handleDownloadPng} className="ml-3 mt-2 underline">{t('Download current version')}</button>
             </div>
           )}
-          {previewOnly && currentPanoramaUrl && (
-            <div role="region" aria-label={t('Unlock full resolution and downloads')} className="rounded-2xl border border-cyan-400/40 bg-gradient-to-r from-cyan-950/75 via-slate-900/90 to-blue-950/70 p-4 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-bold text-white">{t('Free 1K preview ready')}</p>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30">
-                  +{billingConfig.freeMonthlyCredits} {t('starter credits')}
-                </span>
-              </div>
-              <p className="text-xs text-cyan-100/85 leading-relaxed">
-                {currentUser.id.startsWith('usr_guest')
-                  ? t('Create a free account to download this panorama, unlock 2K/4K generation, and get {credits} starter credits.').replace('{credits}', () => String(billingConfig.freeMonthlyCredits))
-                  : t('Verify your email to download this panorama, unlock 2K/4K generation, and claim your starter credits.')}
-              </p>
-              <div className="flex flex-wrap items-center gap-3 pt-0.5">
-                <button
-                  type="button"
-                  onClick={() => window.dispatchEvent(new CustomEvent('panorama-open-auth', {
-                    detail: {
-                      mode: currentUser.id.startsWith('usr_guest') ? 'register' : 'login',
-                      notice: currentUser.id.startsWith('usr_guest')
-                        ? t('Create a free account to download this panorama in full resolution.')
-                        : t('Verify your email to download this panorama in full resolution.'),
-                    },
-                  }))}
-                  className="px-4 py-2 rounded-xl bg-cyan-300 hover:bg-cyan-200 text-slate-950 text-xs font-bold transition-colors cursor-pointer"
-                >
-                  {currentUser.id.startsWith('usr_guest') ? t('Create free account') : t('Verify email')}
-                </button>
-                <button type="button" onClick={() => onNavigateTab('pricing')} className="text-xs underline text-cyan-200 hover:text-white cursor-pointer">
-                  {t('View plans')}
-                </button>
-              </div>
-            </div>
-          )}
           <div className="studio-export-actions grid grid-cols-2 gap-3">
             {currentPanoramaUrl && currentPanoramaUrl !== coastalCover && (
               <button
@@ -2358,7 +2258,7 @@ export function GeneratorTab({
             <button
               type="button"
               disabled={isGenerating}
-              onClick={() => { if (!requireAccountForExport()) setIsShareOpen(true); }}
+              onClick={() => setIsShareOpen(true)}
               className="glass-card p-3.5 rounded-2xl text-left cursor-pointer group hover:border-teal-400/50 transition-all"
             >
               <div className="flex items-center justify-between mb-2 text-teal-300 group-hover:text-teal-200">
@@ -2443,7 +2343,7 @@ export function GeneratorTab({
 
             <button
               type="button"
-              onClick={() => { if (!requireAccountForExport()) setIsVideoModalOpen(true); }}
+              onClick={() => setIsVideoModalOpen(true)}
               className="glass-card p-3.5 rounded-2xl text-left cursor-pointer group hover:border-purple-400/50 transition-all"
             >
               <div className="flex items-center justify-between mb-2 text-purple-400 group-hover:text-purple-300">

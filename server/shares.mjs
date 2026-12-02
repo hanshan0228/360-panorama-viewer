@@ -1,24 +1,55 @@
 import { SHARE_STORAGE_LIMIT, ensureByteAccounting } from './storageBudget.mjs';
-import { initRisk, consumeLimit, sourceKey } from './risk.mjs';
+import { initRisk, consumeLimit, sourceKey, readJsonLimited } from './risk.mjs';
 const MAX_BYTES = 20 * 1024 * 1024;
+const MAX_THUMBNAIL_BODY = 32 * 1024;
+const initializedShareDbs = new WeakSet();
 const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow' };
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { ...headers, 'Content-Type': 'application/json', ...extra } });
 export const shareSchema = `CREATE TABLE IF NOT EXISTS panorama_shares (
   id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, title TEXT NOT NULL, width INTEGER NOT NULL,
   height INTEGER NOT NULL, size INTEGER NOT NULL, allow_download INTEGER NOT NULL,
   listed INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, revoked_at INTEGER, ready INTEGER NOT NULL DEFAULT 0,
-  stored_bytes INTEGER NOT NULL DEFAULT 20971520
+  stored_bytes INTEGER NOT NULL DEFAULT 20971520, thumbnail TEXT
 )`;
 
-// Idempotent migration: share tables created before the public showcase flag keep working.
+// Idempotent migration: share tables created before listed/thumbnail columns keep working.
 export async function ensureShareColumns(db) {
   const columns = await db.prepare('PRAGMA table_info(panorama_shares)').all();
-  if (columns.results.some(column => column.name === 'listed')) return;
-  try { await db.prepare('ALTER TABLE panorama_shares ADD COLUMN listed INTEGER NOT NULL DEFAULT 0').run(); }
-  catch (error) {
-    const current = await db.prepare('PRAGMA table_info(panorama_shares)').all();
-    if (!current.results.some(column => column.name === 'listed')) throw error;
+  for (const [name, ddl] of [
+    ['listed', 'ALTER TABLE panorama_shares ADD COLUMN listed INTEGER NOT NULL DEFAULT 0'],
+    ['thumbnail', 'ALTER TABLE panorama_shares ADD COLUMN thumbnail TEXT'],
+  ]) {
+    if (columns.results.some(column => column.name === name)) continue;
+    try { await db.prepare(ddl).run(); }
+    catch (error) {
+      const current = await db.prepare('PRAGMA table_info(panorama_shares)').all();
+      if (!current.results.some(column => column.name === name)) throw error;
+    }
   }
+}
+
+function decodeThumbnailDataUrl(value) {
+  if (typeof value !== 'string') return null;
+  const match = value.match(/^data:(image\/(?:jpeg|webp|png));base64,([A-Za-z0-9+/]+={0,2})$/);
+  if (!match) return null;
+  try {
+    const binary = atob(match[2]);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes.length ? { mime: match[1], bytes } : null;
+  } catch {
+    return null;
+  }
+}
+
+async function ensureShareDbReady(rawDb, db) {
+  if (initializedShareDbs.has(rawDb)) return;
+  await db.prepare(shareSchema).run();
+  await ensureByteAccounting(db, 'panorama_shares', MAX_BYTES);
+  await ensureShareColumns(db);
+  await db.prepare('CREATE INDEX IF NOT EXISTS panorama_shares_owner ON panorama_shares(owner_id, created_at)').run();
+  await initRisk(db);
+  initializedShareDbs.add(rawDb);
 }
 
 async function readLimited(request, maximum) {
@@ -91,33 +122,58 @@ export function inspectSharedImage(bytes, contentType) {
 
 export async function handleShareRequest({ request, db, storage }) {
   if (!db || !storage) return json({ error: 'Panorama sharing is not available on this server yet.' }, 503);
+  const rawDb = db;
   // Always read access/revocation from the primary database; KV holds immutable image bytes only.
   db = db.withSession ? db.withSession('first-primary') : db;
-  await db.prepare(shareSchema).run();
-  await ensureByteAccounting(db, 'panorama_shares', MAX_BYTES);
-  await ensureShareColumns(db);
-  await db.prepare('CREATE INDEX IF NOT EXISTS panorama_shares_owner ON panorama_shares(owner_id, created_at)').run();
+  await ensureShareDbReady(rawDb, db);
   const url = new URL(request.url);
-  const match = url.pathname.replace(/\/+$/, '').match(/^\/api\/shares(?:\/([a-f0-9]{32})(?:\/(image|download))?)?$/);
+  const match = url.pathname.replace(/\/+$/, '').match(/^\/api\/shares(?:\/([a-f0-9]{32})(?:\/(image|download|thumbnail))?)?$/);
   if (!match) return json({ error: 'Share not found' }, 404);
   const [, id, media] = match;
   const method = request.method;
-  if (id && method === 'GET') {
-    const row = await db.prepare('SELECT id, title, width, height, allow_download, listed, created_at FROM panorama_shares WHERE id = ? AND revoked_at IS NULL AND ready = 1').bind(id).first();
+  if (id && (method === 'GET' || method === 'HEAD')) {
+    const selectCols = media === 'thumbnail'
+      ? 'id, title, width, height, allow_download, listed, created_at, thumbnail'
+      : 'id, title, width, height, allow_download, listed, created_at';
+    const row = await db.prepare(`SELECT ${selectCols} FROM panorama_shares WHERE id = ? AND revoked_at IS NULL AND ready = 1`).bind(id).first();
     if (!row) return json({ error: 'This panorama link is unavailable or has been revoked.' }, 404);
-    if (!media) return json({ share: { id: row.id, title: row.title, width: row.width, height: row.height, allowDownload: !!row.allow_download, listed: !!row.listed, createdAt: row.created_at } });
+    if (!media) {
+      const sharePayload = { share: { id: row.id, title: row.title, width: row.width, height: row.height, allowDownload: !!row.allow_download, listed: !!row.listed, createdAt: row.created_at } };
+      return method === 'HEAD'
+        ? new Response(null, { status: 200, headers: { ...headers, 'Content-Type': 'application/json' } })
+        : json(sharePayload);
+    }
     if (media === 'download' && !row.allow_download) return json({ error: 'The author has disabled the download button.' }, 403);
-    await initRisk(db);
-    if (!await consumeLimit(db, 'share-read:'+await sourceKey(request), 120, 3600000) || !await consumeLimit(db, 'share-read-global', 3000, 86400000)) return json({ error: 'Image transfer safety limit reached. Please try later.' }, 429);
+    if (media === 'thumbnail') {
+      const thumb = decodeThumbnailDataUrl(row.thumbnail);
+      if (thumb) {
+        const ext = thumb.mime === 'image/jpeg' ? 'jpg' : thumb.mime === 'image/webp' ? 'webp' : 'png';
+        return new Response(method === 'HEAD' ? null : thumb.bytes, {
+          headers: { ...headers, 'Content-Type': thumb.mime, 'Content-Disposition': `inline; filename="panorama-${id}-thumb.${ext}"` },
+        });
+      }
+    }
+    if (method === 'GET') {
+      const source = await sourceKey(request);
+      const [ipOk, globalOk] = await Promise.all([
+        consumeLimit(db, 'share-read:' + source, 120, 3600000),
+        consumeLimit(db, 'share-read-global', 3000, 86400000),
+      ]);
+      if (!ipOk || !globalOk) return json({ error: 'Image transfer safety limit reached. Please try later.' }, 429);
+    }
     const image = await storage.getWithMetadata(`panorama:${id}`, 'stream');
     if (!image.value) return json({ error: 'This image is still becoming available. Please try again shortly.' }, 503, { 'Retry-After': '5' });
     const mime = image.metadata?.contentType === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+    if (method === 'HEAD') {
+      await image.value.cancel?.().catch?.(() => {});
+      return new Response(null, { status: 200, headers: { ...headers, 'Content-Type': mime,
+        'Content-Disposition': `${media === 'download' ? 'attachment' : 'inline'}; filename="panorama-${id}.${mime === 'image/jpeg' ? 'jpg' : 'png'}"` } });
+    }
     return new Response(image.value, { headers: { ...headers, 'Content-Type': mime,
       'Content-Disposition': `${media === 'download' ? 'attachment' : 'inline'}; filename="panorama-${id}.${mime === 'image/jpeg' ? 'jpg' : 'png'}"` } });
   }
   // Anonymous showcase feed: only shares whose owner opted into public listing.
   if (!id && method === 'GET' && url.searchParams.get('public') === '1') {
-    await initRisk(db);
     if (!await consumeLimit(db, 'share-listing:' + await sourceKey(request), 60, 3600000)) return json({ error: 'Too many showcase requests. Please try again later.' }, 429);
     const rows = await db.prepare('SELECT id, title, width, height, created_at FROM panorama_shares WHERE listed = 1 AND ready = 1 AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 200').all();
     return json({ shares: rows.results.map(row => ({ id: row.id, title: row.title, width: row.width, height: row.height, createdAt: row.created_at })) });
@@ -158,6 +214,22 @@ export async function handleShareRequest({ request, db, storage }) {
         throw error;
       }
       return json({ share: { id: shareId, title, width, height, allowDownload, listed, createdAt } }, 201);
+    }
+    if (id && media === 'thumbnail' && method === 'POST') {
+      const row = await db.prepare('SELECT owner_id FROM panorama_shares WHERE id = ? AND revoked_at IS NULL AND ready = 1').bind(id).first();
+      if (!row || row.owner_id !== user.id) return json({ error: 'Share not found' }, 404);
+      let body;
+      try { body = await readJsonLimited(request, MAX_THUMBNAIL_BODY); }
+      catch (err) {
+        if (err instanceof RangeError) return json({ error: 'Thumbnail is too large.' }, 413);
+        return json({ error: 'Invalid thumbnail payload.' }, 400);
+      }
+      const thumbnail = typeof body?.thumbnail === 'string' ? body.thumbnail : '';
+      if (thumbnail.length > MAX_THUMBNAIL_BODY || !decodeThumbnailDataUrl(thumbnail)) {
+        return json({ error: 'Thumbnail must be a compact base64 JPEG, WebP, or PNG image.' }, 400);
+      }
+      await db.prepare('UPDATE panorama_shares SET thumbnail = ? WHERE id = ? AND owner_id = ?').bind(thumbnail, id, user.id).run();
+      return json({ success: true });
     }
     if (id && !media && method === 'POST') {
       const row = await db.prepare('SELECT owner_id FROM panorama_shares WHERE id = ? AND revoked_at IS NULL AND ready = 1').bind(id).first();

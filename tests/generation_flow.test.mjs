@@ -979,17 +979,21 @@ test('cloud generation defers balance checks to server rather than rejecting on 
   const end = source.indexOf('// 3. Check execution pipeline availability', start);
   assert.ok(start >= 0 && end > start);
   let error;
+  const authEvents = [];
   const check = callbackWithContext(`async ()=>{${source.slice(start, end)}return true;}`, {
     currentUser: { ...accountFixture(), creditsBalance: 2 }, creditsCost: 4, resolution: '4K', styleObj: undefined,
+    prompt: 'Test', selectedStyle: 'custom', selectedViewpoint: 'auto', negativePrompt: '', inputMode: 'text', referenceImages: [],
+    billingConfig: { freeMonthlyCredits: 4 },
     generationRef: { current: { mounted: true, request: 0 } }, getCurrentUser: () => accountFixture(),
-    setApiError: message => { error = message; }, window: { dispatchEvent() {} }, handleFreePreview: async () => {}, setIsUpgradeOpen() {},
+    setApiError: message => { error = message; }, window: { dispatchEvent: e => authEvents.push(e) }, setIsUpgradeOpen() {},
   });
   localStorage.setItem('panorama_server_user_token', 'valid-token');
   assert.equal(await check(), true);
   assert.equal(error, undefined);
   localStorage.removeItem('panorama_server_user_token');
-  assert.equal(await check(), undefined, 'guests move to the free 1K preview instead of a local credit rejection');
-  assert.equal(error, undefined);
+  assert.equal(await check(), undefined, 'unauthenticated sessions prompt registration instead of calling a model');
+  assert.equal(authEvents.length, 1);
+  assert.match(error, /Register and verify your email/);
 });
 
 test('generation finishing after an account switch does not overwrite the new account', async () => {
@@ -2508,7 +2512,8 @@ test('generator preserves attached photos across failover and asks to extend the
 test('a stale credit balance cannot start any model request without a registered session', async () => {
   let prompted = 0;
   const fixture = generatorRegressionContext({ localStorage: { getItem: () => null },
-    handleFreePreview: async () => { prompted++; }, generateWithGemini: () => assert.fail('Anonymous generation must not reach a model'),
+    billingConfig: { freeMonthlyCredits: 4 },
+    window: { dispatchEvent() { prompted++; } }, generateWithGemini: () => assert.fail('Anonymous generation must not reach a model'),
   });
   await fixture.generate();
   assert.equal(prompted, 1);
@@ -3518,10 +3523,10 @@ test('pre-generation guest notice uses configured starter credits and disappears
   const fixture = studioHarness(t);
   let tree = fixture.render({ ...fixture.props, billingConfig: { ...fixture.props.billingConfig, freeMonthlyCredits: 13 } });
   const notice = elementsIn(tree).find(element => element.props.id === 'studio-trial-notice');
-  assert.match(elementText(notice), /2K\/4K generation, downloads, and 13 starter credits/);
+  assert.match(elementText(notice), /Eligible accounts receive 13 starter credits once/);
   assert.equal(buttonIn(tree, 'Generate (').props['aria-describedby'], 'studio-trial-notice');
   tree = fixture.render({ ...fixture.props, currentUser: { ...accountFixture(), emailVerified: false } });
-  assert.match(elementText(tree), /Verify your email to generate at 2K\/4K and download files\./);
+  assert.match(elementText(tree), /Verify your email before generating\./);
   assert.ok(!elementText(tree).includes('Create an account and verify'));
   tree = fixture.render({ ...fixture.props, currentUser: accountFixture() });
   assert.equal(elementsIn(tree).some(element => element.props.id === 'studio-trial-notice'), false);
@@ -3535,20 +3540,17 @@ for (const [account, token] of [
   [{ ...accountFixture(), status: 'suspended' }, 'real-token'],
 ]) {
   test(`generation blocks ${account.id.startsWith('usr_guest') ? 'guest' : !account.emailVerified ? 'unverified free' : 'suspended'} accounts from reaching a model`, async () => {
-    let previews = 0;
+    let authPrompts = 0;
     const fixture = generatorRegressionContext({ currentUser: account, getCurrentUser: () => account,
       localStorage: { getItem: () => token },
-      handleFreePreview: async () => { previews++; },
+      billingConfig: { freeMonthlyCredits: 4 },
+      window: { dispatchEvent: () => { authPrompts++; } },
       generateWithGemini: () => assert.fail('Ineligible account must not call a model'),
     });
     await fixture.generate();
     assert.equal(fixture.state.some(([name]) => name === 'setSaveStatus'), false);
-    if (account.status === 'suspended') {
-      assert.equal(previews, 0);
-      assert.ok(fixture.state.some(([name, message]) => name === 'setApiError' && message));
-    } else {
-      assert.equal(previews, 1, 'guest and unverified accounts go to the free 1K preview');
-    }
+    assert.ok(fixture.state.some(([name, message]) => name === 'setApiError' && message));
+    assert.equal(authPrompts, account.status === 'suspended' ? 0 : 1);
   });
 }
 

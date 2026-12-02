@@ -1256,8 +1256,8 @@ export function App() {
               </select>
             </label>
             {currentUser.id.startsWith('usr_guest') ? <>
-              <button type="button" onClick={() => { setAuthMode('login'); setAuthNotice(''); setIsAuthModalOpen(true); }} className="text-xs font-bold text-cyan-100 cursor-pointer">{t("Sign in")}</button>
-              <button type="button" onClick={() => { setAuthMode('register'); setAuthNotice(''); setIsAuthModalOpen(true); }} className="studio-register px-3 py-2 rounded-xl bg-cyan-300 text-slate-950 text-xs font-bold cursor-pointer">{t("Create account")}</button>
+              <button type="button" onClick={() => { setAuthMode('login'); setAuthNotice(''); setAuthModalNotice(''); setIsAuthModalOpen(true); }} className="text-xs font-bold text-cyan-100 cursor-pointer">{t("Sign in")}</button>
+              <button type="button" onClick={() => { setAuthMode('register'); setAuthNotice(''); setAuthModalNotice(''); setIsAuthModalOpen(true); }} className="studio-register px-3 py-2 rounded-xl bg-cyan-300 text-slate-950 text-xs font-bold cursor-pointer">{t("Create account")}</button>
             </> : <><button type="button" onClick={() => { if (!localStorage.getItem('panorama_server_user_token')) return; navigateTo('generator', '/360-image-maker/'); setIsWorksOpen(true); }} className="min-h-11 rounded-xl border border-cyan-400/50 bg-cyan-950/60 px-3 text-xs font-bold text-cyan-100 hover:bg-cyan-900/60">{tg('My works')}</button><button
               type="button"
               onClick={() => { setAuthNotice(''); setIsAuthModalOpen(true); }}

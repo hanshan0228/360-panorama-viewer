@@ -139,6 +139,15 @@ export function GlobeTab({ currentPanoramaUrl, onNavigateTab, onLaunchStudio }: 
               <span>{t("Upload Custom Map Texture")}</span>
               <input type="file" accept="image/*" onChange={handleCustomUpload} className="hidden" />
             </label>
+
+            <button
+              type="button"
+              onClick={launchAiWorldMap}
+              className="px-3.5 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 rounded-xl flex items-center gap-1.5 font-semibold transition-all cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <span>{t("Generate AI 2:1 Planet Texture")}</span>
+            </button>
           </div>
         </div>
 

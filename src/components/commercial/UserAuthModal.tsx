@@ -227,7 +227,9 @@ export function UserAuthModal({ isOpen, onClose, onOpenWorks, currentUser, onAut
       {verificationToken ? <button type="button" disabled={loading} onClick={handleVerification} className="w-full py-3 rounded-xl bg-cyan-300 text-slate-950 font-bold disabled:opacity-50">{loading ? t('Verifying…') : t('Verify email')}</button> : isLoggedIn ? <div className="space-y-4">
         {!currentUser.emailVerified && <section className="rounded-xl border border-cyan-500/25 p-4 space-y-3">
           <p className="text-sm">{t('Verify your email before using free AI generation. Existing credits will be kept.')}</p>
-          {authConfig?.registrationAvailable ? <>
+          {authConfig === null
+            ? <p role="status" className="text-sm text-cyan-200/80">{t('Checking verification availability...')}</p>
+            : authConfig.registrationAvailable ? <>
             <VerificationChallenge key={challengeRevision} siteKey={authConfig.turnstileSiteKey} action="verify-email" onToken={setTurnstileToken} />
             <button type="button" onClick={handleVerification} disabled={loading || !turnstileToken} className="min-h-11 w-full rounded-xl bg-cyan-300 p-3 font-bold text-slate-950 disabled:opacity-50">{loading ? t('Sending…') : t('Resend verification email')}</button>
             <p className="text-xs text-cyan-200/75">{t('You can request another email after 60 seconds.')}</p>
@@ -245,24 +247,26 @@ export function UserAuthModal({ isOpen, onClose, onOpenWorks, currentUser, onAut
       </div> : <form onSubmit={handleSubmit} className="space-y-4">
         {authConfig?.googleAuthEnabled && (
           <div className="space-y-3">
-            <a
-              href="/api/auth/google/start"
-              onClick={() => track('auth_google_start', { mode: isRegisterMode ? 'register' : 'login' })}
-              className="w-full min-h-11 py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-semibold text-sm flex items-center justify-center gap-2.5 transition-all shadow-sm"
-            >
-              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-              </svg>
-              <span>{t("Continue with Google")}</span>
-            </a>
-            {isRegisterMode && (
-              <p className="text-center text-[11px] text-cyan-200/80">
-                {t("Instant {credits} starter credits — no email verification wait.").replace("{credits}", () => String(trialCredits))}
-              </p>
-            )}
+            <div className={isRegisterMode ? 'rounded-2xl border border-cyan-400/35 bg-cyan-950/30 p-3 space-y-2' : ''}>
+              <a
+                href="/api/auth/google/start"
+                onClick={() => track('auth_google_start', { mode: isRegisterMode ? 'register' : 'login' })}
+                className="w-full min-h-11 py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-semibold text-sm flex items-center justify-center gap-2.5 transition-all shadow-sm"
+              >
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                </svg>
+                <span>{t("Continue with Google")}</span>
+              </a>
+              {isRegisterMode && (
+                <p className="text-center text-[11px] font-medium text-cyan-200">
+                  {t("Instant {credits} starter credits — no email verification wait.").replace("{credits}", () => String(trialCredits))}
+                </p>
+              )}
+            </div>
             <div className="relative flex items-center py-1">
               <div className="flex-grow border-t border-slate-700/80" />
               <span className="shrink mx-3 text-[11px] uppercase tracking-wider text-slate-400">{t("or")}</span>
@@ -276,7 +280,9 @@ export function UserAuthModal({ isOpen, onClose, onOpenWorks, currentUser, onAut
         {isRegisterMode && <details className="text-sm text-cyan-200"><summary className="cursor-pointer">{t("Add a name (optional)")}</summary><label htmlFor="auth-name" className="block mt-2 mb-1">{t("Name")}</label><input id="auth-name" maxLength={80} autoComplete="name" disabled={loading} value={name} onChange={event => setName(event.target.value)} placeholder={t("Your name")} className="w-full p-3 rounded-xl bg-slate-950 border border-slate-700" /></details>}
         {isRegisterMode && <label className="flex items-start gap-3 text-sm text-cyan-100"><input id="auth-confirm-adult" type="checkbox" required checked={confirmAdult} disabled={loading} onChange={event => setConfirmAdult(event.target.checked)} className="mt-1 shrink-0" /><span>{t('I confirm I am at least 18 years old and agree to the')} <a href="/terms/" target="_blank" rel="noopener noreferrer" className="underline text-cyan-300 hover:text-white">{t("Terms of Service")}</a>{" & "}<a href="/privacy/" target="_blank" rel="noopener noreferrer" className="underline text-cyan-300 hover:text-white">{t("Privacy Policy")}</a>.</span></label>}
         {isRegisterMode && <label className="flex items-start gap-3 text-sm text-cyan-100"><input type="checkbox" checked={marketingOptIn} disabled={loading} onChange={event => setMarketingOptIn(event.target.checked)} className="mt-1 shrink-0" /><span>{t('Email me product updates, tips, and reminders about my unused credits. I can unsubscribe at any time.')}</span></label>}
-        {isRegisterMode && (authConfig?.registrationAvailable
+        {isRegisterMode && (authConfig === null
+          ? <p role="status" className="text-sm text-cyan-200/80">{t('Checking verification availability...')}</p>
+          : authConfig.registrationAvailable
           ? <VerificationChallenge key={challengeRevision} siteKey={authConfig.turnstileSiteKey} action="register" onToken={setTurnstileToken} />
           : <p role="status" className="text-sm text-cyan-200">{t('Account verification is temporarily unavailable. Please try again later.')}</p>)}
         <button type="submit" disabled={loading || (isRegisterMode && (!confirmAdult || !authConfig?.registrationAvailable || !turnstileToken))} className="w-full py-3 bg-cyan-300 rounded-xl font-bold text-slate-950 disabled:opacity-50">{loading ? isRegisterMode ? t("Creating account...") : t("Signing in...") : isRegisterMode ? continueToCheckout ? t("Create account & continue") : t("Create free account") : continueToCheckout ? t("Sign in & continue") : t("Sign in")}</button>

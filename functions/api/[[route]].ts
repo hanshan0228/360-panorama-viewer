@@ -250,6 +250,7 @@ async function initializeDb(db: D1Database): Promise<void> {
         credits_balance INTEGER NOT NULL DEFAULT 0,
         credits_total INTEGER NOT NULL DEFAULT 0,
         api_calls_count INTEGER NOT NULL DEFAULT 0,
+        actual_cost_usd REAL NOT NULL DEFAULT 0,
         status TEXT NOT NULL DEFAULT 'active',
         password_hash TEXT,
         created_at TEXT NOT NULL
@@ -348,8 +349,7 @@ async function initializeDb(db: D1Database): Promise<void> {
       if (!current.results.some(column => column.name === 'password_hash')) throw error;
     }
   }
-  const latestUserCols = await db.prepare('PRAGMA table_info(users)').all<{ name: string }>();
-  if (!latestUserCols.results.some(column => column.name === 'actual_cost_usd')) {
+  if (!columns.results.some(column => column.name === 'actual_cost_usd')) {
     try {
       await db.prepare('ALTER TABLE users ADD COLUMN actual_cost_usd REAL NOT NULL DEFAULT 0').run();
     } catch {
@@ -1622,141 +1622,13 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       }, 503);
     }
 
-    // Anonymous 1K preview: one per visitor network per week, globally capped, and it never
-    // touches user rows or credit balances. Full-resolution export still requires an account.
+    // Anonymous 1K preview is disabled: require account registration / Google sign-in.
     if (pathname === '/api/preview' && request.method === 'POST') {
-      if (env.GENERATION_ENABLED === 'false') return jsonResponse({ success: false, error: 'Generation is temporarily paused.' }, 503);
-      if (env.FREE_TRIAL_ENABLED === 'false') return jsonResponse({ success: false, code: 'TRIAL_DISABLED', error: 'Free previews are disabled.' }, 403);
-      if (!env.DB) return jsonResponse({ success: false, error: 'Database service unavailable' }, 503);
-      if (Number(request.headers.get('Content-Length')) > 8 * 1024 * 1024) return jsonResponse({ error: 'Preview input is too large.' }, 413);
-      const body = (await readJsonLimited(request, 8 * 1024 * 1024)) as {
-        prompt?: string;
-        endpointId?: string;
-        referenceImages?: string[];
-      };
-      const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
-      const referenceImages = Array.isArray(body.referenceImages) ? body.referenceImages.slice(0, 3) : [];
-      if (!prompt || prompt.length > 4000) return jsonResponse({ success: false, error: 'Prompt is required' }, 400);
-      if (referenceImages.some(image => typeof image !== 'string' || !/^data:image\//.test(image))) {
-        return jsonResponse({ success: false, error: 'Reference images must be image data URLs.' }, 400);
-      }
-
-      // Validate the model configuration before spending any allowance: a broken
-      // deployment must not consume the visitor's weekly preview.
-      let endpoints: any[] = [];
-      const modelsRow = await env.DB.prepare('SELECT value FROM admin_config WHERE key = ?')
-        .bind('models_config')
-        .first<{ value: string }>();
-      if (modelsRow?.value) {
-        try {
-          const parsed = JSON.parse(modelsRow.value);
-          endpoints = Array.isArray(parsed) ? parsed : parsed.endpoints || [];
-        } catch { /* fall through to the default endpoint */ }
-      }
-      const targetEp = (body.endpointId ? endpoints.find((ep) => ep.id === body.endpointId && ep.isEnabled) : null)
-        || endpoints.find((ep) => ep.isEnabled && ep.isDefault)
-        || endpoints.find((ep) => ep.isEnabled);
-      if (!targetEp) return jsonResponse({ success: false, error: 'No image model is configured on this server.' }, 503);
-      let model = targetEp.model || 'gemini-3.1-flash-image';
-      let previewEp = targetEp;
-      try {
-        const epUrl = new URL(String(targetEp.baseUrl || '').trim());
-        if (isFalHostname(epUrl.hostname) && referenceImages.length === 0) {
-          model = 'fal-ai/flux/schnell';
-          previewEp = { ...targetEp, baseUrl: `${epUrl.origin}`, model };
-        }
-      } catch {}
-      if (await modelCoolingDown(env.PANORAMA_SHARES, previewEp)) {
-        return jsonResponse({ success: false, code: 'MODEL_COOLING_DOWN', error: 'The model is cooling down after a timeout. Try again in a few minutes.' }, 503);
-      }
-
-      let upstreamRequest;
-      try {
-        upstreamRequest = buildImageModelRequest({ ...previewEp, model }, { prompt, referenceImages, resolution: '1K' });
-      } catch (error) {
-        return jsonResponse({ success: false, error: error instanceof Error ? error.message : 'Invalid model configuration' }, 400);
-      }
-
-      const promptSafety = await enforceWaffoPromptSafety({ env, prompt });
-      if (promptSafety) {
-        return Response.json(promptSafety.body, {
-          status: promptSafety.status,
-          headers: {
-            'Cache-Control': 'no-store',
-            ...(promptSafety.retryAfter ? { 'Retry-After': promptSafety.retryAfter } : {}),
-          },
-        });
-      }
-
-      const source = await sourceKey(request);
-      // A visitor who already used the preview must not burn one of the shared daily
-      // generations: check that allowance without consuming it first.
-      const sourceRow = await env.DB.prepare('SELECT used FROM risk_counters WHERE key = ? AND expires_at > ?')
-        .bind('preview-source:' + source, Date.now()).first<{ used: number }>();
-      if (sourceRow && sourceRow.used >= 1) {
-        return jsonResponse({ success: false, code: 'PREVIEW_USED', error: 'This network already used its free preview. Create an account to keep generating.' }, 429);
-      }
-      const dailyPreviewBudget = Math.min(200, Math.max(1, Number(env.FREE_PREVIEW_DAILY_LIMIT) || 60));
-      if (!await consumeLimit(env.DB, 'preview-global', dailyPreviewBudget, 86400000, 1)) {
-        return jsonResponse({ success: false, code: 'PREVIEW_BUDGET', error: 'Free previews are busy today. Try again tomorrow or create an account.' }, 429);
-      }
-      if (!await consumeLimit(env.DB, 'preview-source:' + source, 1, 7 * 86400000, 1, Date.now(), true)) {
-        return jsonResponse({ success: false, code: 'PREVIEW_USED', error: 'This network already used its free preview. Create an account to keep generating.' }, 429);
-      }
-
-      const safety = await acquireGeneration(env.DB, { id: 'preview:' + source, plan: 'free' }, source, 1, env);
-      if (!safety.id) return jsonResponse({ success: false, error: safety.error }, 429);
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 60_000);
-      try {
-        const { url: targetUrl, headers, payload, mode } = upstreamRequest;
-        const response = await fetch(targetUrl, {
-          method: 'POST',
-          headers,
-          body: payload instanceof FormData ? payload : JSON.stringify(payload),
-          signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS)]),
-        });
-        if (!response.ok) {
-          if ([408, 504, 524].includes(response.status)) await markModelFailure(env.PANORAMA_SHARES, targetEp, `http_${response.status}`);
-          const detail = await response.text();
-          return jsonResponse({ success: false, error: `Model endpoint returned HTTP ${response.status}: ${detail.slice(0, 200)}` }, 502);
-        }
-        const data = (await response.json()) as any;
-        let imageUrl: string | null = null;
-        if (mode === 'fal') {
-          imageUrl = await resolveFalImageResponse({
-            data,
-            headers,
-            signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS)]),
-          });
-        } else {
-          const parts = data?.candidates?.[0]?.content?.parts || [];
-          const inline = parts.find((part: any) => part?.inlineData?.data)?.inlineData;
-          const chatMessage = data?.choices?.[0]?.message;
-          imageUrl =
-            (data?.predictions?.[0]?.bytesBase64Encoded && `data:image/png;base64,${data.predictions[0].bytesBase64Encoded}`)
-            || (inline?.data && `data:${inline.mimeType || 'image/png'};base64,${inline.data}`)
-            || (chatMessage?.images?.[0]?.image_url?.url as string | undefined)
-            || (typeof chatMessage?.content === 'string' && chatMessage.content.match(/data:image\/[^;]+;base64,[A-Za-z0-9+/=]+/)?.[0])
-            || (chatMessage?.content?.match(/https?:\/\/[^\s"'<>]+\.(?:png|jpg|jpeg|webp)/i)?.[0] ?? null)
-            || (data?.data?.[0]?.b64_json && `data:image/png;base64,${data.data[0].b64_json}`)
-            || (data?.data?.[0]?.url ?? null);
-        }
-        if (!imageUrl) return jsonResponse({ success: false, error: 'The model responded without a valid image.' }, 502);
-        await clearModelFailure(env.PANORAMA_SHARES, targetEp);
-        return jsonResponse({
-          success: true,
-          preview: true,
-          resolution: '1K',
-          imageUrl,
-          modelUsed: model,
-          mode,
-          imageResolution: inspectImageResolution(imageUrl, '1K'),
-        });
-      } finally {
-        clearTimeout(timer);
-        await safety.release();
-      }
+      return jsonResponse({
+        success: false,
+        code: 'REGISTRATION_REQUIRED',
+        error: 'Free anonymous previews are disabled. Create a free account or sign in with Google to receive starter credits.',
+      }, 403);
     }
 
     // 8. Server-authoritative Generation Proxy (Protects admin API keys, bypasses CORS, serves all visitors)
