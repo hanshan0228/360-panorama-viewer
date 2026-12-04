@@ -19,12 +19,13 @@ import { generateProceduralPanorama } from '../../utils/proceduralPanoramas';
 import type { StylePresetId } from '../../types/panorama';
 
 interface CubemapGeneratorPageProps {
+  minecraftMode?: boolean;
   onLaunchStudio: () => void;
   currentPanoramaUrl: string;
   onPanoramaChange: (url: string) => void;
 }
 
-export function CubemapGeneratorPage({ onLaunchStudio, currentPanoramaUrl: activePanoUrl, onPanoramaChange: setActivePanoUrl }: CubemapGeneratorPageProps) {
+export function CubemapGeneratorPage({ minecraftMode = false, onLaunchStudio, currentPanoramaUrl: activePanoUrl, onPanoramaChange: setActivePanoUrl }: CubemapGeneratorPageProps) {
   const t = useTranslation(toolMessages);
   const [lang] = useLanguage();
   const [activeFaq, setActiveFaq] = useState<number | null>(0);
@@ -101,7 +102,7 @@ export function CubemapGeneratorPage({ onLaunchStudio, currentPanoramaUrl: activ
         <span>/</span>
         <span className="text-cyan-300">{t("Tools")}</span>
         <span>/</span>
-        <span className="text-white font-medium">{t("Cubemap Generator")}</span>
+        <span className="text-white font-medium">{t(minecraftMode ? "Minecraft Panorama Maker" : "Cubemap Generator")}</span>
       </nav>
 
       {/* Hero Section */}
@@ -112,11 +113,11 @@ export function CubemapGeneratorPage({ onLaunchStudio, currentPanoramaUrl: activ
             <span>{t("100% CLIENT-SIDE • PNG CUBE FACES • NO SIGNUP")}</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-tight">{t("Cubemap Generator:")}{' '}
-            <span className="bg-gradient-to-r from-cyan-400 via-teal-300 to-blue-400 bg-clip-text text-transparent">{t("Slice 360° Panoramas to 6 Cube Faces")}</span>
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-tight">{t(minecraftMode ? "Minecraft Panorama Maker:" : "Cubemap Generator:")}{' '}
+            <span className="bg-gradient-to-r from-cyan-400 via-teal-300 to-blue-400 bg-clip-text text-transparent">{t(minecraftMode ? "Custom Title Screen Resource Pack" : "Slice 360° Panoramas to 6 Cube Faces")}</span>
           </h1>
 
-          <p className="text-base sm:text-lg text-cyan-100/80 leading-relaxed max-w-3xl">{t("Convert a full 2:1 equirectangular panorama to cubemap faces in your browser. Open a PNG, JPEG or WebP image, or try a free sample, then download six square PNG faces in a ZIP. No upload or signup required.")}</p>
+          <p className="text-base sm:text-lg text-cyan-100/80 leading-relaxed max-w-3xl">{t(minecraftMode ? "Convert any 360° panorama into a Minecraft title screen resource pack (panorama_0.png to 5.png). Free, client-side, instant ZIP export." : "Convert a full 2:1 equirectangular panorama to cubemap faces in your browser. Open a PNG, JPEG or WebP image, or try a free sample, then download six square PNG faces in a ZIP. No upload or signup required.")}</p>
 
           <div className="flex flex-wrap items-center gap-4 pt-2">
             <label className="px-6 py-3.5 rounded-xl font-bold text-sm bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 shadow-lg shadow-cyan-400/30 hover:shadow-cyan-400/60 hover:scale-105 active:scale-95 transition-all cursor-pointer flex items-center gap-2 focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-cyan-300">

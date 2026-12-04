@@ -241,7 +241,12 @@ export const landingMessages: TranslationMessages = {
     "Generate AI 2:1 Planet Texture": "AI 生成 2:1 星球贴图",
     "Export Rotating Video": "导出旋转视频",
     "Preview or export the globe": "预览或导出地球仪",
-    "Click Export PNG in the globe controls to download a transparent-background image of your 3D planet, or toggle the Lat/Lon Grid to verify continent alignment.": "点击底部控制栏的“导出 PNG”即可下载透明背景的 3D 星球图，也可切换“经纬网格”核对大陆位置。"
+    "Click Export PNG in the globe controls to download a transparent-background image of your 3D planet, or toggle the Lat/Lon Grid to verify continent alignment.": "点击底部控制栏的“导出 PNG”即可下载透明背景的 3D 星球图，也可切换“经纬网格”核对大陆位置。",
+    "Fantasy Map to Globe": "奇幻地图转 3D 地球仪",
+    "Fantasy Map to Globe — Free D&D World Map Sphere Maker": "奇幻地图转地球仪 — 免费 D&D 世界地图 3D 球体生成器",
+    "Wrap a fantasy world map or D&D campaign map onto an interactive rotating 3D globe. Free, no upload, no signup, and no MapToGlobe watermark.": "将奇幻世界地图或 D&D 跑团地图包裹成可交互旋转的 3D 地球仪。免费、不上传云端、免注册且无 MapToGlobe 水印。",
+    "Project 2D world maps and 360° photos onto a 3D globe.": "将 2D 世界地图和 360° 照片投影到 3D 地球仪。",
+    "Wrap D&D and worldbuilding maps onto a 3D planetary sphere.": "将 D&D 与世界观设定地图包裹成 3D 行星球体。"
   },
   "es": {
     "Free Trial Credits": "Créditos de prueba gratis",
@@ -482,7 +487,12 @@ export const landingMessages: TranslationMessages = {
     "Generate AI 2:1 Planet Texture": "Generar textura planetaria IA 2:1",
     "Export Rotating Video": "Exportar vídeo giratorio",
     "Preview or export the globe": "Previsualizar o exportar el globo",
-    "Click Export PNG in the globe controls to download a transparent-background image of your 3D planet, or toggle the Lat/Lon Grid to verify continent alignment.": "Pulsa Exportar PNG en los controles del globo para descargar tu planeta con fondo transparente o activa la cuadrícula Lat/Lon."
+    "Click Export PNG in the globe controls to download a transparent-background image of your 3D planet, or toggle the Lat/Lon Grid to verify continent alignment.": "Pulsa Exportar PNG en los controles del globo para descargar tu planeta con fondo transparente o activa la cuadrícula Lat/Lon.",
+    "Fantasy Map to Globe": "Mapa de Fantasía a Globo",
+    "Fantasy Map to Globe — Free D&D World Map Sphere Maker": "Mapa de Fantasía a Globo — Creador 3D Gratis para D&D",
+    "Wrap a fantasy world map or D&D campaign map onto an interactive rotating 3D globe. Free, no upload, no signup, and no MapToGlobe watermark.": "Envuelve un mapa de fantasía o campaña de D&D en un globo 3D interactivo. Gratis, sin subir archivos, sin registro y sin marca de agua de MapToGlobe.",
+    "Project 2D world maps and 360° photos onto a 3D globe.": "Proyecta mapas mundiales 2D y fotos 360° en un globo 3D.",
+    "Wrap D&D and worldbuilding maps onto a 3D planetary sphere.": "Envuelve mapas de D&D y creación de mundos en una esfera planetaria 3D."
   },
   "de": {
     "Free Trial Credits": "Kostenloses Testguthaben",
@@ -723,7 +733,12 @@ export const landingMessages: TranslationMessages = {
     "Generate AI 2:1 Planet Texture": "KI-Planetentextur (2:1) erstellen",
     "Export Rotating Video": "Rotierendes Video exportieren",
     "Preview or export the globe": "Globus ansehen oder exportieren",
-    "Click Export PNG in the globe controls to download a transparent-background image of your 3D planet, or toggle the Lat/Lon Grid to verify continent alignment.": "Klicke auf PNG exportieren, um ein freigestelltes Planetenbild herunterzuladen, oder aktiviere das Gradnetz zur Prüfung."
+    "Click Export PNG in the globe controls to download a transparent-background image of your 3D planet, or toggle the Lat/Lon Grid to verify continent alignment.": "Klicke auf PNG exportieren, um ein freigestelltes Planetenbild herunterzuladen, oder aktiviere das Gradnetz zur Prüfung.",
+    "Fantasy Map to Globe": "Fantasy-Karte zu Globus",
+    "Fantasy Map to Globe — Free D&D World Map Sphere Maker": "Fantasy-Karte zu Globus — Kostenloser 3D-D&D-Weltkarten-Globus",
+    "Wrap a fantasy world map or D&D campaign map onto an interactive rotating 3D globe. Free, no upload, no signup, and no MapToGlobe watermark.": "Lege eine Fantasy- oder D&D-Weltkarte auf einen interaktiven 3D-Globus im Browser. Kostenlos, ohne Upload, ohne Anmeldung und ohne MapToGlobe-Wasserzeichen.",
+    "Project 2D world maps and 360° photos onto a 3D globe.": "Projiziere 2D-Weltkarten und 360°-Fotos auf einen 3D-Globus.",
+    "Wrap D&D and worldbuilding maps onto a 3D planetary sphere.": "Lege D&D- und Worldbuilding-Karten auf eine 3D-Planetenkugel."
   },
   "ja": {
     "Free Trial Credits": "無料トライアルクレジット",
@@ -964,6 +979,11 @@ export const landingMessages: TranslationMessages = {
     "Generate AI 2:1 Planet Texture": "AI で 2:1 惑星テクスチャを生成",
     "Export Rotating Video": "回転動画を書き出し",
     "Preview or export the globe": "地球儀をプレビュー・書き出し",
-    "Click Export PNG in the globe controls to download a transparent-background image of your 3D planet, or toggle the Lat/Lon Grid to verify continent alignment.": "操作バーの「PNG 書き出し」から背景透過の 3D 惑星画像をダウンロードでき、経緯度グリッドで大陸の位置も確認できます。"
+    "Click Export PNG in the globe controls to download a transparent-background image of your 3D planet, or toggle the Lat/Lon Grid to verify continent alignment.": "操作バーの「PNG 書き出し」から背景透過の 3D 惑星画像をダウンロードでき、経緯度グリッドで大陸の位置も確認できます。",
+    "Fantasy Map to Globe": "ファンタジー地図を地球儀に",
+    "Fantasy Map to Globe — Free D&D World Map Sphere Maker": "ファンタジー地図を地球儀に — 無料 D&D 世界地図 3D 球体メーカー",
+    "Wrap a fantasy world map or D&D campaign map onto an interactive rotating 3D globe. Free, no upload, no signup, and no MapToGlobe watermark.": "ファンタジー世界地図や D&D キャンペーン地図を回転する 3D 地球儀に投影。無料・アップロード不要・登録不要・MapToGlobe の透かしなし。",
+    "Project 2D world maps and 360° photos onto a 3D globe.": "2D 世界地図や 360° 写真を 3D 地球儀に投影します。",
+    "Wrap D&D and worldbuilding maps onto a 3D planetary sphere.": "D&D やワールドビルディング用の地図を 3D 惑星に投影します。"
   }
 };

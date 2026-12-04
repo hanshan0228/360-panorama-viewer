@@ -22,6 +22,7 @@ import { createFantasyMapPresetUrl, createWorldMapPresetUrl, type GlobePresetId 
 import type { ActiveTab } from '../types/panorama';
 
 interface GlobeTabProps {
+  fantasyMode?: boolean;
   currentPanoramaUrl: string;
   onNavigateTab?: (tab: ActiveTab) => void;
   onLaunchStudio?: (presetPrompt?: string) => void;
@@ -30,11 +31,11 @@ interface GlobeTabProps {
 const DEFAULT_GLOBE_AI_PROMPT =
   '2:1 equirectangular fantasy world map texture, detailed continents, oceans, mountain ranges, seamless wrap for 3D globe';
 
-export function GlobeTab({ currentPanoramaUrl, onNavigateTab, onLaunchStudio }: GlobeTabProps) {
+export function GlobeTab({ fantasyMode = false, currentPanoramaUrl, onNavigateTab, onLaunchStudio }: GlobeTabProps) {
   const t = useTranslation(landingMessages);
   const worldPresetUrl = useMemo(() => createWorldMapPresetUrl(), []);
   const fantasyPresetUrl = useMemo(() => createFantasyMapPresetUrl(), []);
-  const [activePreset, setActivePreset] = useState<GlobePresetId | 'custom'>('panorama');
+  const [activePreset, setActivePreset] = useState<GlobePresetId | 'custom'>(fantasyMode ? 'fantasy' : 'panorama');
   const [customTextureUrl, setCustomTextureUrl] = useState<string>('');
   const [bumpMapUrl, setBumpMapUrl] = useState<string | undefined>(undefined);
   const [aspectWarning, setAspectWarning] = useState<boolean>(false);
@@ -101,10 +102,10 @@ export function GlobeTab({ currentPanoramaUrl, onNavigateTab, onLaunchStudio }: 
           <span>{t("Atmospheric Glow Preview")}</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight bg-gradient-to-r from-white via-slate-100 to-slate-400 bg-clip-text text-transparent">
-          {t("Map to Globe — Free 3D Image to Planetary Sphere")}
+          {t(fantasyMode ? "Fantasy Map to Globe — Free D&D World Map Sphere Maker" : "Map to Globe — Free 3D Image to Planetary Sphere")}
         </h1>
         <p className="text-sm text-slate-400">
-          {t("Wrap any 2:1 equirectangular panorama, flat world map, or fantasy cartography onto an interactive rotating 3D globe. Free online MapToGlobe alternative with zero upload required.")}
+          {t(fantasyMode ? "Wrap a fantasy world map or D&D campaign map onto an interactive rotating 3D globe. Free, no upload, no signup, and no MapToGlobe watermark." : "Wrap any 2:1 equirectangular panorama, flat world map, or fantasy cartography onto an interactive rotating 3D globe. Free online MapToGlobe alternative with zero upload required.")}
         </p>
       </div>
 

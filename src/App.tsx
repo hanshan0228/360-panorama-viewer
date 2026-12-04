@@ -498,7 +498,7 @@ export function App() {
   useEffect(() => {
     const tabSeoMap: Record<ActiveTab, { title: string; desc: string }> = {
       generator: {
-        title: '360 Panorama Viewer Online — Free Viewer & AI Generator',
+        title: 'AI 360° Panorama Generator — Text to 360 & Free Viewer',
         desc: 'View 360° photos locally for free, with no upload or signup. Generate panoramas from text or reference photos using AI credits.',
       },
       viewer: {
@@ -1342,6 +1342,8 @@ export function App() {
         )}
         {activeTab === 'globe' && (
           <PhotoToGlobePage
+            key={currentPath}
+            fantasyMode={currentPath.replace(/\/$/, '') === '/fantasy-map-to-globe'}
             currentPanoramaUrl={currentPanoramaUrl}
             onNavigateTab={navigateTo}
             onLaunchStudio={(presetPrompt) => {
@@ -1436,6 +1438,8 @@ export function App() {
         )}
         {activeTab === 'landing-cubemap' && (
           <CubemapGeneratorPage
+            key={currentPath}
+            minecraftMode={currentPath.replace(/\/$/, '') === '/minecraft-panorama-maker'}
             onLaunchStudio={() => navigateTo('generator', '/360-image-maker/')}
             currentPanoramaUrl={currentPanoramaUrl}
             onPanoramaChange={setCurrentPanoramaUrl}

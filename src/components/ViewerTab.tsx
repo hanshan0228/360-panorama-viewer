@@ -42,7 +42,7 @@ import type { ActiveTab, ViewerProjectionMode, PanoramaHotspot } from '../types/
 interface ViewerTabProps {
   currentPanoramaUrl: string;
   onPanoramaChange: (url: string) => void;
-  onNavigateTab: (tab: ActiveTab) => void;
+  onNavigateTab: (tab: ActiveTab, pushPath?: string) => void;
 }
 
 export function ViewerTab({
@@ -1053,6 +1053,22 @@ export function ViewerTab({
         <section className="space-y-3">
           <h2 className="text-lg font-black text-white tracking-tight">{t("Related 360° panorama tools")}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[11px]">
+            <a
+              href="/photo-to-globe/"
+              onClick={(e) => { e.preventDefault(); onNavigateTab('globe', '/photo-to-globe/'); }}
+              className="glass-card p-4 rounded-2xl space-y-1 hover:border-emerald-400/50 transition-all cursor-pointer"
+            >
+              <div className="font-bold text-white">{t("Map to Globe")}</div>
+              <p className="text-slate-400 leading-relaxed">{t("Project 2D world maps, fantasy charts, or 360° photos onto a 3D globe.")}</p>
+            </a>
+            <a
+              href="/hdri-to-cubemap/"
+              onClick={(e) => { e.preventDefault(); onNavigateTab('landing-hdri-viewer', '/hdri-to-cubemap/'); }}
+              className="glass-card p-4 rounded-2xl space-y-1 hover:border-amber-400/50 transition-all cursor-pointer"
+            >
+              <div className="font-bold text-white">{t("HDRI to Cubemap")}</div>
+              <p className="text-slate-400 leading-relaxed">{t("Decode a Radiance .hdr panorama and export six PNG cube faces as a ZIP.")}</p>
+            </a>
             <a
               href="/cubemap-generator/"
               onClick={(e) => { e.preventDefault(); onNavigateTab('landing-cubemap'); }}

@@ -356,7 +356,14 @@ export const toolMessages: TranslationMessages = {
     "Minecraft Title Screen Guide": "Minecraft 标题界面替换指南",
     "1. Click 'Minecraft Pack (ZIP)' to get a formatted resource pack.": "1. 点击“Minecraft 材质包 (ZIP)”获取格式化的材质包。",
     "2. Put the ZIP into `.minecraft/resourcepacks/`.": "2. 将 ZIP 文件放入 `.minecraft/resourcepacks/`。",
-    "3. In Minecraft: Options -> Resource Packs -> enable pack.": "3. 在 Minecraft 中：选项 -> 资源包 -> 启用材质包。"
+    "3. In Minecraft: Options -> Resource Packs -> enable pack.": "3. 在 Minecraft 中：选项 -> 资源包 -> 启用材质包。",
+    "Minecraft Panorama Maker": "Minecraft 全景材质包制作器",
+    "Minecraft Panorama Maker:": "Minecraft 全景材质包制作：",
+    "Custom Title Screen Resource Pack": "自定义主菜单背景资源包",
+    "Convert any 360° panorama into a Minecraft title screen resource pack (panorama_0.png to 5.png). Free, client-side, instant ZIP export.": "将任意 360° 全景图转换为 Minecraft 主菜单标题界面资源包（panorama_0.png 至 5.png）。免费、纯本地处理、即时导出 ZIP。",
+    "Project 2D world maps, fantasy charts, or 360° photos onto a 3D globe.": "将 2D 世界地图、奇幻地图或 360° 全景图投影到可交互 3D 地球仪。",
+    "HDRI to Cubemap": "HDRI 转立方体贴图",
+    "Decode a Radiance .hdr panorama and export six PNG cube faces as a ZIP.": "解码 Radiance .hdr 全景贴图并一键打包导出 6 张 PNG 立方体面 ZIP。"
   },
   "es": {
     "New accounts get free starter credits after email verification — no subscription required.": "Las cuentas nuevas reciben créditos iniciales gratis tras verificar su correo, sin suscripción.",
@@ -712,7 +719,14 @@ export const toolMessages: TranslationMessages = {
     "Minecraft Title Screen Guide": "Guía de pantalla de inicio de Minecraft",
     "1. Click 'Minecraft Pack (ZIP)' to get a formatted resource pack.": "1. Haz clic en 'Paquete de Minecraft (ZIP)' para obtener un paquete de recursos formateado.",
     "2. Put the ZIP into `.minecraft/resourcepacks/`.": "2. Coloca el archivo ZIP en `.minecraft/resourcepacks/`.",
-    "3. In Minecraft: Options -> Resource Packs -> enable pack.": "3. En Minecraft: Opciones -> Paquetes de recursos -> habilitar paquete."
+    "3. In Minecraft: Options -> Resource Packs -> enable pack.": "3. En Minecraft: Opciones -> Paquetes de recursos -> habilitar paquete.",
+    "Minecraft Panorama Maker": "Creador de Panoramas de Minecraft",
+    "Minecraft Panorama Maker:": "Panorama de Minecraft:",
+    "Custom Title Screen Resource Pack": "Paquete de Recursos para Pantalla de Inicio",
+    "Convert any 360° panorama into a Minecraft title screen resource pack (panorama_0.png to 5.png). Free, client-side, instant ZIP export.": "Convierte cualquier panorama 360° en un paquete de recursos de título para Minecraft (panorama_0.png a 5.png). Gratis, local y exportación ZIP al instante.",
+    "Project 2D world maps, fantasy charts, or 360° photos onto a 3D globe.": "Proyecta mapas 2D, mapas de fantasía o fotos 360° en un globo 3D interactivo.",
+    "HDRI to Cubemap": "HDRI a Cubemap",
+    "Decode a Radiance .hdr panorama and export six PNG cube faces as a ZIP.": "Decodifica un panorama Radiance .hdr y exporta seis caras PNG en un ZIP."
   },
   "de": {
     "New accounts get free starter credits after email verification — no subscription required.": "Neue Konten erhalten nach der E-Mail-Bestätigung kostenlose Start-Credits – ganz ohne Abo.",
@@ -1068,7 +1082,14 @@ export const toolMessages: TranslationMessages = {
     "Minecraft Title Screen Guide": "Anleitung für den Minecraft-Titelbildschirm",
     "1. Click 'Minecraft Pack (ZIP)' to get a formatted resource pack.": "1. Klicken Sie auf 'Minecraft-Paket (ZIP)', um ein formatiertes Ressourcenpaket zu erhalten.",
     "2. Put the ZIP into `.minecraft/resourcepacks/`.": "2. Legen Sie die ZIP-Datei in `.minecraft/resourcepacks/` ab.",
-    "3. In Minecraft: Options -> Resource Packs -> enable pack.": "3. In Minecraft: Optionen -> Ressourcenpakete -> Paket aktivieren."
+    "3. In Minecraft: Options -> Resource Packs -> enable pack.": "3. In Minecraft: Optionen -> Ressourcenpakete -> Paket aktivieren.",
+    "Minecraft Panorama Maker": "Minecraft Panorama Maker",
+    "Minecraft Panorama Maker:": "Minecraft Panorama Maker:",
+    "Custom Title Screen Resource Pack": "Eigenes Titelbildschirm-Ressourcenpaket",
+    "Convert any 360° panorama into a Minecraft title screen resource pack (panorama_0.png to 5.png). Free, client-side, instant ZIP export.": "Wandle jedes 360°-Panorama in ein Minecraft-Titelbildschirm-Ressourcenpaket (panorama_0.png bis 5.png) um. Kostenlos, lokal und sofort als ZIP.",
+    "Project 2D world maps, fantasy charts, or 360° photos onto a 3D globe.": "Projiziere 2D-Weltkarten, Fantasy-Karten oder 360°-Fotos auf einen interaktiven 3D-Globus.",
+    "HDRI to Cubemap": "HDRI zu Cubemap",
+    "Decode a Radiance .hdr panorama and export six PNG cube faces as a ZIP.": "Dekodiere ein Radiance-.hdr-Panorama und exportiere sechs PNG-Würfelseiten als ZIP."
   },
   "ja": {
     "New accounts get free starter credits after email verification — no subscription required.": "新規アカウントはメール認証後に無料お試しクレジットを受け取れます（定期購入不要）。",
@@ -1424,6 +1445,13 @@ export const toolMessages: TranslationMessages = {
     "Minecraft Title Screen Guide": "Minecraft タイトル画面設定ガイド",
     "1. Click 'Minecraft Pack (ZIP)' to get a formatted resource pack.": "1. 「Minecraft パック (ZIP)」をクリックして、フォーマット済みリソースパックを取得します。",
     "2. Put the ZIP into `.minecraft/resourcepacks/`.": "2. ZIP ファイルを `.minecraft/resourcepacks/` に配置します。",
-    "3. In Minecraft: Options -> Resource Packs -> enable pack.": "3. Minecraft 内：設定 -> リソースパック -> パックを有効化。"
+    "3. In Minecraft: Options -> Resource Packs -> enable pack.": "3. Minecraft 内：設定 -> リソースパック -> パックを有効化。",
+    "Minecraft Panorama Maker": "Minecraft パノラマメーカー",
+    "Minecraft Panorama Maker:": "Minecraft パノラマメーカー：",
+    "Custom Title Screen Resource Pack": "カスタムタイトル画面リソースパック",
+    "Convert any 360° panorama into a Minecraft title screen resource pack (panorama_0.png to 5.png). Free, client-side, instant ZIP export.": "あらゆる 360° パノラマを Minecraft タイトル画面用リソースパック（panorama_0.png〜5.png）に変換。無料・ローカル処理・即時 ZIP 書き出し。",
+    "Project 2D world maps, fantasy charts, or 360° photos onto a 3D globe.": "2D 世界地図やファンタジー地図、360° 写真をインタラクティブな 3D 地球儀に投影します。",
+    "HDRI to Cubemap": "HDRI からキューブマップ",
+    "Decode a Radiance .hdr panorama and export six PNG cube faces as a ZIP.": "Radiance .hdr パノラマを読み込み、6 面の PNG キューブマップを ZIP で書き出します。"
   }
 };

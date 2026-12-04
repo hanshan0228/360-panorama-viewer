@@ -18,12 +18,13 @@ import { GlobeTab } from '../GlobeTab';
 import type { ActiveTab } from '../../types/panorama';
 
 interface PhotoToGlobePageProps {
+  fantasyMode?: boolean;
   currentPanoramaUrl: string;
   onNavigateTab: (tab: ActiveTab, pushPath?: string) => void;
   onLaunchStudio: (presetPrompt?: string) => void;
 }
 
-export function PhotoToGlobePage({ currentPanoramaUrl, onNavigateTab, onLaunchStudio }: PhotoToGlobePageProps) {
+export function PhotoToGlobePage({ fantasyMode = false, currentPanoramaUrl, onNavigateTab, onLaunchStudio }: PhotoToGlobePageProps) {
   const t = useTranslation(landingMessages);
   const [lang] = useLanguage();
   const [activeFaq, setActiveFaq] = useState<number | null>(0);
@@ -121,6 +122,9 @@ export function PhotoToGlobePage({ currentPanoramaUrl, onNavigateTab, onLaunchSt
   ];
 
   const related = [
+    fantasyMode
+      ? { label: 'Map to Globe', note: 'Project 2D world maps and 360° photos onto a 3D globe', href: '/photo-to-globe/', tab: 'globe' as ActiveTab }
+      : { label: 'Fantasy Map to Globe', note: 'Wrap D&D and worldbuilding maps onto a 3D planetary sphere', href: '/fantasy-map-to-globe/', tab: 'globe' as ActiveTab },
     { label: '360° Panorama Viewer', note: 'Look around from inside a photo', href: '/360-panorama-viewer/', tab: 'viewer' as ActiveTab },
     { label: 'Cubemap Generator', note: 'Slice panoramas into 6 engine faces', href: '/cubemap-generator/', tab: 'landing-cubemap' as ActiveTab },
     { label: 'Cubemap to Equirectangular', note: 'Rebuild a 2:1 panorama from 6 faces', href: '/cubemap-to-equirectangular/', tab: 'landing-cube2eq' as ActiveTab },
@@ -137,11 +141,11 @@ export function PhotoToGlobePage({ currentPanoramaUrl, onNavigateTab, onLaunchSt
         <span>/</span>
         <span className="text-cyan-300">{t("Tools")}</span>
         <span>/</span>
-        <span className="text-white font-medium">{t("Map to Globe")}</span>
+        <span className="text-white font-medium">{t(fantasyMode ? "Fantasy Map to Globe" : "Map to Globe")}</span>
       </nav>
 
       {/* Interactive 3D globe tool */}
-      <GlobeTab currentPanoramaUrl={currentPanoramaUrl} onNavigateTab={onNavigateTab} onLaunchStudio={onLaunchStudio} />
+      <GlobeTab fantasyMode={fantasyMode} currentPanoramaUrl={currentPanoramaUrl} onNavigateTab={onNavigateTab} onLaunchStudio={onLaunchStudio} />
 
       {/* AI Planet Map Conversion Banner */}
       <div className="rounded-2xl border border-cyan-500/30 bg-gradient-to-r from-cyan-950/50 via-[#041229] to-blue-950/50 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">

@@ -206,7 +206,7 @@ test('mounted route metadata keeps new URLs independent and restores older route
     ['/cubemap-generator/', 'landing-cubemap', 'Free Cubemap Generator'],
     ['/cubemap-generator/', 'cubemap', 'Free Cubemap Generator'],
     ['/360-photo-to-video/', 'landing-video', '360 Photo to Video Generator'],
-    ['/', 'generator', '360 Panorama Viewer'],
+    ['/', 'generator', 'AI 360° Panorama Generator'],
   ]) {
     evaluate(callback, { currentPath, activeTab, document, canonicalRoutes })();
     const canonical = domain + (currentPath.endsWith('/') ? currentPath : currentPath + '/');
