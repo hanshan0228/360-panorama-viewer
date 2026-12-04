@@ -192,17 +192,29 @@ test('admin endpoints persist credit adjustments, status, user creation, billing
   // 6. Save models with secret API key and verify public /api/models sanitizes it completely
   const newHeaders = { Authorization: `Bearer ${ (await newLogin.json()).token }` };
   const modelsRes = await post('/api/admin/models', {
-    endpoints: [{ id: 'm1', name: 'Cloud Model', baseUrl: 'https://api.openai.com/v1', apiKey: 'sk-secret-never-expose' }],
+    endpoints: [
+      { id: 'm1', name: 'Cloud Model', baseUrl: 'https://api.openai.com/v1', apiKey: 'sk-secret-never-expose', isEnabled: true },
+      { id: 'm2', name: 'Internal Disabled', baseUrl: 'https://internal.example.invalid', apiKey: 'sk-hidden', isEnabled: false },
+    ],
     routingConfig: { primaryEndpointId: 'm1', mode: 'single' }
   }, newHeaders);
   assert.equal(modelsRes.status, 200);
 
   const publicModels = await (await fetch(base + '/api/models')).json();
   assert.equal(publicModels.success, true);
+  assert.equal(publicModels.endpoints.length, 1);
   assert.equal(publicModels.endpoints[0].id, 'm1');
+  assert.equal(publicModels.endpoints[0].baseUrl, ''); // MUST NOT EXPOSE UPSTREAM URL!
   assert.equal(publicModels.endpoints[0].apiKey, ''); // MUST BE BLANK!
   assert.equal(publicModels.endpoints[0].hasServerKey, true);
   assert.equal(publicModels.routingConfig.mode, 'single');
+
+  assert.equal((await fetch(base + '/api/admin/models')).status, 401);
+  const adminModels = await (await fetch(base + '/api/admin/models', { headers: newHeaders })).json();
+  assert.equal(adminModels.success, true);
+  assert.equal(adminModels.endpoints.length, 2);
+  assert.equal(adminModels.endpoints[1].baseUrl, 'https://internal.example.invalid');
+  assert.equal(adminModels.endpoints[1].apiKey, '');
 
   // 7. Subsequent admin save with blank apiKey preserves existing cloud secret
   const blankSaveRes = await post('/api/admin/models', {

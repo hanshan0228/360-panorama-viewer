@@ -394,6 +394,30 @@ export async function deductServerUserCredits(credits: number): Promise<{ succes
 }
 
 /**
+ * Fetches full model endpoints and routing strategy for authenticated Admin Console
+ */
+export async function adminFetchModelsConfigServer(): Promise<{ endpoints: any[] | null; routingConfig: any | null } | null> {
+  try {
+    const res = await fetch('/api/admin/models', {
+      headers: getAdminHeaders(),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success) {
+        return {
+          endpoints: Array.isArray(data.endpoints) ? data.endpoints : null,
+          routingConfig: data.routingConfig || null,
+        };
+      }
+    }
+  } catch {
+    // fallback
+  }
+  return null;
+}
+
+/**
  * Persists configured AI model endpoints and routing strategy to server database
  */
 export async function adminSaveModelsConfigServer(payload: { endpoints: any[]; routingConfig?: any } | any[]): Promise<boolean> {

@@ -278,20 +278,27 @@ export function App() {
       setBillingConfig(getStoredBillingConfig());
     };
     refreshUser();
-    // 启动时从云端同步管理员配置的公共模型端点与调度策略
-    fetchPublicModelsConfig().then((cloudModels) => {
-      if (active && cloudModels && Array.isArray(cloudModels.endpoints)) {
-        const localEndpoints = getStoredModelEndpoints();
-        const mergedEndpoints = cloudModels.endpoints.map((cloudEp: any) => {
-          const localEp = localEndpoints.find((ep) => ep.id === cloudEp.id);
-          return localEp?.apiKey ? { ...cloudEp, apiKey: localEp.apiKey } : cloudEp;
-        });
-        saveStoredModelEndpoints(mergedEndpoints);
-        if (cloudModels.routingConfig) {
-          saveStoredRoutingConfig(cloudModels.routingConfig);
+    // 启动时从云端同步管理员配置的公共模型端点与调度策略（管理员已登录时保留完整本地端点供后台编辑）
+    const hasAdminSession = typeof sessionStorage !== 'undefined' && Boolean(sessionStorage.getItem('panorama_admin_server_token'));
+    if (!hasAdminSession) {
+      fetchPublicModelsConfig().then((cloudModels) => {
+        if (active && cloudModels && Array.isArray(cloudModels.endpoints)) {
+          const localEndpoints = getStoredModelEndpoints();
+          const mergedEndpoints = cloudModels.endpoints.map((cloudEp: any) => {
+            const localEp = localEndpoints.find((ep) => ep.id === cloudEp.id);
+            return {
+              ...cloudEp,
+              ...(localEp?.baseUrl ? { baseUrl: localEp.baseUrl } : {}),
+              ...(localEp?.apiKey ? { apiKey: localEp.apiKey } : {}),
+            };
+          });
+          saveStoredModelEndpoints(mergedEndpoints);
+          if (cloudModels.routingConfig) {
+            saveStoredRoutingConfig(cloudModels.routingConfig);
+          }
         }
-      }
-    });
+      });
+    }
 
     fetchPublicBillingConfig().then(config => {
       if (!active || !config) return;

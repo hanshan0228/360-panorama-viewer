@@ -83,6 +83,7 @@ import {
   adminUpdateUserStatusServer,
   adminCreateUserServer,
   adminSaveBillingConfigServer,
+  adminFetchModelsConfigServer,
   adminSaveModelsConfigServer,
   adminTestModelServer,
   adminTestModelConnectionServer,
@@ -189,6 +190,25 @@ export function AdminTab() {
   const [riskLoading, setRiskLoading] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
 
+  // Sync full model config (including baseUrl & disabled endpoints) for authenticated Admin Console
+  const syncAdminModelsFromServer = () => {
+    adminFetchModelsConfigServer().then((adminModels) => {
+      if (adminModels && Array.isArray(adminModels.endpoints)) {
+        const localEndpoints = getStoredModelEndpoints();
+        const merged = adminModels.endpoints.map((ep: any) => {
+          const localEp = localEndpoints.find((item) => item.id === ep.id);
+          return localEp?.apiKey ? { ...ep, apiKey: localEp.apiKey } : ep;
+        });
+        saveStoredModelEndpoints(merged);
+        setEndpoints(merged);
+        if (adminModels.routingConfig) {
+          saveStoredRoutingConfig(adminModels.routingConfig);
+          setRoutingConfig(adminModels.routingConfig);
+        }
+      }
+    });
+  };
+
   // Probe server on mount and sync store if authenticated
   useEffect(() => {
     if (sessionStorage.getItem('panorama_admin_server_token')) markAdminServerMode();
@@ -206,6 +226,7 @@ export function AdminTab() {
         }
         if (token) {
           setIsServerMode(true);
+          syncAdminModelsFromServer();
           fetch('/api/admin/store', {
             headers: { Authorization: `Bearer ${token}` },
           })
@@ -282,7 +303,8 @@ export function AdminTab() {
           setSubscriptions([]);
           setInvoices([]);
 
-          // 登录成功立即拉取真实服务端账本
+          // 登录成功立即拉取真实服务端账本与完整模型配置
+          syncAdminModelsFromServer();
           const storeRes = await fetch('/api/admin/store', {
             headers: { Authorization: `Bearer ${data.token}` },
           });

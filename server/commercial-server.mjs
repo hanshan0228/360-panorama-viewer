@@ -359,11 +359,14 @@ export function createCommercialServer(options = {}) {
         const raw = store.models_config;
         if (!raw) return sendJson(res, 200, { success: true, endpoints: null, routingConfig: null });
         const rawEndpoints = Array.isArray(raw) ? raw : raw.endpoints || [];
-        const sanitized = rawEndpoints.map((ep) => ({
-          ...ep,
-          apiKey: '',
-          hasServerKey: Boolean(ep.apiKey && String(ep.apiKey).trim()),
-        }));
+        const sanitized = rawEndpoints
+          .filter((ep) => ep && ep.isEnabled !== false)
+          .map((ep) => ({
+            ...ep,
+            baseUrl: '',
+            apiKey: '',
+            hasServerKey: Boolean(ep.apiKey && String(ep.apiKey).trim()),
+          }));
         const routing = Array.isArray(raw) ? null : raw.routingConfig || null;
         return sendJson(res, 200, { success: true, endpoints: sanitized, routingConfig: routing });
       }
@@ -782,6 +785,19 @@ export function createCommercialServer(options = {}) {
           store.billing_config = config;
           persist(store, file);
           return sendJson(res, 200, { success: true, config });
+        }
+        if (pathname === '/api/admin/models' && req.method === 'GET') {
+          const store = readStore(file);
+          const raw = store.models_config;
+          if (!raw) return sendJson(res, 200, { success: true, endpoints: null, routingConfig: null });
+          const rawEndpoints = Array.isArray(raw) ? raw : raw.endpoints || [];
+          const sanitized = rawEndpoints.map((ep) => ({
+            ...ep,
+            apiKey: '',
+            hasServerKey: Boolean(ep.apiKey && String(ep.apiKey).trim()),
+          }));
+          const routingConfig = Array.isArray(raw) ? null : raw.routingConfig || null;
+          return sendJson(res, 200, { success: true, endpoints: sanitized, routingConfig });
         }
         if (pathname === '/api/admin/models' && req.method === 'POST') {
           const body = JSON.parse((await readRawBody(req)).toString());

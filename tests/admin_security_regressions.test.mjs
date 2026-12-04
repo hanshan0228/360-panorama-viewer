@@ -129,6 +129,36 @@ for (const backend of ['Node', 'D1']) {
     assert.equal(profile.user.creditsBalance, 8);
     assert.equal(profile.user.apiCallsCount, 0);
   });
+
+  test(`${backend}: public /api/models hides disabled endpoints and baseUrl while /api/admin/models requires auth`, async context => {
+    const call = await backendFixture(context, backend);
+    const admin = await (await call('admin/login', { username: 'admin', password })).json();
+    assert.equal((await call('admin/models', {
+      endpoints: [
+        { id: 'pub', name: 'Public Model', baseUrl: 'https://fal.run', apiKey: 'fal-secret', isEnabled: true },
+        { id: 'priv', name: 'Internal Model', baseUrl: 'https://management.internal.invalid', apiKey: 'int-secret', isEnabled: false },
+      ],
+      routingConfig: { primaryEndpointId: 'pub', mode: 'single' },
+    }, admin.token)).status, 200);
+
+    const publicRes = await call('models');
+    assert.equal(publicRes.status, 200);
+    const publicJson = await publicRes.json();
+    assert.equal(publicJson.endpoints.length, 1);
+    assert.equal(publicJson.endpoints[0].id, 'pub');
+    assert.equal(publicJson.endpoints[0].baseUrl, '');
+    assert.equal(publicJson.endpoints[0].apiKey, '');
+    assert.equal(publicJson.endpoints[0].hasServerKey, true);
+
+    assert.equal((await call('admin/models')).status, 401);
+    const adminRes = await call('admin/models', undefined, admin.token);
+    assert.equal(adminRes.status, 200);
+    const adminJson = await adminRes.json();
+    assert.equal(adminJson.endpoints.length, 2);
+    assert.equal(adminJson.endpoints[1].baseUrl, 'https://management.internal.invalid');
+    assert.equal(adminJson.endpoints[1].apiKey, '');
+    assert.equal(adminJson.endpoints[1].hasServerKey, true);
+  });
 }
 
 function storage() {
@@ -212,14 +242,14 @@ test('credential API treats HTTP failures as failures even when body claims succ
   assert.deepEqual(await adminUpdateCredentialsServer(password, 'owner', 'replacement-password'), { success: false, error: undefined, requiresLogin: true });
 });
 
-test('public admin never falls back to local demo credentials when the backend is unreachable',async context=>{
- browserStorage(context);
- let demoAttempts=0;const errors=[];
- const handler=loadHandler('handleAdminLogin','handleAdminLogout',{
-   window:{location:{hostname:'panorama-generator.pages.dev'}},
-   probeBackendHealth:async()=>({isOnline:false}),
-   setLoginErrorMsg:message=>errors.push(message),
-   verifyAdminCredentials:()=>{demoAttempts++;return true;},
- });
+ test('public admin never falls back to local demo credentials when the backend is unreachable',async context=>{
+  browserStorage(context);
+  let demoAttempts=0;const errors=[];
+  const handler=loadHandler('handleAdminLogin','handleAdminLogout',{
+    window:{location:{hostname:'panorama-generator.pages.dev'}},
+    probeBackendHealth:async()=>({isOnline:false}),
+    setLoginErrorMsg:message=>errors.push(message),
+    verifyAdminCredentials:()=>{demoAttempts++;return true;},
+  });
  await handler({preventDefault(){}});assert.equal(demoAttempts,0);assert.ok(errors.some(Boolean));
 });

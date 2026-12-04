@@ -515,12 +515,15 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         try {
           const parsed = JSON.parse(modelsRaw);
           const rawEndpoints = Array.isArray(parsed) ? parsed : parsed.endpoints || [];
-          // Strictly sanitize endpoints: blank all apiKeys from public response
-          const sanitized = rawEndpoints.map((ep: any) => ({
-            ...ep,
-            apiKey: '',
-            hasServerKey: Boolean(ep.apiKey && String(ep.apiKey).trim()),
-          }));
+          // Strictly sanitize endpoints: only expose enabled models and strip secrets/upstream baseUrl
+          const sanitized = rawEndpoints
+            .filter((ep: any) => ep && ep.isEnabled !== false)
+            .map((ep: any) => ({
+              ...ep,
+              baseUrl: '',
+              apiKey: '',
+              hasServerKey: Boolean(ep.apiKey && String(ep.apiKey).trim()),
+            }));
           const routingConfig = Array.isArray(parsed) ? null : parsed.routingConfig || null;
           return jsonResponse(
             { success: true, endpoints: sanitized, routingConfig },
@@ -1298,6 +1301,29 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           ON CONFLICT(key) DO UPDATE SET value = excluded.value
         `).bind(JSON.stringify(body.config)).run();
         return jsonResponse({ success: true, config: body.config });
+      }
+
+      // D1 Read: Full Model Endpoints & Routing Strategy for authenticated Admin Console
+      if (pathname === '/api/admin/models' && request.method === 'GET') {
+        const row = await env.DB.prepare('SELECT value FROM admin_config WHERE key = ?')
+          .bind('models_config')
+          .first<{ value: string }>();
+        if (!row?.value) {
+          return jsonResponse({ success: true, endpoints: null, routingConfig: null });
+        }
+        try {
+          const parsed = JSON.parse(row.value);
+          const rawEndpoints = Array.isArray(parsed) ? parsed : parsed.endpoints || [];
+          const sanitized = rawEndpoints.map((ep: any) => ({
+            ...ep,
+            apiKey: '',
+            hasServerKey: Boolean(ep.apiKey && String(ep.apiKey).trim()),
+          }));
+          const routingConfig = Array.isArray(parsed) ? null : parsed.routingConfig || null;
+          return jsonResponse({ success: true, endpoints: sanitized, routingConfig });
+        } catch {
+          return jsonResponse({ success: true, endpoints: null, routingConfig: null });
+        }
       }
 
       // D1 Write: Persist Model Endpoints & Routing Strategy (with secure apiKey preservation)
