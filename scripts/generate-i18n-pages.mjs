@@ -851,7 +851,7 @@ ${generateAlternateLinks(page.slug)}
       <div class="wrap">
         <a class="brand" href="/${lang}/" lang="en">360 Panorama Viewer</a>
         <nav aria-label="${ui.languages}">
-          ${LANGUAGES.map(l => `<a href="${l.code === 'en' ? `${toolPath}?lang=en` : `/${l.code}${toolPath}`}" lang="${l.code}" hreflang="${l.code}"${l.code === lang ? ' aria-current="page"' : ''}>${l.name}</a>`).join('\n          ')}
+          ${LANGUAGES.map(l => `<a href="${l.code === 'en' ? `${toolPath}?lang=en` : `/${l.code}${toolPath}`}" lang="${l.code}" hreflang="${l.code}"${l.code === 'en' ? ' rel="nofollow"' : ''}${l.code === lang ? ' aria-current="page"' : ''}>${l.name}</a>`).join('\n          ')}
         </nav>
       </div>
     </header>
@@ -860,7 +860,7 @@ ${generateAlternateLinks(page.slug)}
       <p>${escapeHtml(t.sub)}</p>
       <div class="cta">
         <p>${ui.notice}</p>
-        <a class="button" href="${toolPath}?lang=${lang}" hreflang="${lang}">${ui.open}</a>
+        <a class="button" href="${toolPath}?lang=${lang}" hreflang="${lang}" rel="nofollow">${ui.open}</a>
       </div>
       ${usesCredits ? `<p class="callout">${ui.ai}</p>` : ''}
       ${(PAGE_SECTIONS[page.id]?.[lang] || []).map((section, index) => `<section aria-labelledby="section-${index}">
@@ -988,6 +988,11 @@ function updateSitemapXml(updatedUrls) {
     { slug: 'blog/equirectangular-projection-explained', prio: '0.6', change: 'monthly' },
     { slug: 'blog/how-to-make-a-360-panorama-without-a-360-camera', prio: '0.6', change: 'monthly' },
     { slug: 'blog/hdri-vs-ldr-environment-lighting', prio: '0.6', change: 'monthly' },
+    { slug: 'blog/poly-haven-vs-ai-hdri-generator', prio: '0.7', change: 'monthly' },
+    { slug: 'blog/kuula-momento360-vs-360-panorama-viewer', prio: '0.7', change: 'monthly' },
+    { slug: 'blog/custom-minecraft-panorama-guide', prio: '0.7', change: 'monthly' },
+    { slug: 'blog/wrap-fantasy-map-onto-3d-globe', prio: '0.7', change: 'monthly' },
+    { slug: 'blog/seamless-ai-skybox-hdri-unity-blender', prio: '0.7', change: 'monthly' },
     { slug: 'blog/maptoglobe-alternative', prio: '0.7', change: 'monthly' },
     { slug: 'blog/panorama-to-skybox-threejs-unity', prio: '0.6', change: 'monthly' },
     { slug: 'about', prio: '0.6', change: 'monthly' },

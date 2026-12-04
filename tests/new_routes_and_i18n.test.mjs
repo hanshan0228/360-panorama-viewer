@@ -197,6 +197,11 @@ test('mounted route metadata keeps new URLs independent and restores older route
     ['/hdri-to-cubemap/', 'landing-hdri-viewer', 'HDRI to Cubemap Converter'],
     ['/360-product-video-generator/', 'landing-video', '360 Panorama Showcase Video Generator'],
     ['/360-product-video-generator', 'landing-video', '360 Panorama Showcase Video Generator'],
+    ['/minecraft-panorama-maker/', 'landing-cubemap', 'Minecraft Panorama Maker'],
+    ['/photo-to-globe/', 'globe', 'Map to Globe'],
+    ['/360-panorama-viewer/', 'viewer', '360 Panorama Viewer'],
+    ['/ai-hdri-generator/', 'landing-hdri', 'AI HDRI Generator'],
+    ['/skybox-generator/', 'landing-skybox', 'AI Skybox Generator'],
     ['/hdri-viewer/', 'landing-hdri-viewer', 'HDRI Viewer'],
     ['/cubemap-generator/', 'landing-cubemap', 'Free Cubemap Generator'],
     ['/cubemap-generator/', 'cubemap', 'Free Cubemap Generator'],
@@ -218,10 +223,22 @@ test('mounted route metadata keeps new URLs independent and restores older route
         assert.equal(html.match(new RegExp(`<meta ${attribute} content="([^"]+)"`))[1].replaceAll('&amp;', '&'), value);
       }
     }
-    if (currentPath.includes('hdri-to-cubemap') || currentPath.includes('360-product-video') || currentPath === '/cubemap-generator/') {
+    if (
+      currentPath.includes('hdri-to-cubemap')
+      || currentPath.includes('360-product-video')
+      || [
+        '/cubemap-generator/',
+        '/minecraft-panorama-maker/',
+        '/photo-to-globe/',
+        '/360-panorama-viewer/',
+        '/ai-hdri-generator/',
+        '/skybox-generator/',
+        '/hdri-viewer/',
+      ].includes(currentPath)
+    ) {
       const html = read(currentPath.replace(/^\//, '').replace(/\/?$/, '/index.html'));
-      assert.equal(document.title, html.match(/<title>([^<]+)<\/title>/)[1]);
-      assert.equal(attributes.get('meta[name="description"]:content'), html.match(/<meta name="description" content="([^"]+)"/)[1]);
+      assert.equal(document.title, html.match(/<title>([^<]+)<\/title>/)[1].replaceAll('&amp;', '&'));
+      assert.equal(attributes.get('meta[name="description"]:content'), html.match(/<meta name="description" content="([^"]+)"/)[1].replaceAll('&amp;', '&'));
     }
   }
 });
@@ -265,8 +282,8 @@ test('every language page retains localized content, a working tool link and rec
     for (const match of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) JSON.parse(match[1]);
     if (lang !== 'en') {
       assert.doesNotMatch(html, /<script\b[^>]*(?:\bsrc=|\btype="module")/);
-      assert.ok(html.includes(`class="button" href="/${slug ? slug + '/' : ''}?lang=${lang}" hreflang="${lang}"`));
-      assert.ok(html.includes(`href="/${slug ? slug + '/' : ''}?lang=en" lang="en" hreflang="en"`));
+      assert.ok(html.includes(`class="button" href="/${slug ? slug + '/' : ''}?lang=${lang}" hreflang="${lang}" rel="nofollow"`));
+      assert.ok(html.includes(`href="/${slug ? slug + '/' : ''}?lang=en" lang="en" hreflang="en" rel="nofollow"`));
       assert.match(html, /aria-current="page"/);
       const main = html.match(/<main[\s\S]*?<\/main>/)[0];
       assert.ok(main.includes('<h1>') && main.includes('<h3>'));
@@ -454,3 +471,19 @@ for (const status of [200, 202, 403, 429, 500, 'network error']) {
     assert.equal(process.exitCode, status === 200 || status === 202 ? 0 : 1);
   });
 }
+
+test('edge middleware marks ?lang= query variants and preview hosts as noindex', async () => {
+  const mwSource = ts.transpileModule(read('functions/_middleware.ts'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2023 },
+  }).outputText;
+  const exports = {};
+  vm.runInNewContext(mwSource, { exports, URL, Headers, Response });
+  const callMw = async (requestUrl) => {
+    const baseResponse = new Response('ok', { status: 200, headers: { 'Content-Type': 'text/html' } });
+    return exports.onRequest({ request: { url: requestUrl }, next: async () => baseResponse });
+  };
+  assert.equal((await callMw('https://360panoramaviewer.com/photo-to-globe/')).headers.get('X-Robots-Tag'), null);
+  assert.equal((await callMw('https://360panoramaviewer.com/es/photo-to-globe/')).headers.get('X-Robots-Tag'), null);
+  assert.equal((await callMw('https://360panoramaviewer.com/photo-to-globe/?lang=es')).headers.get('X-Robots-Tag'), 'noindex, follow');
+  assert.equal((await callMw('https://abc123.panorama-generator.pages.dev/photo-to-globe/?lang=es')).headers.get('X-Robots-Tag'), 'noindex, nofollow');
+});

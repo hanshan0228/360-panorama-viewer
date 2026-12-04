@@ -502,16 +502,16 @@ export function App() {
         desc: 'View 360° photos locally for free, with no upload or signup. Generate panoramas from text or reference photos using AI credits.',
       },
       viewer: {
-        title: '360 Panorama Viewer — Free Online Viewer, No Upload',
-        desc: 'Free online 360° panorama viewer: open equirectangular photos from DJI, Insta360, and Ricoh Theta in WebGL with Little Planet and cardboard VR. 100% private, no upload or signup.',
+        title: '360 Panorama Viewer — Free Panoramic Viewer Online, No Upload',
+        desc: 'Free online 360° panorama viewer for DJI, Insta360, and Ricoh Theta equirectangular photos. WebGL Little Planet & VR mode — 100% private, no upload.',
       },
       cubemap: {
         title: 'Free Cubemap Generator — Panorama to 6 Faces Online',
         desc: 'Convert a 2:1 panorama to six PNG cube faces online. Free local cubemap generator with sample panoramas, ZIP export and Unity skybox setup. No signup.',
       },
       globe: {
-        title: 'Map to Globe — Free Image to 3D Globe Maker, No Upload',
-        desc: 'Project 2D world maps, flat images, and panoramic photos onto an interactive 3D globe. Free online MapToGlobe alternative with real-time WebGL atmosphere.',
+        title: 'Map to Globe — Free Image to 3D Globe Maker (MapToGlobe, No Upload)',
+        desc: 'Wrap 2D world maps, fantasy charts, and photos onto an interactive 3D globe. Free MapToGlobe alternative — no upload, no watermark, instant PNG export.',
       },
       pricing: {
         title: 'Pricing — AI 360° Panorama Credits & Plans | 360 Panorama Viewer',
@@ -526,12 +526,12 @@ export function App() {
         desc: 'Model endpoint routing, usage quotas, and system administration console for 360 Panorama Viewer.',
       },
       'landing-hdri': {
-        title: 'AI HDRI Generator — 360° HDR for Blender & Unreal',
+        title: 'AI HDRI Generator — 360° HDRI for Blender & Unreal',
         desc: 'Generate 360° panoramas and skyboxes with AI. Export equirectangular images as Radiance .HDR for Blender; 8-bit sources retain their original dynamic range.',
       },
       'landing-skybox': {
-        title: 'AI Skybox Generator — Free 360° Skybox for Game Engines',
-        desc: 'Generate 360° VR skyboxes and game environments with AI. Instant 6-sided cubemap slicing and 2:1 equirectangular export for Unity and Unreal Engine.',
+        title: 'AI Skybox Generator — 360° Skybox AI for Unity, Unreal & Blender',
+        desc: 'Generate seamless 360° equirectangular skyboxes and VR environments with AI. Instant 6-sided cubemap slicing and 2:1 export for Unity, Unreal Engine, and Blender.',
       },
       'landing-photo360': {
         title: 'Photo to 360 Converter — Free Equirectangular AI',
@@ -554,7 +554,7 @@ export function App() {
         desc: 'Convert 6 cube faces back into a seamless 2:1 equirectangular 360° panorama. Exact inverse ray casting, 4K PNG export, free and 100% browser-based.',
       },
       'landing-hdri-viewer': {
-        title: 'HDRI Viewer — Open .HDR Files Online & Export Cubemaps',
+        title: 'HDRI Viewer Online — Free .HDR Viewer & Cubemap Export',
         desc: 'Open and inspect 32-bit Radiance .HDR environment maps online. Exposure controls, Little Planet preview, and 6-face cubemap export in your browser.',
       },
       'landing-text2pano': {
@@ -572,7 +572,7 @@ export function App() {
 
     const routeSeoMap: Record<string, { title: string; desc: string; slug: string }> = {
       '/minecraft-panorama-maker/': {
-        title: 'Minecraft Panorama Maker — Custom Title Screen Resource Pack',
+        title: 'Minecraft Panorama Maker — Free Custom Title Screen Resource Pack',
         desc: 'Convert any 360° panorama into a Minecraft title screen resource pack (panorama_0.png to 5.png). Free, client-side, instant ZIP export.',
         slug: 'minecraft-panorama-maker/',
       },
