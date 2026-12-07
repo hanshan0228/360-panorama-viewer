@@ -147,7 +147,10 @@ function periodEnd(timestamp, cycle) {
   return end.toISOString();
 }
 
-const reply = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
+const reply = (data, status = 200) => Response.json(data, {
+  status,
+  headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' },
+});
 const validId = value => typeof value === 'string' && /^I-[A-Z0-9]+$/.test(value);
 const validOrderId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{3,64}$/.test(value);
 
@@ -323,11 +326,13 @@ export async function handlePayPalRequest({ request, env, ledger, authenticate, 
         return reply({ error: 'PayPal order has not been completed' }, 400);
       }
       const capture = remote.purchase_units?.[0]?.payments?.captures?.[0];
-      const captureId = capture?.id || remote.id;
-      if (capture && (capture.amount?.currency_code !== 'USD' || moneyCents(capture.amount?.value) !== local.amountCents)) {
+      if (!capture || capture.status !== 'COMPLETED') {
+        return reply({ error: 'PayPal capture has not completed yet' }, 400);
+      }
+      if (capture.amount?.currency_code !== 'USD' || moneyCents(capture.amount?.value) !== local.amountCents) {
         return reply({ error: 'Payment amount or currency does not match' }, 400);
       }
-      await ledger.fulfillOrder(local.checkoutSessionId, captureId);
+      await ledger.fulfillOrder(local.checkoutSessionId, capture.id);
       return reply({ success: true, creditsAdded: local.credits, amountCents: local.amountCents, plan: local.plan, orderId: local.checkoutSessionId });
     }
     if (pathname !== '/api/paypal/create-subscription' || request.method !== 'POST') return reply({ error: 'Route not found' }, 404);
@@ -395,7 +400,7 @@ export function createD1PayPalLedger(db) {
       WHEN EXISTS (SELECT 1 FROM paypal_subscriptions WHERE user_id = users.id AND paid_through > ? AND plan = 'enterprise') THEN 'enterprise'
       WHEN EXISTS (SELECT 1 FROM paypal_subscriptions WHERE user_id = users.id AND paid_through > ?) THEN 'pro' ELSE 'free' END
       WHERE id = ? AND EXISTS (SELECT 1 FROM paypal_subscriptions WHERE user_id = users.id AND paid_through != '')
-      AND NOT EXISTS (SELECT 1 FROM orders WHERE user_id = users.id AND status = 'fulfilled' AND billing_cycle != 'one-time')`)
+      AND NOT EXISTS (SELECT 1 FROM subscriptions WHERE user_id = users.id AND status = 'active')`)
       .bind(new Date().toISOString(), new Date().toISOString(), userId).run(),
     async billing() { const row = await db.prepare("SELECT value FROM admin_config WHERE key = 'billing_config'").first(); return row ? JSON.parse(row.value) : {}; },
     find: id => db.prepare(`${selectSubscription} WHERE id = ?`).bind(id || '').first(),
@@ -447,11 +452,17 @@ export function createD1PayPalLedger(db) {
       if (user?.status !== 'active') throw new Error('Account unavailable');
       await db.batch([
         db.prepare(`UPDATE users SET credits_balance = credits_balance + ?, credits_total = credits_total + ?
-          WHERE id = ? AND status = 'active' AND NOT EXISTS (SELECT 1 FROM invoices WHERE id = ?)`).bind(order.credits, order.credits, order.user_id, invoiceId),
-        db.prepare(`UPDATE orders SET status = 'fulfilled' WHERE checkout_session_id = ?`).bind(orderId),
+          WHERE id = ? AND status = 'active'
+            AND EXISTS (SELECT 1 FROM orders WHERE checkout_session_id = ? AND status = 'pending')
+            AND NOT EXISTS (SELECT 1 FROM invoices WHERE id = ?)`).bind(order.credits, order.credits, order.user_id, orderId, invoiceId),
         db.prepare(`INSERT INTO invoices (id, user_id, amount, currency, status, checkout_session_id, created_at)
-          VALUES (?, ?, ?, 'USD', 'paid', ?, ?) ON CONFLICT(id) DO NOTHING`)
-          .bind(invoiceId, order.user_id, order.amount_cents / 100, orderId, new Date().toISOString()),
+          SELECT ?, id, ?, 'USD', 'paid', ?, ? FROM users
+          WHERE id = ? AND status = 'active'
+            AND EXISTS (SELECT 1 FROM orders WHERE checkout_session_id = ? AND status = 'pending')
+          ON CONFLICT(id) DO NOTHING`)
+          .bind(invoiceId, order.amount_cents / 100, orderId, new Date().toISOString(), order.user_id, orderId),
+        db.prepare(`UPDATE orders SET status = 'fulfilled' WHERE checkout_session_id = ? AND status = 'pending'
+          AND EXISTS (SELECT 1 FROM invoices WHERE id = ?)`).bind(orderId, invoiceId),
       ]);
       if (!await db.prepare('SELECT id FROM invoices WHERE id = ?').bind(invoiceId).first()) throw new Error('Payment has not been fulfilled');
     },
@@ -464,7 +475,7 @@ export function createJsonPayPalLedger(read, write) {
     syncAccess: async userId => {
       const store = read();
       const subscriptions = store.paypalSubscriptions?.filter(row => row.userId === userId && row.paidThrough) || [];
-      if (!subscriptions.length || store.orders?.some(row => row.userId === userId && row.status === 'fulfilled' && (row.billingCycle ?? row.billing_cycle) !== 'one-time')) return;
+      if (!subscriptions.length || store.subscriptions?.some(row => row.userId === userId && row.status === 'active')) return;
       const current = subscriptions.filter(row => row.paidThrough > new Date().toISOString());
       const user = store.users.find(user => user.id === userId);
       const plan = current.some(row => row.plan === 'enterprise') ? 'enterprise' : current.length ? 'pro' : 'free';

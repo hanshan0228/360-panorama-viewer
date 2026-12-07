@@ -215,12 +215,12 @@ export function UserAuthModal({ isOpen, onClose, onOpenWorks, currentUser, onAut
       {!isLoggedIn && !verificationToken && isPackIntent && selectedPack && <section aria-label={t("Selected pack")} className="rounded-xl border border-cyan-500/25 bg-cyan-950/30 p-3 space-y-1 text-sm">
         <p className="font-bold">{selectedPack.name} · {selectedPack.credits} {t("credits available")}</p>
         <p>{`${(selectedPack.amountCents / 100).toFixed(2)} USD · `}{t("No recurring charge · Credits never expire")}</p>
-        <p className="text-xs text-cyan-200/75">{t("No subscription or renewal obligations. You approve payment on PayPal after signing in.")}</p>
+        <p className="text-xs text-cyan-200/75">{t("No subscription or renewal obligations. Pay with Card, Apple Pay, Google Pay, or PayPal after signing in.")}</p>
       </section>}
       {!isLoggedIn && !verificationToken && checkoutIntent && !isPackIntent && <section aria-label={t("Selected plan")} className="rounded-xl border border-cyan-500/25 bg-cyan-950/30 p-3 space-y-1 text-sm">
         <p className="font-bold">{checkoutIntent.plan === 'pro' ? 'Pro Creator' : 'Studio'} · {checkoutIntent.cycle === 'yearly' ? t("Annual billing") : t("Monthly billing")}</p>
         <p>{offer ? t("{amount} USD charged {cycle} · {credits} credits per payment").replace("{amount}", () => `$${(offer.amountCents / 100).toFixed(2)}`).replace("{cycle}", () => String(checkoutIntent.cycle === 'yearly' ? t('each year') : t('each month'))).replace("{credits}", () => String(offer.credits.toLocaleString())) : pricingError || pricing ? t("Price will be confirmed in checkout. Signing in does not start a subscription.") : t("Loading the selected plan price...")}</p>
-        {offer && <p className="text-xs text-cyan-200/75">{t("Automatically renews until cancelled. You approve payment on PayPal after signing in.")}</p>}
+        {offer && <p className="text-xs text-cyan-200/75">{t("Automatically renews until cancelled. Pay with Card, Apple Pay, Google Pay, or PayPal after signing in.")}</p>}
       </section>}
       {notice && <p role="status" className="text-sm text-cyan-100">{t(notice)}</p>}
       {errorMsg && <p role="alert" className="text-sm text-rose-200 flex gap-2"><AlertCircle className="w-4 h-4 shrink-0" />{t(errorMsg)}</p>}
@@ -250,7 +250,16 @@ export function UserAuthModal({ isOpen, onClose, onOpenWorks, currentUser, onAut
             <div className={isRegisterMode ? 'rounded-2xl border border-cyan-400/35 bg-cyan-950/30 p-3 space-y-2' : ''}>
               <a
                 href="/api/auth/google/start"
-                onClick={() => track('auth_google_start', { mode: isRegisterMode ? 'register' : 'login' })}
+                onClick={() => {
+                  track('auth_google_start', { mode: isRegisterMode ? 'register' : 'login' });
+                  if (typeof sessionStorage !== 'undefined' && typeof window !== 'undefined') {
+                    try {
+                      if (!sessionStorage.getItem('panorama_pending_auth_intent')) {
+                        sessionStorage.setItem('panorama_pending_auth_intent', JSON.stringify({ returnPath: window.location.pathname }));
+                      }
+                    } catch {}
+                  }
+                }}
                 className="w-full min-h-11 py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-semibold text-sm flex items-center justify-center gap-2.5 transition-all shadow-sm"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">

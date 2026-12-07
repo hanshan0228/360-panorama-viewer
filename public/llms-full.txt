@@ -25,18 +25,21 @@
   - Reconstructs a 2:1 equirectangular panorama from 6 cube faces locally.
 - **HDRI Viewer & Converter** (`/hdri-viewer/`, `/hdri-to-cubemap/`):
   - Opens Radiance RGBE `.hdr` files locally, adjusts exposure, and exports tone-mapped cube faces.
-- **Map to Globe / MapToGlobe Alternative** (`/photo-to-globe/`):
+- **Map to Globe / MapToGlobe Alternative** (`/photo-to-globe/`, `/fantasy-map-to-globe/`):
   - Maps any 2:1 equirectangular world map, fantasy/D&D cartography (Wonderdraft, Inkarnate, QGIS), or 360° panorama onto an interactive 3D sphere locally in WebGL.
   - Includes built-in World Map and Fantasy World presets, optional Height/Bump map terrain relief, Latitude/Longitude graticule grid toggle, wireframe inspection, and one-click transparent-background PNG export.
+- **Minecraft Panorama Maker** (`/minecraft-panorama-maker/`):
+  - Slices a 2:1 panorama into `panorama_0.png` through `panorama_5.png` with `pack.mcmeta` packaged in a ready-to-drop resource pack ZIP locally in the browser.
 - **360 Metadata Injector** (`/360-metadata-injector/`):
   - Injects PhotoSphere XMP metadata into panorama files locally so platforms recognize them as 360° photos.
-- **360 Photo to Video** (`/360-photo-to-video/`):
-  - Renders animated 360° panorama camera pans into `MP4` or `WebM` video locally.
+- **360 Photo to Video & Product Showcase** (`/360-photo-to-video/`, `/360-product-video-generator/`):
+  - Renders animated 360° panorama camera pans into `MP4` or `WebM` video locally depending on browser codec support.
 
 ## AI 360° Generation Tools & Pricing Model
 
 - **Routes**:
   - `/` — AI 360° Panorama Generator (text-to-360 and photo-to-360)
+  - `/360-image-maker/` — 360 Image Maker workspace for AI panoramic image creation
   - `/photo-to-360-converter/` — Reference photo to 360° equirectangular panorama
   - `/skybox-generator/` — AI Skybox Generator for 3D scenes and games
   - `/ai-hdri-generator/` — AI HDRI-style environment generator
@@ -53,6 +56,14 @@
 - **Unreal Engine**: Import a 2:1 panorama or Radiance `.hdr` file for `HDRI Backdrop` or sky sphere materials. Note that Unreal's `HDRI Backdrop` expects a `.hdr` file for true high-dynamic-range lighting; an 8-bit PNG does not carry HDR lighting values.
 - **Blender**: Load a 2:1 equirectangular image into the World Shader using an `Environment Texture` node.
 - **Three.js / WebGL**: Load a 2:1 equirectangular texture with `THREE.EquirectangularReflectionMapping`, or load the 6 exported PNG faces with `THREE.CubeTextureLoader`.
+
+## Reference & Community Pages
+
+- `/skybox-ai-alternative/` — Honest comparison of subscription AI skybox tools, CC0 HDRI libraries, and credit-based / local tools.
+- `/showcase/` — Publicly shared community 360° panoramas and skyboxes.
+- `/developers/` — Iframe embed documentation and REST JSON API examples.
+- `/blog/` — Guides covering equirectangular projection, cubemaps, HDRI vs. LDR, Minecraft resource packs, and Facebook 360 metadata repair.
+- `/about/` — Open-source WebGL repository (`https://github.com/hanshan0228/360-panorama-viewer`), architecture, and privacy overview.
 
 ## Public Read-Only API Endpoints
 

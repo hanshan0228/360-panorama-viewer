@@ -29,7 +29,13 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
   const [reload, setReload] = useState(0);
   const [purchasingPack, setPurchasingPack] = useState<string | null>(null);
   const guest = currentUser.id.startsWith('usr_guest');
-  const packs = Object.values(config?.oneTimePacks || {}).sort((a, b) => a.credits - b.credits);
+  const packs = Object.values(config?.oneTimePacks || waffoConfig?.oneTimePacks || {}).sort((a, b) => a.credits - b.credits);
+
+  useEffect(() => {
+    const resetPackState = () => setPurchasingPack(null);
+    window.addEventListener('pageshow', resetPackState);
+    return () => window.removeEventListener('pageshow', resetPackState);
+  }, []);
 
   useEffect(() => {
     track('pricing_viewed', { guest, default_interval: initialInterval });
@@ -58,7 +64,7 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
       }
       if (waffoRes) setWaffoConfig(waffoRes);
       if (paypalRes) setConfig(paypalRes);
-      else if (waffoRes) setConfig({ enabled: waffoRes.enabled, mode: waffoRes.mode, plans: waffoRes.plans, oneTimePacks: waffoRes.oneTimePacks });
+      else if (waffoRes) setConfig({ enabled: false, mode: waffoRes.mode, plans: waffoRes.plans, oneTimePacks: waffoRes.oneTimePacks });
       if (waffoRes?.enabled) setSelectedGateway('waffo');
       else if (paypalRes?.enabled) setSelectedGateway('paypal');
     });
@@ -84,7 +90,8 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
 
   const handleBuyPack = async (packId: string) => {
     const gateway: 'waffo' | 'paypal' = useWaffoForPack ? 'waffo' : 'paypal';
-    if (guest) {
+    const hasToken = typeof localStorage !== 'undefined' && Boolean(localStorage.getItem('panorama_server_user_token'));
+    if (guest || !hasToken) {
       onChoosePack?.(packId, gateway);
       return;
     }
@@ -126,7 +133,7 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
     <div className="space-y-9 max-w-5xl mx-auto">
       <header className="text-center space-y-4">
         <p className="text-xs font-bold uppercase tracking-widest text-cyan-300">{t("Plans & credits")}</p>
-        <h1 className="text-3xl sm:text-4xl font-black text-white">{t("Choose a plan. Know what you pay.")}</h1>
+        <h1 className="text-3xl sm:text-4xl font-black text-white">{t("360° Panorama Credits & Pricing")}</h1>
         <p className="text-sm text-cyan-200/75 max-w-2xl mx-auto">{billingMode === 'packs' ? t("One-time credit packs with no subscription or recurring charge. Credits never expire and can be used at any resolution.") : t("Credit-based panorama generation with monthly or annual automatic renewal. See your total charge and credit allowance before you subscribe.")}</p>
         <div className="inline-flex flex-wrap justify-center items-center gap-2 px-4 py-3 rounded-2xl bg-slate-900 border border-cyan-500/20 text-xs">
           <User className="w-4 h-4 text-cyan-300" />
@@ -149,8 +156,18 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
           </button>
           <button type="button" aria-pressed={billingMode === 'yearly'}
             onClick={() => { changeBillingMode('yearly'); setBillingCycle('yearly'); }}
-            className={`px-5 py-2 rounded-xl border text-sm font-bold transition-colors ${billingMode === 'yearly' ? 'bg-cyan-300 border-cyan-300 text-slate-950 shadow-md shadow-cyan-400/20' : 'border-cyan-500/30 text-cyan-100 hover:border-cyan-400/50'}`}>
-            {t("Annual billing")}
+            className={`px-5 py-2 rounded-xl border text-sm font-bold flex items-center gap-1.5 transition-colors ${billingMode === 'yearly' ? 'bg-cyan-300 border-cyan-300 text-slate-950 shadow-md shadow-cyan-400/20' : 'border-cyan-500/30 text-cyan-100 hover:border-cyan-400/50'}`}>
+            <span>{t("Annual billing")}</span>
+            {(() => {
+              const pm = config?.plans?.pro?.monthly;
+              const py = config?.plans?.pro?.yearly;
+              const pct = pm && py && pm.amountCents > 0 ? Math.max(0, Math.round((1 - py.amountCents / (pm.amountCents * 12)) * 100)) : 0;
+              return pct > 0 ? (
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-black ${billingMode === 'yearly' ? 'bg-slate-950 text-cyan-300' : 'bg-teal-400/20 text-teal-300'}`}>
+                  -{pct}%
+                </span>
+              ) : null;
+            })()}
           </button>
         </div>
       </header>
@@ -189,13 +206,52 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
       )}
 
       {billingMode === 'packs' ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+        <div className="space-y-5">
+          {currentUser.plan === 'free' && anySubEnabled && config?.plans?.pro?.monthly && !error && (() => {
+            const proOffer = config.plans.pro.monthly;
+            const proPrice = money(proOffer.amountCents);
+            const proCredits = proOffer.credits;
+            const proPer = (proOffer.amountCents / 100 / Math.max(1, proCredits)).toFixed(2);
+            const starterPack = packs[0];
+            const starterPerCents = starterPack && starterPack.credits > 0 ? starterPack.amountCents / starterPack.credits : 499 / 25;
+            const proPerCents = proCredits > 0 ? proOffer.amountCents / proCredits : 990 / 120;
+            const savePct = Math.max(0, Math.round((1 - proPerCents / starterPerCents) * 100));
+            return (
+              <div className="glass-panel rounded-3xl border border-cyan-300/70 bg-gradient-to-r from-cyan-950/45 via-blue-950/35 to-slate-900/80 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-lg shadow-cyan-500/10">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-300 text-slate-950">
+                      {t("Pro Creator")}
+                    </span>
+                    {savePct > 0 && (
+                      <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-teal-500/20 border border-teal-400/40 text-teal-200">
+                        {t("Save {percent}% vs Starter Pack").replace("{percent}", () => String(savePct))}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-base font-bold text-white">
+                    {proPrice} / {t("month")} · {t("{credits} credits every month").replace("{credits}", () => String(proCredits))}{' '}
+                    <span className="text-xs font-semibold text-teal-300">(${proPer} / {t("credit")})</span>
+                  </p>
+                  <p className="text-xs text-cyan-200/80">{t("Cancel anytime in 1 click from your account")}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onChoosePlan('pro', 'monthly')}
+                  className="px-5 py-3 rounded-xl bg-cyan-300 hover:bg-cyan-200 text-slate-950 font-bold text-sm shrink-0 cursor-pointer shadow-md shadow-cyan-400/20"
+                >
+                  {guest ? t("Sign in to choose Pro Creator") : t("Subscribe & save")}
+                </button>
+              </div>
+            );
+          })()}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
           <section aria-labelledby="free-plan-title" className="glass-panel rounded-3xl border border-cyan-500/20 p-6 flex flex-col gap-5">
             <h2 id="free-plan-title" className="text-xl font-bold text-white">{t("Free Explorer")}</h2>
             <p className="text-3xl font-black text-white">$0</p>
             <p className="text-sm text-cyan-200">{t("No subscription required.")}</p>
             <ul className="space-y-3 text-sm text-sky-100 flex-1">
-              {[t("{credits} starter credits after email verification (once per account)").replace("{credits}", () => String(billingConfig.freeMonthlyCredits)), '360° panorama viewer', 'Local cubemap and metadata tools', 'Try any supported generation tier using your credits'].map(feature => <li key={feature} className="flex gap-2"><Check className="w-4 h-4 shrink-0 text-cyan-300" />{t(feature)}</li>)}
+              {[t("{credits} starter credits after email verification (once per account)").replace("{credits}", () => String(billingConfig.freeMonthlyCredits)), '360° panorama viewer', 'Local cubemap and metadata tools', '1K & 2K AI generation with PNG export'].map(feature => <li key={feature} className="flex gap-2"><Check className="w-4 h-4 shrink-0 text-cyan-300" />{t(feature)}</li>)}
             </ul>
             <button type="button" onClick={onOpenStudio} className="w-full py-3 border border-cyan-500/30 rounded-xl text-cyan-100 font-bold">{t("Open free tools")}</button>
           </section>
@@ -246,55 +302,17 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
               </section>
             );
           })}
-
-          {currentUser.plan === 'free' && (() => {
-            const proOffer = config?.plans?.pro?.monthly;
-            const proPrice = proOffer ? money(proOffer.amountCents) : '$9.90';
-            const proCredits = proOffer?.credits ?? 120;
-            const proPer = proOffer ? (proOffer.amountCents / 100 / Math.max(1, proCredits)).toFixed(2) : '0.08';
-            const starterPack = packs[0];
-            const starterPerCents = starterPack && starterPack.credits > 0 ? starterPack.amountCents / starterPack.credits : 499 / 25;
-            const proPerCents = proOffer && proCredits > 0 ? proOffer.amountCents / proCredits : 990 / 120;
-            const savePct = Math.max(0, Math.round((1 - proPerCents / starterPerCents) * 100));
-            return (
-              <section aria-labelledby="packs-pro-upsell-title" className="glass-panel rounded-3xl border border-cyan-300 bg-cyan-950/30 shadow-lg shadow-cyan-500/10 p-6 flex flex-col gap-5 relative">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 id="packs-pro-upsell-title" className="text-xl font-bold text-white">{t("Pro Creator")}</h2>
-                  <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-cyan-300 text-slate-950">
-                    {t("Save {percent}% vs Starter Pack").replace("{percent}", () => String(savePct))}
-                  </span>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-3xl font-black text-white">{proPrice} <span className="text-xs font-normal text-cyan-200">{t("USD /")} {t("month")}</span></p>
-                  <p className="text-xs text-cyan-200 min-h-8">
-                    {t("Best per-credit value for regular creators")} · <span className="text-teal-300 font-semibold">${proPer} / {t("credit")}</span>
-                  </p>
-                </div>
-                <ul className="space-y-3 text-sm text-sky-100 flex-1">
-                  {[
-                    t("{credits} credits every month").replace("{credits}", () => String(proCredits)),
-                    '1K, 2K and 4K output options',
-                    '512 MiB cloud library',
-                    'Commercial usage rights',
-                    'Cancel anytime in 1 click from your account',
-                  ].map(feature => <li key={feature} className="flex gap-2"><Check className="w-4 h-4 shrink-0 text-cyan-300" />{t(feature)}</li>)}
-                </ul>
-                <button type="button" disabled={!anySubEnabled || !proOffer || Boolean(error)} onClick={() => onChoosePlan('pro', 'monthly')}
-                  className="w-full py-3 rounded-xl bg-cyan-300 hover:bg-cyan-200 text-slate-950 font-bold transition-all disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-cyan-400/20">
-                  <span>{guest ? t("Sign in to choose Pro Creator") : t("Subscribe & save")}</span>
-                </button>
-              </section>
-            );
-          })()}
+          </div>
         </div>
       ) : (
+      <div className="space-y-5">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
         <section aria-labelledby="free-plan-title" className="glass-panel rounded-3xl border border-cyan-500/20 p-6 flex flex-col gap-5">
           <h2 id="free-plan-title" className="text-xl font-bold text-white">{t("Free Explorer")}</h2>
           <p className="text-3xl font-black text-white">$0</p>
           <p className="text-sm text-cyan-200">{t("No subscription required.")}</p>
           <ul className="space-y-3 text-sm text-sky-100 flex-1">
-            {[t("{credits} starter credits after email verification (once per account)").replace("{credits}", () => String(billingConfig.freeMonthlyCredits)), '360° panorama viewer', 'Local cubemap and metadata tools', 'Try any supported generation tier using your credits'].map(feature => <li key={feature} className="flex gap-2"><Check className="w-4 h-4 shrink-0 text-cyan-300" />{t(feature)}</li>)}
+            {[t("{credits} starter credits after email verification (once per account)").replace("{credits}", () => String(billingConfig.freeMonthlyCredits)), '360° panorama viewer', 'Local cubemap and metadata tools', '1K & 2K AI generation with PNG export'].map(feature => <li key={feature} className="flex gap-2"><Check className="w-4 h-4 shrink-0 text-cyan-300" />{t(feature)}</li>)}
           </ul>
           <button type="button" onClick={onOpenStudio} className="w-full py-3 border border-cyan-500/30 rounded-xl text-cyan-100 font-bold">{t("Open free tools")}</button>
         </section>
@@ -303,13 +321,28 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
           const offer = config?.plans?.[plan]?.[billingCycle];
           const monthly = config?.plans?.[plan]?.monthly;
           const savings = offer && monthly && billingCycle === 'yearly' && monthly.amountCents > 0 ? Math.max(0, Math.round((1 - offer.amountCents / (monthly.amountCents * 12)) * 100)) : 0;
+          const starterPack = packs[0];
+          const proVsPackSavePct = plan === 'pro' && offer && offer.credits > 0 && starterPack && starterPack.credits > 0
+            ? Math.max(0, Math.round((1 - (offer.amountCents / offer.credits) / (starterPack.amountCents / starterPack.credits)) * 100))
+            : 0;
           const title = plan === 'pro' ? t("Pro Creator") : t("Studio");
           const current = currentUser.plan === plan;
           const perCredit = offer && offer.credits > 0 ? (offer.amountCents / 100 / offer.credits).toFixed(2) : null;
-          return <section key={plan} aria-labelledby={`${plan}-plan-title`} className={`glass-panel rounded-3xl border p-6 flex flex-col gap-5 ${plan === 'pro' ? 'border-cyan-300 bg-cyan-950/25' : 'border-cyan-500/20'}`}>
+          return <section key={plan} aria-labelledby={`${plan}-plan-title`} className={`glass-panel rounded-3xl border p-6 flex flex-col gap-5 ${plan === 'pro' ? 'border-cyan-300 bg-cyan-950/25 shadow-lg shadow-cyan-500/10' : 'border-cyan-500/20'}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id={`${plan}-plan-title`} className="text-xl font-bold text-white">{t(title)}</h2>
-              {current && <span className="text-xs rounded-full px-2 py-1 bg-cyan-400/20 text-cyan-200">{t("Current access")}</span>}
+              {current ? (
+                <span className="text-xs rounded-full px-2 py-1 bg-cyan-400/20 text-cyan-200">{t("Current access")}</span>
+              ) : plan === 'pro' ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-cyan-300 text-slate-950">{t("Recommended")}</span>
+                  {proVsPackSavePct > 0 && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-500/20 border border-teal-400/40 text-teal-200">
+                      {t("Save {percent}% vs Starter Pack").replace("{percent}", () => String(proVsPackSavePct))}
+                    </span>
+                  )}
+                </div>
+              ) : null}
             </div>
             <div className="space-y-1">
               <p className="text-3xl font-black text-white">{offer ? money(offer.amountCents) : '—'} <span className="text-xs font-normal text-cyan-200">{t("USD /")} {billingCycle === 'yearly' ? t("year") : t("month")}</span></p>
@@ -330,18 +363,21 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
           </section>;
         })}
       </div>
-      )}
-      {billingMode !== 'packs' && packs.length > 0 && (
-        <div className="rounded-2xl border border-cyan-500/25 bg-cyan-950/20 px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-cyan-100">
-          <span>{t("Just testing a single project? Try a $4.99 one-time pack (25 credits, no subscription).")}</span>
+      {packs.length > 0 && anyPackEnabled && !error && (
+        <div className="rounded-2xl border border-cyan-500/20 bg-slate-900/70 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <span className="text-cyan-100/90">
+            {t("Just need a one-time project pack?")} {t(packs[0].name)}: {packs[0].credits} {t("credits")} ({money(packs[0].amountCents)})
+          </span>
           <button
             type="button"
             onClick={() => changeBillingMode('packs')}
-            className="px-3 py-1.5 rounded-xl border border-cyan-400/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 font-semibold cursor-pointer transition-all"
+            className="px-3.5 py-1.5 rounded-xl border border-cyan-400/40 text-cyan-200 hover:text-white hover:bg-cyan-500/15 font-bold cursor-pointer"
           >
-            {t("View One-Time Packs")}
+            {t("View one-time packs")}
           </button>
         </div>
+      )}
+      </div>
       )}
       <p className="text-center text-xs text-slate-300"><Sparkles className="inline w-4 h-4 mr-1" />{t("Payments are processed via Waffo or PayPal. Credits arrive only after payment confirmation.")}</p>
       <p className="text-center text-xs text-cyan-200/70">{t("AI panorama generation is powered by OpenAI GPT Image (gpt-image-2.5) and Google Gemini Image (gemini-3.1-flash-image-preview).")}</p>

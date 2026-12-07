@@ -128,11 +128,12 @@ export async function enqueueQualityReview(db, {
 }
 
 async function settle(db, id, {
-  status, issues = [], explanation = '', reviewModel = '', now = Date.now(),
+  status, issues = [], explanation = '', reviewModel = '', now = Date.now(), refund = status === 'failed',
 }) {
   if (!['passed', 'failed', 'unavailable'].includes(status)) throw new Error('Invalid terminal review status');
+  const shouldRefund = Boolean(refund);
   const writes = [];
-  if (status === 'failed') {
+  if (shouldRefund) {
     writes.push(db.prepare(`UPDATE users SET credits_balance = credits_balance +
       (SELECT cost FROM panorama_quality_reviews WHERE id = ? AND refunded = 0
         AND status IN ('generating','queued','reviewing'))
@@ -141,10 +142,10 @@ async function settle(db, id, {
   }
   writes.push(db.prepare(`UPDATE panorama_quality_reviews SET
     status = ?, issues = ?, explanation = ?, review_model = ?, completed_at = ?, updated_at = ?,
-    lease_until = NULL, refunded = CASE WHEN ? = 'failed' THEN 1 ELSE refunded END
+    lease_until = NULL, refunded = CASE WHEN ? = 1 THEN 1 ELSE refunded END
     WHERE id = ? AND status IN ('generating','queued','reviewing')`)
     .bind(status, JSON.stringify([...new Set(issues)].slice(0, 8)), String(explanation).slice(0, 1000),
-      String(reviewModel).slice(0, 128), now, now, status, id));
+      String(reviewModel).slice(0, 128), now, now, shouldRefund ? 1 : 0, id));
   await db.batch(writes);
   return db.prepare('SELECT * FROM panorama_quality_reviews WHERE id = ?').bind(id).first();
 }
@@ -240,7 +241,7 @@ async function reconcile(db, now) {
   for (const row of staleRows.results || []) {
     await settle(db, row.id, {
       status: 'unavailable', explanation: 'Generation ended before the quality review could be queued.',
-      reviewModel: 'skipped', now,
+      reviewModel: 'skipped', now, refund: true,
     });
   }
   await db.prepare(`UPDATE panorama_quality_reviews SET status = 'queued', lease_until = NULL, updated_at = ?

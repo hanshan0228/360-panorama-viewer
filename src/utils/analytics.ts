@@ -190,7 +190,7 @@ export function track(event: string, params?: EventParams) {
  * changed hands, so a page refresh or a second PayPal return cannot double-count.
  */
 export function trackPurchaseOnce(key: string, params: EventParams) {
-  if (!gtag() || !key) return;
+  if (!key || (!gtag() && !posthogClient)) return;
   const storageKey = `panorama_ga_purchase:${key}`;
   try {
     if (localStorage.getItem(storageKey)) return;

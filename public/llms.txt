@@ -12,17 +12,24 @@
 
 - [360 Panorama Viewer](https://360panoramaviewer.com/360-panorama-viewer/): free online viewer for 2:1 equirectangular photos, Photo Spheres, DJI and Insta360 exports.
 - [AI 360 Panorama Generator](https://360panoramaviewer.com/): text-to-panorama and reference-photo generation with 1K, 2K, and 4K output.
+- [AI Skybox Generator](https://360panoramaviewer.com/skybox-generator/): seamless 360° skyboxes for Unity, Unreal Engine, and Blender with cubemap slicing.
+- [AI HDRI Generator](https://360panoramaviewer.com/ai-hdri-generator/): AI-generated 2:1 environments with local Radiance .HDR export.
+- [Text to Panorama AI](https://360panoramaviewer.com/text-to-panorama-ai/): generate 2:1 equirectangular panoramas from natural-language prompts.
 - [Cubemap Generator](https://360panoramaviewer.com/cubemap-generator/): slice a panorama into posx, negx, posy, negy, posz, negz PNG faces for Unity, Unreal Engine, and Three.js.
+- [Minecraft Panorama Maker](https://360panoramaviewer.com/minecraft-panorama-maker/): export Minecraft title screen resource packs (panorama_0.png to 5.png) as ZIP files locally.
 - [Cubemap to Equirectangular](https://360panoramaviewer.com/cubemap-to-equirectangular/): exact inverse projection back to a 2:1 panorama.
 - [Photo to 360 Converter](https://360panoramaviewer.com/photo-to-360-converter/): turn a 2D photo or render into a new AI-generated panorama.
 - [Map to Globe (MapToGlobe Alternative)](https://360panoramaviewer.com/photo-to-globe/): project 2:1 world maps, fantasy/D&D maps, and panoramas onto an interactive 3D sphere with transparent PNG export, lat/lon grid, and bump map relief.
 - [Fantasy Map to Globe](https://360panoramaviewer.com/fantasy-map-to-globe/): wrap D&D and worldbuilding maps onto a 3D planet locally in the browser with no upload or watermark.
 - [HDRI Viewer](https://360panoramaviewer.com/hdri-viewer/) and [HDRI to Cubemap](https://360panoramaviewer.com/hdri-to-cubemap/): inspect Radiance .HDR environments and export tone-mapped cube faces.
 - [360 Metadata Injector](https://360panoramaviewer.com/360-metadata-injector/): add PhotoSphere XMP so Facebook and Street View treat a photo as 360°.
+- [360 Photo to Video](https://360panoramaviewer.com/360-photo-to-video/): record smooth panning MP4/WebM videos from a 2:1 panorama locally.
+- [Skybox AI Alternative](https://360panoramaviewer.com/skybox-ai-alternative/): comparison of subscription skybox generators, CC0 HDRI libraries, and local/credit-based workflows.
 - [Panorama Showcase](https://360panoramaviewer.com/showcase/): public panoramas shared by creators.
 - [Pricing](https://360panoramaviewer.com/pricing/): credit packs and monthly or annual subscriptions.
 - [Developers](https://360panoramaviewer.com/developers/): iframe embed and public JSON endpoints.
 - [Guides](https://360panoramaviewer.com/blog/): equirectangular projection, cubemaps, HDRI vs LDR, Facebook 360 fixes.
+- [About & Open Source](https://360panoramaviewer.com/about/): project overview, privacy boundaries, and GitHub source repository.
 
 ## API
 

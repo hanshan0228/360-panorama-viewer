@@ -2,11 +2,6 @@ name = "panorama-marketing-reminders"
 main = "index.mjs"
 compatibility_date = "2026-10-06"
 
-[[d1_databases]]
-binding = "DB"
-database_name = "panorama-db"
-database_id = "07c4c533-a2ba-4e4f-b144-481f90e5d249"
-
 # Run every 2 hours for abandoned checkout recovery, inactivity reminders, and lifecycle emails.
 [triggers]
 crons = ["0 */2 * * *"]

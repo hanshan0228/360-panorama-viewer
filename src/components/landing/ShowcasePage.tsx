@@ -149,6 +149,7 @@ export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: Sho
                     loading={index < 6 ? 'eager' : 'lazy'}
                     decoding="async"
                     onLoad={() => setLoadedThumbs(prev => (prev[share.id] ? prev : { ...prev, [share.id]: true }))}
+                    onError={() => setLoadedThumbs(prev => (prev[share.id] ? prev : { ...prev, [share.id]: true }))}
                     className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-500 ${loadedThumbs[share.id] ? 'opacity-100' : 'opacity-0'}`}
                   />
                 </div>
@@ -266,14 +267,13 @@ export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: Sho
                 type="button"
                 onClick={() => setActiveFaq(activeFaq === index ? null : index)}
                 aria-expanded={activeFaq === index}
+                aria-controls={`showcase-faq-${index}`}
                 className="w-full flex items-center justify-between gap-4 p-4 text-left text-sm font-bold text-white cursor-pointer hover:text-cyan-200 transition-colors"
               >
                 <span>{t(faq.q)}</span>
                 <ChevronDown className={`w-4 h-4 shrink-0 text-cyan-400 transition-transform ${activeFaq === index ? 'rotate-180' : ''}`} />
               </button>
-              {activeFaq === index && (
-                <p className="px-4 pb-4 text-sm text-cyan-100/75 leading-relaxed">{t(faq.a)}</p>
-              )}
+              <p id={`showcase-faq-${index}`} hidden={activeFaq !== index} className="px-4 pb-4 text-sm text-cyan-100/75 leading-relaxed">{t(faq.a)}</p>
             </div>
           ))}
         </div>

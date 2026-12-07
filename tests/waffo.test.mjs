@@ -332,6 +332,8 @@ test('D1 edge: Waffo subscription create-subscription + activated/payment_succee
   assert.equal((await onRequest(d1Context(db, {}, '/api/waffo/webhook', 'POST', cancel.raw, { 'X-Waffo-Signature': cancel.header }))).status, 200);
   const subRow = database.prepare('SELECT status FROM subscriptions WHERE id = ?').get('ORD_D1_1');
   assert.equal(subRow.status, 'canceled');
+  const downgradedUser = database.prepare('SELECT plan FROM users WHERE id = ?').get(user.id);
+  assert.equal(downgradedUser.plan, 'free');
 });
 
 test('Waffo content safety scan blocks restricted/review prompts before model call or credit deduction', async (t) => {

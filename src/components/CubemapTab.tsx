@@ -118,7 +118,7 @@ export function CubemapTab({ currentPanoramaUrl, headingLevel = 1 }: CubemapTabP
     a.href = url;
     a.download = `minecraft-panorama-pack-${Date.now()}.zip`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 
     setDownloadMinecraftSuccess(true);
     setTimeout(() => setDownloadMinecraftSuccess(false), 2500);
@@ -140,7 +140,7 @@ export function CubemapTab({ currentPanoramaUrl, headingLevel = 1 }: CubemapTabP
     a.href = url;
     a.download = `cubemap-6faces-${Date.now()}.zip`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 
     setDownloadSuccess(true);
     setTimeout(() => setDownloadSuccess(false), 2500);

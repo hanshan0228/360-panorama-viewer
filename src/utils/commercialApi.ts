@@ -506,6 +506,179 @@ export async function adminTriggerMarketing(
   }
 }
 
+export interface AdminWorkItem {
+  id: string;
+  owner_id: string;
+  user_email?: string | null;
+  user_name?: string | null;
+  prompt: string;
+  model: string;
+  resolution: string;
+  width: number;
+  height: number;
+  mime: string;
+  parts: number;
+  created_at: number;
+  ready: number;
+  thumbnail: string;
+  deleted_at: number | null;
+}
+
+export interface AdminShareItem {
+  id: string;
+  owner_id: string;
+  user_email?: string | null;
+  user_name?: string | null;
+  title: string;
+  width: number;
+  height: number;
+  size: number;
+  allow_download: number;
+  listed?: number;
+  created_at: number;
+  revoked_at: number | null;
+  ready: number;
+  thumbnail?: string | null;
+}
+
+export interface AdminQualityReviewItem {
+  id: string;
+  owner_id: string;
+  user_email?: string | null;
+  user_name?: string | null;
+  endpoint_id: string;
+  prompt: string;
+  status: string;
+  cost: number;
+  issues: string;
+  explanation: string;
+  review_model: string;
+  refunded: number;
+  created_at: number;
+  completed_at: number | null;
+}
+
+export interface AdminOrderItem {
+  checkout_session_id: string;
+  user_id: string;
+  status: string;
+  plan: string;
+  billing_cycle: string;
+  currency: string;
+  amount_cents: number;
+  credits: number;
+  created_at: string;
+}
+
+export interface AdminUserDetail {
+  success: boolean;
+  user: any;
+  attribution: Record<string, any> | null;
+  verification: Record<string, any> | null;
+  marketing: {
+    consent: Record<string, any> | null;
+    sends: Array<{ kind: string; sent_at: number }>;
+  };
+  orders: AdminOrderItem[];
+  invoices: Array<Record<string, any>>;
+  works: AdminWorkItem[];
+  shares: AdminShareItem[];
+  reviews: AdminQualityReviewItem[];
+}
+
+export interface AdminWorksOverview {
+  success: boolean;
+  totalWorks: number;
+  works: AdminWorkItem[];
+  shares: AdminShareItem[];
+  reviews: AdminQualityReviewItem[];
+}
+
+export async function adminFetchUserDetailServer(userId: string): Promise<AdminUserDetail | null> {
+  try {
+    const res = await fetch(`/api/admin/users/detail?userId=${encodeURIComponent(userId)}`, {
+      headers: getAdminHeaders(),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.success ? (data as AdminUserDetail) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function adminFetchWorksOverviewServer(params: {
+  q?: string;
+  offset?: number;
+  limit?: number;
+} = {}): Promise<AdminWorksOverview | null> {
+  try {
+    const search = new URLSearchParams();
+    if (params.q) search.set('q', params.q);
+    if (typeof params.offset === 'number') search.set('offset', String(params.offset));
+    if (typeof params.limit === 'number') search.set('limit', String(params.limit));
+    const qs = search.toString();
+    const res = await fetch(`/api/admin/works${qs ? `?${qs}` : ''}`, {
+      headers: getAdminHeaders(),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.success ? (data as AdminWorksOverview) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function adminFetchWorkOriginalServer(
+  workId: string
+): Promise<{ imageUrl?: string; error?: string }> {
+  try {
+    const res = await fetch(`/api/admin/works/image?id=${encodeURIComponent(workId)}`, {
+      headers: getAdminHeaders(),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { error: data.error || `HTTP ${res.status}` };
+    }
+    return { imageUrl: data.imageUrl };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'Network error' };
+  }
+}
+
+export async function adminSaveWorkThumbnailServer(
+  id: string,
+  thumbnail: string
+): Promise<boolean> {
+  try {
+    const res = await fetch('/api/admin/works/thumbnail', {
+      method: 'POST',
+      headers: getAdminHeaders(),
+      body: JSON.stringify({ id, thumbnail }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return res.ok && Boolean(data.success);
+  } catch {
+    return false;
+  }
+}
+
+export async function adminRevokeShareServer(
+  shareId: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/admin/shares/revoke', {
+      method: 'POST',
+      headers: getAdminHeaders(),
+      body: JSON.stringify({ shareId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { success: res.ok && Boolean(data.success), error: data.error };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : 'Network error' };
+  }
+}
+
 /**
  * Publicly fetches active AI models and routing configuration from server
  */

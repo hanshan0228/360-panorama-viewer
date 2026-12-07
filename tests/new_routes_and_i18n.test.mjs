@@ -9,7 +9,7 @@ import ts from 'typescript';
 
 const read = file => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const domain = 'https://360panoramaviewer.com';
-const slugs = ['', '360-panorama-viewer', 'photo-to-globe', 'cubemap-generator', 'photo-to-360-converter'];
+const slugs = ['', '360-panorama-viewer', 'photo-to-globe', 'cubemap-generator', 'photo-to-360-converter', '360-photo-to-video', '360-metadata-injector', 'ai-hdri-generator'];
 const languages = ['en', 'zh', 'es', 'de', 'ja'];
 const app = ts.createSourceFile('App.tsx', read('src/App.tsx'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 
@@ -189,15 +189,18 @@ test('mounted route metadata keeps new URLs independent and restores older route
     showcase: '/showcase',
     pricing: '/pricing',
   };
+  let removedCount = 0;
   const document = { title: '', querySelector: selector => ({
     setAttribute: (name, value) => attributes.set(`${selector}:${name}`, value),
-    remove: () => {},
+    remove: () => { if (selector === 'script[type="application/ld+json"]') removedCount += 1; },
   }) };
   for (const [currentPath, activeTab, expectedTitle] of [
     ['/hdri-to-cubemap/', 'landing-hdri-viewer', 'HDRI to Cubemap Converter'],
     ['/360-product-video-generator/', 'landing-video', '360 Panorama Showcase Video Generator'],
     ['/360-product-video-generator', 'landing-video', '360 Panorama Showcase Video Generator'],
     ['/minecraft-panorama-maker/', 'landing-cubemap', 'Minecraft Panorama Maker'],
+    ['/fantasy-map-to-globe/', 'globe', 'Fantasy Map to Globe'],
+    ['/360-image-maker/', 'generator', '360 Image Maker'],
     ['/photo-to-globe/', 'globe', 'Map to Globe'],
     ['/360-panorama-viewer/', 'viewer', '360 Panorama Viewer'],
     ['/ai-hdri-generator/', 'landing-hdri', 'AI HDRI Generator'],
@@ -209,6 +212,7 @@ test('mounted route metadata keeps new URLs independent and restores older route
     ['/', 'generator', 'AI 360° Panorama Generator'],
   ]) {
     evaluate(callback, { currentPath, activeTab, document, canonicalRoutes })();
+    assert.equal(removedCount, 0, `must retain initial JSON-LD on ${currentPath}`);
     const canonical = domain + (currentPath.endsWith('/') ? currentPath : currentPath + '/');
     assert.equal(attributes.get('link[rel="canonical"]:href'), canonical);
     assert.equal(attributes.get('meta[property="og:url"]:content'), canonical);
@@ -283,7 +287,7 @@ test('every language page retains localized content, a working tool link and rec
     if (lang !== 'en') {
       assert.doesNotMatch(html, /<script\b[^>]*(?:\bsrc=|\btype="module")/);
       assert.ok(html.includes(`class="button" href="/${slug ? slug + '/' : ''}?lang=${lang}" hreflang="${lang}" rel="nofollow"`));
-      assert.ok(html.includes(`href="/${slug ? slug + '/' : ''}?lang=en" lang="en" hreflang="en" rel="nofollow"`));
+      assert.ok(html.includes(`href="/${slug ? slug + '/' : ''}" lang="en" hreflang="en"`));
       assert.match(html, /aria-current="page"/);
       const main = html.match(/<main[\s\S]*?<\/main>/)[0];
       assert.ok(main.includes('<h1>') && main.includes('<h3>'));
@@ -416,7 +420,16 @@ test('globe guide describes its implemented glow and transparent PNG export', ()
     assert.match(source, /Export PNG/);
     assert.doesNotMatch(source, /Fresnel|Rayleigh|high-resolution perspective snapshot/);
   }
-  assert.match(read('src/components/GlobeViewer.tsx'), /toDataURL\('image\/png'\)/);
+  assert.doesNotMatch(read('photo-to-globe/index.html'), /there is no dedicated snapshot export/i);
+  const viewer = read('src/components/GlobeViewer.tsx');
+  assert.match(viewer, /toDataURL\('image\/png'\)/);
+  assert.match(viewer, /dayNightMode/);
+  assert.match(viewer, /sunAngle/);
+  assert.match(viewer, /axialTiltDeg/);
+  assert.match(viewer, /tiltGroup/);
+  assert.match(viewer, /captureStream/);
+  assert.match(viewer, /MediaRecorder/);
+  assert.match(viewer, /map-to-globe-spin/);
 });
 
 test('about page, open-source repository and redirects expose clean crawlable links with valid schema', () => {

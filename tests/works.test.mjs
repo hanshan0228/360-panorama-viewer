@@ -277,3 +277,21 @@ test('thumbnail site budget and one-time writes are atomic and deletion releases
  const simultaneous=await Promise.all([f.call(same,'owner','POST',body),f.call(same,'owner','POST',body)]);
  assert.deepEqual(simultaneous.map(result=>result.status).sort(),[200,409]);
 });
+
+test('thumbnail writes and deletes work when column is NOT NULL DEFAULT empty string',async t=>{
+ const f=fixture(t);
+ f.sqlite.exec(`CREATE TABLE IF NOT EXISTS panorama_works (
+   id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, prompt TEXT NOT NULL, model TEXT NOT NULL,
+   resolution TEXT NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL, mime TEXT NOT NULL,
+   parts INTEGER NOT NULL, created_at INTEGER NOT NULL, ready INTEGER NOT NULL DEFAULT 0,
+   thumbnail TEXT NOT NULL DEFAULT '', deleted_at INTEGER, stored_bytes INTEGER NOT NULL DEFAULT 67108864
+ )`);
+ const saved=await f.save();
+ assert.equal(f.sqlite.prepare('SELECT thumbnail FROM panorama_works WHERE id = ?').get(saved.id).thumbnail,'');
+ const body=JSON.stringify({thumbnail:imageUrl});
+ assert.equal((await f.call('/'+saved.id+'/thumbnail','owner','POST',body)).status,200);
+ assert.equal(f.sqlite.prepare('SELECT thumbnail FROM panorama_works WHERE id = ?').get(saved.id).thumbnail,imageUrl);
+ assert.equal((await f.call('/'+saved.id+'/thumbnail','owner','POST',body)).status,409);
+ assert.equal((await f.call('/'+saved.id,'owner','POST')).status,200);
+ assert.equal(f.sqlite.prepare('SELECT thumbnail FROM panorama_works WHERE id = ?').get(saved.id).thumbnail,'');
+});

@@ -88,7 +88,7 @@ export function CheckoutModal({ isOpen, onClose, initialPlan = 'pro', initialCyc
       }
       if (waffoRes) setWaffoConfig(waffoRes);
       if (paypalRes) setConfig(paypalRes);
-      else if (waffoRes) setConfig({ enabled: waffoRes.enabled, mode: waffoRes.mode, plans: waffoRes.plans, oneTimePacks: waffoRes.oneTimePacks });
+      else if (waffoRes) setConfig({ enabled: false, mode: waffoRes.mode, plans: waffoRes.plans, oneTimePacks: waffoRes.oneTimePacks });
 
       const waffoSubReady = Boolean(waffoRes?.enabled && waffoRes?.subscriptionsConfigured);
       if (waffoSubReady) {
@@ -98,10 +98,17 @@ export function CheckoutModal({ isOpen, onClose, initialPlan = 'pro', initialCyc
       }
 
       if (paypalRes?.enabled && session.token && !needsSignIn) {
-        return paypalRequest<{ subscription: PayPalSubscription | null }>('subscription', undefined, session.token).then(result => {
-          if (isCurrentSession(session)) applySubscription(result.subscription);
-          else checkSession();
-        });
+        return paypalRequest<{ subscription: PayPalSubscription | null }>('subscription', undefined, session.token)
+          .then(result => {
+            if (isCurrentSession(session)) applySubscription(result.subscription);
+            else checkSession();
+          })
+          .catch(() => {
+            if (isCurrentSession(session)) {
+              setSubscriptionLoaded(true);
+              setError(t('Unable to check existing subscription status. Please try again.'));
+            }
+          });
       }
       setSubscriptionLoaded(true);
     });
@@ -216,7 +223,7 @@ export function CheckoutModal({ isOpen, onClose, initialPlan = 'pro', initialCyc
   const offer = config?.plans?.[selectedPlan]?.[billingCycle];
   const hasOpenSubscription = subscription && !['CANCELLED', 'EXPIRED'].includes(subscription.status);
   const waffoSubEnabled = Boolean(waffoConfig?.enabled && waffoConfig?.subscriptionsConfigured) && !hasOpenSubscription;
-  const paypalSubEnabled = Boolean(config?.enabled && (!waffoConfig?.enabled || config !== null));
+  const paypalSubEnabled = Boolean(config?.enabled);
   const anyGatewayEnabled = Boolean(waffoSubEnabled || config?.enabled);
   const effectiveGateway = waffoSubEnabled && (selectedGateway === 'waffo' || !config?.enabled) ? 'waffo' : 'paypal';
   const canApprove = !hasOpenSubscription || ['pending', 'APPROVAL_PENDING'].includes(subscription!.status);

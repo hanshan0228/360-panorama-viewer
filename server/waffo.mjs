@@ -284,8 +284,8 @@ function evaluateWaffoEvent(event, order, user, expectedMode) {
     return { action: 'reject', reason: `Mode mismatch: expected ${expectedMode}, got ${event.mode}` };
   }
   const data = event.data;
-  if (!order || !user || user.status !== 'active') {
-    return { action: 'reject', reason: 'Payment does not match an active local order or user' };
+  if (!order || !user) {
+    return { action: 'reject', reason: 'Payment does not match a local order or user' };
   }
   if (String(data.currency || '').toLowerCase() !== String(order.currency || '').toLowerCase()) {
     return { action: 'reject', reason: 'Currency mismatch' };
@@ -299,7 +299,10 @@ function evaluateWaffoEvent(event, order, user, expectedMode) {
     return { action: 'cancel_subscription', subscriptionId: data.orderId || order.checkoutSessionId };
   }
   if (eventType === 'refund.succeeded') {
-    return { action: 'refund_invoice', orderId: order.checkoutSessionId };
+    return { action: 'refund_invoice', orderId: order.checkoutSessionId, subscriptionId: data.orderId || order.checkoutSessionId };
+  }
+  if (user.status !== 'active') {
+    return { action: 'reject', reason: 'Payment does not match an active local order or user' };
   }
 
   const paymentEvents = ['order.completed', 'subscription.activated', 'subscription.payment_succeeded'];
@@ -521,7 +524,10 @@ export async function enforceWaffoPromptSafety({ env, prompt, locale, fetchImpl 
   }
 }
 
-const reply = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
+const reply = (data, status = 200) => Response.json(data, {
+  status,
+  headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' },
+});
 
 export async function handleWaffoRequest({ request, env, ledger, authenticate, fetchImpl = fetch }) {
   const url = new URL(request.url);
@@ -699,6 +705,9 @@ export async function handleWaffoRequest({ request, env, ledger, authenticate, f
     return reply({ error: 'Route not found' }, 404);
   } catch (error) {
     if (error instanceof SyntaxError) return reply({ error: 'Invalid JSON' }, 400);
+    if (pathname === '/api/waffo/webhook') {
+      return reply({ error: 'Temporary webhook processing error' }, 500);
+    }
     return reply({ error: error instanceof Error && error.message ? error.message : 'Waffo request failed' }, 422);
   }
 }
@@ -754,28 +763,34 @@ export function createD1WaffoLedger(db) {
           statements.push(
             db.prepare(
               `UPDATE users SET credits_balance = credits_balance + ?, credits_total = credits_total + ?
-               WHERE id = ? AND status = 'active'`
-            ).bind(order.credits, order.credits, order.userId)
+               WHERE id = ? AND status = 'active'
+                 AND EXISTS (SELECT 1 FROM orders WHERE checkout_session_id = ? AND status = 'pending')`
+            ).bind(order.credits, order.credits, order.userId, order.checkoutSessionId)
           );
         } else {
           statements.push(
             db.prepare(
               `UPDATE users SET plan = ?, credits_balance = credits_balance + ?, credits_total = credits_total + ?
-               WHERE id = ? AND status = 'active'`
-            ).bind(order.plan, order.credits, order.credits, order.userId),
+               WHERE id = ? AND status = 'active'
+                 AND EXISTS (SELECT 1 FROM orders WHERE checkout_session_id = ? AND status = 'pending')`
+            ).bind(order.plan, order.credits, order.credits, order.userId, order.checkoutSessionId),
             db.prepare(
               `INSERT INTO subscriptions (id, user_id, plan, billing_cycle, amount, currency, status, created_at)
-               VALUES (?, ?, ?, ?, ?, 'USD', 'active', ?)
+               SELECT ?, ?, ?, ?, ?, 'USD', 'active', ? FROM orders
+               WHERE checkout_session_id = ? AND status = 'pending'
                ON CONFLICT(id) DO UPDATE SET status = 'active', plan = excluded.plan, billing_cycle = excluded.billing_cycle, amount = excluded.amount`
-            ).bind(decision.subscriptionId, order.userId, order.plan, order.billingCycle, decision.amountDollars, now)
+            ).bind(decision.subscriptionId, order.userId, order.plan, order.billingCycle, decision.amountDollars, now, order.checkoutSessionId)
           );
         }
         statements.push(
-          db.prepare('UPDATE orders SET status = ? WHERE checkout_session_id = ?').bind('fulfilled', order.checkoutSessionId),
           db.prepare(
             `INSERT INTO invoices (id, user_id, amount, currency, status, checkout_session_id, created_at)
-             VALUES (?, ?, ?, 'USD', 'paid', ?, ?) ON CONFLICT(id) DO NOTHING`
-          ).bind(invoiceId, order.userId, decision.amountDollars, order.checkoutSessionId, now)
+             SELECT ?, ?, ?, 'USD', 'paid', ?, ? FROM orders
+             WHERE checkout_session_id = ? AND status = 'pending'
+             ON CONFLICT(id) DO NOTHING`
+          ).bind(invoiceId, order.userId, decision.amountDollars, order.checkoutSessionId, now, order.checkoutSessionId),
+          db.prepare(`UPDATE orders SET status = 'fulfilled' WHERE checkout_session_id = ? AND status = 'pending'`)
+            .bind(order.checkoutSessionId)
         );
       } else if (decision.action === 'activate_subscription_only') {
         statements.push(
@@ -804,12 +819,36 @@ export function createD1WaffoLedger(db) {
         );
       } else if (decision.action === 'cancel_subscription') {
         statements.push(
-          db.prepare('UPDATE subscriptions SET status = ? WHERE id = ?').bind('canceled', decision.subscriptionId)
+          db.prepare('UPDATE subscriptions SET status = ? WHERE id = ?').bind('canceled', decision.subscriptionId),
+          db.prepare(
+            `UPDATE users SET plan = CASE
+               WHEN EXISTS (SELECT 1 FROM subscriptions WHERE user_id = users.id AND status = 'active' AND plan = 'enterprise')
+                 OR EXISTS (SELECT 1 FROM paypal_subscriptions WHERE user_id = users.id AND paid_through > ? AND plan = 'enterprise') THEN 'enterprise'
+               WHEN EXISTS (SELECT 1 FROM subscriptions WHERE user_id = users.id AND status = 'active')
+                 OR EXISTS (SELECT 1 FROM paypal_subscriptions WHERE user_id = users.id AND paid_through > ?) THEN 'pro'
+               ELSE 'free' END
+             WHERE id = ?`
+          ).bind(now, now, order.userId)
         );
       } else if (decision.action === 'refund_invoice') {
         statements.push(
-          db.prepare('UPDATE invoices SET status = ? WHERE checkout_session_id = ?').bind('refunded', decision.orderId)
+          db.prepare('UPDATE invoices SET status = ? WHERE checkout_session_id = ?').bind('refunded', decision.orderId),
+          db.prepare(`UPDATE orders SET status = 'refunded' WHERE checkout_session_id = ? AND status != 'pending'`).bind(decision.orderId)
         );
+        if (order.billingCycle !== 'one-time') {
+          statements.push(
+            db.prepare('UPDATE subscriptions SET status = ? WHERE id = ?').bind('canceled', decision.subscriptionId || decision.orderId),
+            db.prepare(
+              `UPDATE users SET plan = CASE
+                 WHEN EXISTS (SELECT 1 FROM subscriptions WHERE user_id = users.id AND status = 'active' AND plan = 'enterprise')
+                   OR EXISTS (SELECT 1 FROM paypal_subscriptions WHERE user_id = users.id AND paid_through > ? AND plan = 'enterprise') THEN 'enterprise'
+                 WHEN EXISTS (SELECT 1 FROM subscriptions WHERE user_id = users.id AND status = 'active')
+                   OR EXISTS (SELECT 1 FROM paypal_subscriptions WHERE user_id = users.id AND paid_through > ?) THEN 'pro'
+                 ELSE 'free' END
+               WHERE id = ?`
+            ).bind(now, now, order.userId)
+          );
+        }
       }
 
       await db.batch(statements);
@@ -868,9 +907,15 @@ export function createJsonWaffoLedger(read, write) {
 
         const now = new Date().toISOString();
         const user = store.users.find((u) => u.id === order.userId);
-        if (!user || user.status !== 'active') throw new Error('Account unavailable');
+        if (!user) throw new Error('Account unavailable');
+        if (user.status !== 'active' && !['cancel_subscription', 'refund_invoice'].includes(decision.action)) {
+          throw new Error('Account unavailable');
+        }
 
         if (decision.action === 'fulfill_order') {
+          const localOrder = store.orders.find((o) => (o.checkoutSessionId ?? o.checkout_session_id) === order.checkoutSessionId);
+          if (!localOrder || localOrder.status !== 'pending') return;
+          localOrder.status = 'fulfilled';
           user.creditsBalance = (user.creditsBalance || 0) + order.credits;
           user.creditsTotal = (user.creditsTotal || 0) + order.credits;
           if (order.billingCycle !== 'one-time') {
@@ -889,8 +934,6 @@ export function createJsonWaffoLedger(read, write) {
             if (subIdx !== -1) store.subscriptions[subIdx] = subRow;
             else store.subscriptions.unshift(subRow);
           }
-          const localOrder = store.orders.find((o) => (o.checkoutSessionId ?? o.checkout_session_id) === order.checkoutSessionId);
-          if (localOrder) localOrder.status = 'fulfilled';
           const invoiceId = `waffo:${order.checkoutSessionId}:${decision.paymentId}`;
           if (!store.invoices.some((inv) => inv.id === invoiceId)) {
             store.invoices.unshift({
@@ -939,11 +982,22 @@ export function createJsonWaffoLedger(read, write) {
           for (const sub of store.subscriptions) {
             if (sub.id === decision.subscriptionId) sub.status = 'canceled';
           }
+          const activeSubs = store.subscriptions.filter((s) => s.userId === user.id && s.status === 'active');
+          user.plan = activeSubs.some((s) => s.plan === 'enterprise') ? 'enterprise' : activeSubs.length ? 'pro' : 'free';
         } else if (decision.action === 'refund_invoice') {
           for (const inv of store.invoices) {
             if ((inv.checkoutSessionId ?? inv.checkout_session_id) === decision.orderId) {
               inv.status = 'refunded';
             }
+          }
+          const localOrder = store.orders.find((o) => (o.checkoutSessionId ?? o.checkout_session_id) === decision.orderId);
+          if (localOrder && localOrder.status !== 'pending') localOrder.status = 'refunded';
+          if (order.billingCycle !== 'one-time') {
+            for (const sub of store.subscriptions) {
+              if (sub.id === (decision.subscriptionId || decision.orderId)) sub.status = 'canceled';
+            }
+            const activeSubs = store.subscriptions.filter((s) => s.userId === user.id && s.status === 'active');
+            user.plan = activeSubs.some((s) => s.plan === 'enterprise') ? 'enterprise' : activeSubs.length ? 'pro' : 'free';
           }
         }
       }),

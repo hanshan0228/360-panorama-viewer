@@ -14,8 +14,7 @@ export default {
     });
     ctx.waitUntil(processing);
   },
-  async fetch(_request, env) {
-    await initQualityReviewSchema(env.DB);
+  async fetch() {
     return Response.json({ status: 'ok', worker: 'panorama-quality-reviews' });
   },
 };

@@ -38,6 +38,10 @@ interface Env {
   VERIFICATION_FROM_EMAIL?: string;
   MARKETING_UNSUBSCRIBE_SECRET?: string;
   MARKETING_CRON_SECRET?: string;
+  MARKETING_REMINDERS_ENABLED?: string;
+  MARKETING_FROM_EMAIL?: string;
+  MARKETING_SENDER_NAME?: string;
+  MARKETING_POSTAL_ADDRESS?: string;
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
   GOOGLE_CLIENT_ID?: string;
@@ -613,7 +617,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       );
       const expectedBuf = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${nonce}.${expStr}`));
       const expectedHex = Array.from(new Uint8Array(expectedBuf), (b) => b.toString(16).padStart(2, '0')).join('');
-      if (expectedHex.length !== sigHex.length || expectedHex !== sigHex) {
+      const expectedBytes = new TextEncoder().encode(expectedHex);
+      const sigBytes = new TextEncoder().encode(sigHex);
+      if (!timingSafeEqualBytes(expectedBytes, sigBytes)) {
         return failRedirect('invalid_state');
       }
 
@@ -659,7 +665,10 @@ export const onRequest: PagesFunction<Env> = async (context) => {
                    WHEN COALESCE((SELECT CASE WHEN expires_at <= ? THEN 0 ELSE used END FROM risk_counters WHERE key = 'trial-google-source:' || ?), 0) < 3
                    AND COALESCE((SELECT CASE WHEN expires_at <= ? THEN 0 ELSE used END FROM risk_counters WHERE key = 'trial-global'), 0) + ? <= 100
                    THEN ? ELSE 0 END
-                 ON CONFLICT(user_id) DO UPDATE SET verified_at = excluded.verified_at, grant_id = excluded.grant_id, credits_granted = CASE WHEN email_verifications.verified_at = 0 THEN excluded.credits_granted ELSE email_verifications.credits_granted END`
+                 ON CONFLICT(user_id) DO UPDATE SET
+                   verified_at = CASE WHEN email_verifications.verified_at = 0 THEN excluded.verified_at ELSE email_verifications.verified_at END,
+                   grant_id = CASE WHEN email_verifications.verified_at = 0 THEN excluded.grant_id ELSE email_verifications.grant_id END,
+                   credits_granted = CASE WHEN email_verifications.verified_at = 0 THEN excluded.credits_granted ELSE email_verifications.credits_granted END`
               ).bind(user.id, email, source, now, grantId, now, source, now, credits, credits),
               env.DB.prepare(
                 `UPDATE users SET credits_balance = credits_balance + (SELECT credits_granted FROM email_verifications WHERE grant_id = ?),
@@ -795,6 +804,27 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       return response;
     }
 
+    async function userHasPurchased(user: { id?: string; plan?: string }): Promise<boolean> {
+      if (user.plan && user.plan !== 'free') return true;
+      if (!user.id || !env.DB) return false;
+      try {
+        const paidOrder = await env.DB.prepare(
+          "SELECT 1 AS ok FROM orders WHERE user_id = ? AND status IN ('paid', 'fulfilled', 'completed') LIMIT 1"
+        )
+          .bind(user.id)
+          .first<{ ok: number }>();
+        if (paidOrder) return true;
+        const paidInvoice = await env.DB.prepare(
+          "SELECT 1 AS ok FROM invoices WHERE user_id = ? AND status = 'paid' LIMIT 1"
+        )
+          .bind(user.id)
+          .first<{ ok: number }>();
+        return Boolean(paidInvoice);
+      } catch {
+        return false;
+      }
+    }
+
     // 2. User Authentication (Register / Login with Password Protection)
     if (pathname === '/api/user/auth' && request.method === 'POST') {
       const body = (await readJsonLimited(request, 16384)) as {
@@ -808,6 +838,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         marketingOptIn?: boolean;
         attribution?: Record<string, unknown>;
       };
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return jsonResponse({ success: false, error: 'Invalid JSON request.' }, 400);
+      }
       const { email, name, password, mode } = body;
       if (password !== undefined && typeof password !== 'string') return jsonResponse({ success: false, error: 'Password must be a string' }, 400);
       if (mode !== undefined && mode !== 'login' && mode !== 'register') return jsonResponse({ success: false, error: 'Invalid authentication mode' }, 400);
@@ -869,6 +902,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             // Opportunistic upgrade of pre-PBKDF2 hashes after a verified login.
             const upgraded = await hashPasswordWithSalt(password);
             await env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(upgraded, user.id).run();
+          }
+          if (user.status !== 'active') {
+            return jsonResponse({ success: false, error: 'This account is suspended.' }, 403);
           }
         } else {
           // Pre-created managed accounts without password cannot be claimed without explicit admin initialization
@@ -970,6 +1006,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           apiCallsCount: user.api_calls_count,
           status: user.status,
           emailVerified: Boolean((await createD1VerificationLedger(env.DB).state(user.id))?.verified_at),
+          hasPurchased: await userHasPurchased(user),
         },
         token: sessionToken,
         ...(verificationSent === undefined ? {} : { verificationSent }),
@@ -1017,6 +1054,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           apiCallsCount: user.api_calls_count,
           status: user.status,
           emailVerified: Boolean((await createD1VerificationLedger(env.DB).state(user.id))?.verified_at),
+          hasPurchased: await userHasPurchased(user),
         },
       });
     }
@@ -1090,15 +1128,18 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       }
 
       if (!expectedPass) return jsonResponse({ error: 'Administrator credentials are not configured' }, 503);
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return jsonResponse({ error: 'Invalid JSON request.' }, 400);
+      }
 
-      const inputUser = (body.username || '').trim().toLowerCase();
-      const inputPass = (body.password || '').trim();
+      const inputUser = (typeof body.username === 'string' ? body.username : '').trim().toLowerCase();
+      const inputPass = (typeof body.password === 'string' ? body.password : '').trim();
 
       let passOk = false;
       if (expectedPass.startsWith('pbkdf2:') || expectedPass.startsWith('sha256:')) {
         passOk = await verifyHashedPassword(inputPass, expectedPass);
       } else {
-        passOk = inputPass === expectedPass;
+        passOk = timingSafeEqualBytes(new TextEncoder().encode(inputPass), new TextEncoder().encode(expectedPass));
         // Upgrade a plaintext database value to a PBKDF2 hash after a verified login.
         if (passOk && storedPlainPass && env.DB) {
           const upgraded = await hashPasswordWithSalt(inputPass);
@@ -1135,6 +1176,44 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       if (!session) {
         return jsonResponse({ error: 'Unauthorized' }, 401);
       }
+
+      const safeAll = async <T = any>(sql: string, ...binds: unknown[]): Promise<T[]> => {
+        try {
+          const res = await env.DB.prepare(sql).bind(...binds).all();
+          return (res.results || []) as T[];
+        } catch {
+          return [];
+        }
+      };
+
+      const safeFirst = async <T = any>(sql: string, ...binds: unknown[]): Promise<T | null> => {
+        try {
+          return (await env.DB.prepare(sql).bind(...binds).first()) as T | null;
+        } catch {
+          return null;
+        }
+      };
+
+      const formatAdminUserSummary = (u: any, extras: {
+        worksCount?: number;
+        sharesCount?: number;
+        emailVerified?: boolean;
+        firstLanding?: string;
+        utmSource?: string;
+        lastActivityAt?: number | null;
+      } = {}) => ({
+        id: u.id,
+        email: u.email,
+        name: u.name,
+        plan: u.plan,
+        creditsBalance: u.credits_balance,
+        creditsTotal: u.credits_total,
+        apiCallsCount: u.api_calls_count,
+        actualCostUsd: Number(u.actual_cost_usd || 0),
+        status: u.status,
+        createdAt: u.created_at,
+        ...extras,
+      });
 
       if (pathname === '/api/admin/risk' && request.method === 'GET') {
         await env.DB.prepare(workSchema).run(); await ensureByteAccounting(env.DB, 'panorama_works', 67108864);
@@ -1184,28 +1263,262 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
       // Fetch Store (Users, Subscriptions, Invoices)
       if (pathname === '/api/admin/store' && request.method === 'GET') {
-        const usersResult = await env.DB.prepare('SELECT * FROM users ORDER BY created_at DESC LIMIT 100').all();
-        const subsResult = await env.DB.prepare('SELECT * FROM subscriptions ORDER BY created_at DESC LIMIT 100').all();
+        const usersResult = await env.DB.prepare('SELECT * FROM users ORDER BY created_at DESC LIMIT 500').all();
+        const subsResult = await env.DB.prepare('SELECT * FROM subscriptions ORDER BY created_at DESC LIMIT 200').all();
         const paypalResult = await env.DB.prepare('SELECT p.*, u.email AS user_email, u.name AS user_name FROM paypal_subscriptions p LEFT JOIN users u ON u.id = p.user_id ORDER BY p.created_at DESC').all();
-        const invsResult = await env.DB.prepare('SELECT i.*, u.email AS user_email FROM invoices i LEFT JOIN users u ON u.id = i.user_id ORDER BY i.created_at DESC LIMIT 100').all();
+        const invsResult = await env.DB.prepare('SELECT i.*, u.email AS user_email FROM invoices i LEFT JOIN users u ON u.id = i.user_id ORDER BY i.created_at DESC LIMIT 200').all();
 
-        const formattedUsers = (usersResult.results || []).map((u: any) => ({
-          id: u.id,
-          email: u.email,
-          name: u.name,
-          plan: u.plan,
-          creditsBalance: u.credits_balance,
-          creditsTotal: u.credits_total,
-          apiCallsCount: u.api_calls_count,
-          actualCostUsd: Number(u.actual_cost_usd || 0),
-          status: u.status,
-          createdAt: u.created_at,
-        }));
+        const [worksCounts, sharesCounts, verificationRows, attributionRows, consentRows] = await Promise.all([
+          safeAll<{ owner_id: string; cnt: number }>('SELECT owner_id, COUNT(*) AS cnt FROM panorama_works WHERE ready = 1 AND deleted_at IS NULL GROUP BY owner_id'),
+          safeAll<{ owner_id: string; cnt: number }>('SELECT owner_id, COUNT(*) AS cnt FROM panorama_shares WHERE ready = 1 AND revoked_at IS NULL GROUP BY owner_id'),
+          safeAll<{ user_id: string; verified_at: number }>('SELECT user_id, verified_at FROM email_verifications'),
+          safeAll<{ user_id: string; first_landing: string; utm_source: string }>('SELECT user_id, first_landing, utm_source FROM user_attribution'),
+          safeAll<{ user_id: string; activity_at: number }>('SELECT user_id, activity_at FROM marketing_consent'),
+        ]);
+
+        const worksMap = new Map(worksCounts.map((r) => [r.owner_id, Number(r.cnt || 0)]));
+        const sharesMap = new Map(sharesCounts.map((r) => [r.owner_id, Number(r.cnt || 0)]));
+        const verifiedMap = new Map(verificationRows.map((r) => [r.user_id, Number(r.verified_at || 0) > 0]));
+        const attrMap = new Map(attributionRows.map((r) => [r.user_id, r]));
+        const activityMap = new Map(consentRows.map((r) => [r.user_id, r.activity_at || null]));
+
+        const formattedUsers = (usersResult.results || []).map((u: any) => {
+          const attr = attrMap.get(u.id);
+          return formatAdminUserSummary(u, {
+            worksCount: worksMap.get(u.id) || 0,
+            sharesCount: sharesMap.get(u.id) || 0,
+            emailVerified: verifiedMap.get(u.id) || false,
+            firstLanding: attr?.first_landing || '',
+            utmSource: attr?.utm_source || '',
+            lastActivityAt: activityMap.get(u.id) ?? null,
+          });
+        });
 
         return jsonResponse({
           users: formattedUsers,
           ...formatAdminBilling({ users: usersResult.results || [], subscriptions: subsResult.results || [],
             paypalSubscriptions: paypalResult.results || [], invoices: invsResult.results || [] }),
+        });
+      }
+
+      if (pathname === '/api/admin/users/detail' && request.method === 'GET') {
+        const userId = (url.searchParams.get('userId') || '').trim();
+        if (!userId) return jsonResponse({ success: false, error: 'Missing userId' }, 400);
+
+        const targetUser = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(userId).first();
+        if (!targetUser) return jsonResponse({ success: false, error: 'User not found' }, 404);
+
+        const [attribution, verification, marketingConsent, marketingSends, orders, invoices, works, shares, reviews] = await Promise.all([
+          safeFirst('SELECT * FROM user_attribution WHERE user_id = ?', userId),
+          safeFirst('SELECT user_id, email, source, eligible, verified_at, credits_granted, grant_id, last_sent_at FROM email_verifications WHERE user_id = ?', userId),
+          safeFirst('SELECT user_id, email, opted_in, consented_at, activity_at, unsubscribed_at, reminder_claimed_at FROM marketing_consent WHERE user_id = ?', userId),
+          safeAll('SELECT kind, sent_at FROM marketing_sends WHERE user_id = ? ORDER BY sent_at DESC LIMIT 30', userId),
+          safeAll('SELECT checkout_session_id, user_id, status, plan, billing_cycle, currency, amount_cents, credits, created_at FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 50', userId),
+          safeAll('SELECT id, user_id, amount, currency, status, checkout_session_id, created_at FROM invoices WHERE user_id = ? ORDER BY created_at DESC LIMIT 50', userId),
+          safeAll('SELECT id, owner_id, prompt, model, resolution, width, height, mime, parts, created_at, ready, thumbnail, deleted_at FROM panorama_works WHERE owner_id = ? ORDER BY created_at DESC LIMIT 50', userId),
+          safeAll('SELECT id, owner_id, title, width, height, size, allow_download, listed, created_at, revoked_at, ready, thumbnail FROM panorama_shares WHERE owner_id = ? ORDER BY created_at DESC LIMIT 50', userId),
+          safeAll('SELECT id, owner_id, endpoint_id, prompt, status, cost, issues, explanation, review_model, refunded, created_at, completed_at FROM panorama_quality_reviews WHERE owner_id = ? ORDER BY created_at DESC LIMIT 50', userId),
+        ]);
+
+        return jsonResponse({
+          success: true,
+          user: formatAdminUserSummary(targetUser, {
+            worksCount: works.filter((w: any) => Number(w.ready) === 1 && !w.deleted_at).length,
+            sharesCount: shares.filter((s: any) => Number(s.ready) === 1 && !s.revoked_at).length,
+            emailVerified: Number(verification?.verified_at || 0) > 0,
+            firstLanding: attribution?.first_landing || '',
+            utmSource: attribution?.utm_source || '',
+            lastActivityAt: marketingConsent?.activity_at ?? null,
+          }),
+          attribution,
+          verification,
+          marketing: {
+            consent: marketingConsent,
+            sends: marketingSends,
+          },
+          orders,
+          invoices,
+          works,
+          shares,
+          reviews,
+        });
+      }
+
+      if (pathname === '/api/admin/works' && request.method === 'GET') {
+        const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+        const userId = (url.searchParams.get('userId') || '').trim();
+        const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 40));
+        const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
+
+        const workClauses: string[] = [];
+        const workBinds: unknown[] = [];
+        if (userId) {
+          workClauses.push('w.owner_id = ?');
+          workBinds.push(userId);
+        }
+        if (q) {
+          const like = `%${q}%`;
+          workClauses.push("(LOWER(COALESCE(u.email, '')) LIKE ? OR LOWER(COALESCE(u.name, '')) LIKE ? OR LOWER(COALESCE(w.prompt, '')) LIKE ? OR LOWER(COALESCE(w.model, '')) LIKE ?)");
+          workBinds.push(like, like, like, like);
+        }
+        const workWhere = workClauses.length ? `WHERE ${workClauses.join(' AND ')}` : '';
+
+        const shareClauses: string[] = [];
+        const shareBinds: unknown[] = [];
+        if (userId) {
+          shareClauses.push('s.owner_id = ?');
+          shareBinds.push(userId);
+        }
+        if (q) {
+          const like = `%${q}%`;
+          shareClauses.push("(LOWER(COALESCE(u.email, '')) LIKE ? OR LOWER(COALESCE(u.name, '')) LIKE ? OR LOWER(COALESCE(s.title, '')) LIKE ?)");
+          shareBinds.push(like, like, like);
+        }
+        const shareWhere = shareClauses.length ? `WHERE ${shareClauses.join(' AND ')}` : '';
+
+        const reviewClauses: string[] = [];
+        const reviewBinds: unknown[] = [];
+        if (userId) {
+          reviewClauses.push('r.owner_id = ?');
+          reviewBinds.push(userId);
+        }
+        if (q) {
+          const like = `%${q}%`;
+          reviewClauses.push("(LOWER(COALESCE(u.email, '')) LIKE ? OR LOWER(COALESCE(u.name, '')) LIKE ? OR LOWER(COALESCE(r.prompt, '')) LIKE ?)");
+          reviewBinds.push(like, like, like);
+        }
+        const reviewWhere = reviewClauses.length ? `WHERE ${reviewClauses.join(' AND ')}` : '';
+
+        const [countRow, works, shares, reviews] = await Promise.all([
+          safeFirst<{ total: number }>(
+            `SELECT COUNT(*) AS total FROM panorama_works w LEFT JOIN users u ON u.id = w.owner_id ${workWhere}`,
+            ...workBinds
+          ),
+          safeAll(
+            `SELECT w.id, w.owner_id, u.email AS user_email, u.name AS user_name, w.prompt, w.model, w.resolution, w.width, w.height, w.mime, w.parts, w.created_at, w.ready, w.thumbnail, w.deleted_at
+             FROM panorama_works w LEFT JOIN users u ON u.id = w.owner_id ${workWhere}
+             ORDER BY w.created_at DESC LIMIT ? OFFSET ?`,
+            ...workBinds,
+            limit,
+            offset
+          ),
+          safeAll(
+            `SELECT s.id, s.owner_id, u.email AS user_email, u.name AS user_name, s.title, s.width, s.height, s.size, s.allow_download, s.listed, s.created_at, s.revoked_at, s.ready, s.thumbnail
+             FROM panorama_shares s LEFT JOIN users u ON u.id = s.owner_id ${shareWhere}
+             ORDER BY s.created_at DESC LIMIT 40`,
+            ...shareBinds
+          ),
+          safeAll(
+            `SELECT r.id, r.owner_id, u.email AS user_email, u.name AS user_name, r.endpoint_id, r.prompt, r.status, r.cost, r.issues, r.explanation, r.review_model, r.refunded, r.created_at, r.completed_at
+             FROM panorama_quality_reviews r LEFT JOIN users u ON u.id = r.owner_id ${reviewWhere}
+             ORDER BY r.created_at DESC LIMIT 40`,
+            ...reviewBinds
+          ),
+        ]);
+
+        return jsonResponse({
+          success: true,
+          totalWorks: Number(countRow?.total || 0),
+          works,
+          shares,
+          reviews,
+        });
+      }
+
+      if (pathname === '/api/admin/works/image' && request.method === 'GET') {
+        const id = (url.searchParams.get('id') || '').trim();
+        if (!/^[a-f0-9]{32}$/.test(id)) {
+          return jsonResponse({ error: 'Invalid work id' }, 400);
+        }
+        if (!env.PANORAMA_SHARES) {
+          return jsonResponse({ error: 'Private cloud history is unavailable on this server.' }, 503);
+        }
+        const work = await safeFirst<{ id: string; mime: string; parts: number; ready: number }>(
+          'SELECT id, mime, parts, ready FROM panorama_works WHERE id = ? AND ready = 1',
+          id
+        );
+        if (!work) {
+          return jsonResponse({ error: 'Work not found' }, 404);
+        }
+        let first = await env.PANORAMA_SHARES.get(`work:${id}:0`, 'text');
+        if (!first) {
+          return jsonResponse({ error: 'Original image is no longer in KV storage.' }, 404);
+        }
+        let index = -1;
+        const safeMime = /^image\/(?:png|jpeg|webp)$/.test(String(work.mime || '')) ? work.mime : 'image/png';
+        const encoder = new TextEncoder();
+        const stream = new ReadableStream({
+          async pull(controller) {
+            try {
+              if (index === -1) {
+                controller.enqueue(encoder.encode(`{"imageUrl":"data:${safeMime};base64,`));
+                index = 0;
+                return;
+              }
+              if (index >= work.parts) {
+                controller.enqueue(encoder.encode('"}'));
+                controller.close();
+                return;
+              }
+              const part = index === 0 ? first : await env.PANORAMA_SHARES.get(`work:${id}:${index}`, 'text');
+              if (!part) throw new Error('Image storage chunk missing');
+              controller.enqueue(encoder.encode(part));
+              first = null;
+              index++;
+            } catch (err) {
+              controller.error(err);
+            }
+          },
+        });
+        return new Response(stream, {
+          headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-store',
+            'Access-Control-Allow-Origin': '*',
+          },
+        });
+      }
+
+      if (pathname === '/api/admin/works/thumbnail' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as { id?: unknown; thumbnail?: unknown };
+        const id = typeof body?.id === 'string' ? body.id.trim() : '';
+        const thumbnail = typeof body?.thumbnail === 'string' ? body.thumbnail : '';
+        const imageMatch = thumbnail.match(/^data:image\/(?:png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
+        if (
+          !/^[a-f0-9]{32}$/.test(id) ||
+          !imageMatch ||
+          imageMatch[1].length % 4 !== 0 ||
+          thumbnail.length > 32 * 1024
+        ) {
+          return jsonResponse({ success: false, error: 'Invalid work thumbnail payload' }, 400);
+        }
+        const result = await env.DB.prepare(
+          "UPDATE panorama_works SET thumbnail = ? WHERE id = ? AND ready = 1 AND (thumbnail IS NULL OR thumbnail = '')"
+        )
+          .bind(thumbnail, id)
+          .run();
+        return jsonResponse({
+          success: true,
+          id,
+          updated: Boolean(result.meta?.changes),
+        });
+      }
+
+      if (pathname === '/api/admin/shares/revoke' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as { shareId?: unknown };
+        const shareId = typeof body?.shareId === 'string' ? body.shareId.trim() : '';
+        if (!shareId) {
+          return jsonResponse({ success: false, error: 'Invalid shareId' }, 400);
+        }
+        const result = await env.DB.prepare(
+          'UPDATE panorama_shares SET revoked_at = ?, listed = 0 WHERE id = ? AND revoked_at IS NULL'
+        )
+          .bind(Date.now(), shareId)
+          .run();
+        return jsonResponse({
+          success: true,
+          shareId,
+          revoked: Boolean(result.meta?.changes),
         });
       }
 
@@ -1241,20 +1554,37 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
       // D1 Write: Update User Account Status (active / suspended)
       if (pathname === '/api/admin/users/status' && request.method === 'POST') {
-        const { userId, status } = (await request.json().catch(() => ({}))) as { userId?: string; status?: string };
-        if (!userId || !['active', 'suspended'].includes(status || '')) {
+        const body = (await request.json().catch(() => ({}))) as { userId?: string; status?: string };
+        const userId = typeof body?.userId === 'string' ? body.userId : '';
+        const status = typeof body?.status === 'string' ? body.status : '';
+        if (!userId || !['active', 'suspended'].includes(status)) {
           return jsonResponse({ success: false, error: 'Invalid userId or status' }, 400);
         }
-        await env.DB.prepare('UPDATE users SET status = ? WHERE id = ?').bind(status, userId).run();
+        if (status === 'suspended') {
+          await env.DB.batch([
+            env.DB.prepare('UPDATE users SET status = ? WHERE id = ?').bind(status, userId),
+            env.DB.prepare('DELETE FROM user_sessions WHERE user_id = ?').bind(userId),
+          ]);
+        } else {
+          await env.DB.prepare('UPDATE users SET status = ? WHERE id = ?').bind(status, userId).run();
+        }
         return jsonResponse({ success: true, userId, status });
       }
 
       // D1 Write: Create Managed User
       if (pathname === '/api/admin/users/create' && request.method === 'POST') {
         const body = (await request.json().catch(() => ({}))) as any;
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          return jsonResponse({ success: false, error: 'Invalid JSON request.' }, 400);
+        }
         const { name, email, plan, credits, creditsBalance, password } = body;
-        if (!email || !name) {
+        if (typeof email !== 'string' || !email.trim() || typeof name !== 'string' || !name.trim()) {
           return jsonResponse({ success: false, error: 'Name and email are required' }, 400);
+        }
+        const normalizedEmail = email.trim().toLowerCase();
+        const existingUser = await env.DB.prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(?)').bind(normalizedEmail).first();
+        if (existingUser) {
+          return jsonResponse({ success: false, error: 'An account already exists for this email.' }, 409);
         }
         const userId = 'usr_' + crypto.randomUUID().replace(/-/g, '').slice(0, 12);
         const initCredits = typeof credits === 'number' ? credits : typeof creditsBalance === 'number' ? creditsBalance : 120;
@@ -1349,6 +1679,20 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           } catch {}
         }
 
+        for (const newEp of toSave.endpoints) {
+          const oldEp = existingEndpoints.find((o: any) => o.id === newEp.id);
+          const hasNewKey = typeof newEp.apiKey === 'string' && newEp.apiKey.trim().length > 0;
+          if (!hasNewKey && oldEp?.apiKey && typeof newEp.baseUrl === 'string' && typeof oldEp.baseUrl === 'string') {
+            try {
+              if (new URL(newEp.baseUrl).origin !== new URL(oldEp.baseUrl).origin) {
+                return jsonResponse({ success: false, error: 'Changing baseUrl requires re-entering the API key.' }, 400);
+              }
+            } catch {
+              return jsonResponse({ success: false, error: 'Invalid endpoint baseUrl.' }, 400);
+            }
+          }
+        }
+
         const mergedEndpoints = toSave.endpoints.map((newEp: any) => {
           const oldEp = existingEndpoints.find((o: any) => o.id === newEp.id);
           const hasNewKey = typeof newEp.apiKey === 'string' && newEp.apiKey.trim().length > 0;
@@ -1388,10 +1732,20 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           } catch {}
         }
         const saved = submitted.id ? savedEndpoints.find((ep) => ep.id === submitted.id) : null;
+        const submittedKey = String(submitted.apiKey || '').trim();
+        if (!submittedKey && saved?.apiKey) {
+          try {
+            if (new URL(submitted.baseUrl).origin !== new URL(String(saved.baseUrl || '')).origin) {
+              return jsonResponse({ success: false, error: 'Changing baseUrl requires re-entering the API key.' }, 400);
+            }
+          } catch {
+            return jsonResponse({ success: false, error: 'Invalid model endpoint baseUrl.' }, 400);
+          }
+        }
         const endpoint = {
           ...saved,
           ...submitted,
-          apiKey: String(submitted.apiKey || '').trim() || String(saved?.apiKey || '').trim(),
+          apiKey: submittedKey || String(saved?.apiKey || '').trim(),
         };
         if (!endpoint.apiKey) {
           return jsonResponse({ success: false, error: 'No API Key is saved for this endpoint. Enter one in the form first.' }, 400);
@@ -1484,15 +1838,41 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           } catch {}
         }
         const saved = submitted.id ? savedEndpoints.find((ep) => ep.id === submitted.id) : null;
+        const submittedKey = String(submitted.apiKey || '').trim();
+        let parsedSubmittedUrl: URL;
+        try {
+          parsedSubmittedUrl = new URL(String(submitted.baseUrl || '').trim());
+          if (!['https:', 'http:'].includes(parsedSubmittedUrl.protocol)) throw new Error('Invalid protocol');
+        } catch {
+          return jsonResponse({ success: false, error: 'A valid HTTP(S) baseUrl is required.' }, 400);
+        }
+        if (!submittedKey && saved?.apiKey) {
+          try {
+            if (parsedSubmittedUrl.origin !== new URL(String(saved.baseUrl || '')).origin) {
+              return jsonResponse({ success: false, error: 'Changing baseUrl requires re-entering the API key.' }, 400);
+            }
+          } catch {
+            return jsonResponse({ success: false, error: 'Changing baseUrl requires re-entering the API key.' }, 400);
+          }
+        }
         const endpoint = {
           ...saved,
           ...submitted,
-          apiKey: String(submitted.apiKey || '').trim() || String(saved?.apiKey || '').trim(),
+          apiKey: submittedKey || String(saved?.apiKey || '').trim(),
         };
         const normalizedBase = (endpoint.baseUrl || '').replace(/\/+$/, '');
-        const isGoogle = normalizedBase.includes('googleapis.com');
-        let isFal = false;
-        try { isFal = isFalHostname(new URL(normalizedBase).hostname); } catch {}
+        let parsedBase: URL;
+        try {
+          parsedBase = new URL(normalizedBase);
+          if (parsedBase.protocol !== 'https:' || parsedBase.username || parsedBase.password) {
+            return jsonResponse({ success: false, error: 'Endpoint baseUrl must be a clean HTTPS URL.' }, 400);
+          }
+        } catch {
+          return jsonResponse({ success: false, error: 'Invalid endpoint baseUrl.' }, 400);
+        }
+        const host = parsedBase.hostname.toLowerCase();
+        const isGoogle = host === 'generativelanguage.googleapis.com' || host.endsWith('.googleapis.com');
+        const isFal = isFalHostname(host);
         const apiKey = String(endpoint.apiKey || '').trim();
 
         if (isFal) {
@@ -1544,7 +1924,10 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             }, 400);
           }
           try {
-            const upstreamRes = await fetch(`${normalizedBase}/v1beta/models?key=${encodeURIComponent(apiKey)}`, {
+            const googleModelsUrl = normalizedBase.endsWith('/v1beta')
+              ? `${normalizedBase}/models?key=${encodeURIComponent(apiKey)}`
+              : `${normalizedBase}/v1beta/models?key=${encodeURIComponent(apiKey)}`;
+            const upstreamRes = await fetch(googleModelsUrl, {
               signal: AbortSignal.timeout(30000),
             });
             const text = await upstreamRes.text();
@@ -1667,6 +2050,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         referenceImages?: string[];
         resolution?: string;
       };
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return jsonResponse({ success: false, error: 'Invalid JSON request.' }, 400);
+      }
       const { prompt, endpointId, modelId, referenceImages } = body;
       if (!prompt || typeof prompt !== 'string' || prompt.length > 10000) {
         return jsonResponse({ success: false, error: 'Prompt is required' }, 400);
@@ -1721,7 +2107,10 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       const billingRow = await env.DB.prepare('SELECT value FROM admin_config WHERE key = ?')
         .bind('billing_config')
         .first<{ value: string }>();
-      const billingConfig = billingRow?.value ? JSON.parse(billingRow.value) : {};
+      let billingConfig: Record<string, any> = {};
+      if (billingRow?.value) {
+        try { billingConfig = JSON.parse(billingRow.value) || {}; } catch { billingConfig = {}; }
+      }
       const cost = billingConfig?.[`creditCostPer${resolution}`] ?? defaultCosts[resolution];
       if (!Number.isSafeInteger(cost) || cost <= 0) {
         return jsonResponse({ success: false, error: 'Generation credit rates are unavailable. Contact support.' }, 503);
@@ -1793,6 +2182,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           status: promptSafety.status,
           headers: {
             'Cache-Control': 'no-store',
+            'Access-Control-Allow-Origin': '*',
             ...(promptSafety.retryAfter ? { 'Retry-After': promptSafety.retryAfter } : {}),
           },
         });
@@ -2154,6 +2544,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
               status: 'unavailable',
               explanation: 'Generation ended before the asynchronous quality review could be queued.',
               reviewModel: 'skipped',
+              refund: true,
             }).catch(error => console.error('[generation-quality] async settlement failed', error));
           } else {
             await env.DB.prepare('UPDATE users SET credits_balance = credits_balance + ? WHERE id = ?')
@@ -2173,6 +2564,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         maskUrl?: string;
         prompt?: string;
       };
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return jsonResponse({ success: false, error: 'Invalid JSON request.' }, 400);
+      }
       if (!body.imageUrl || !/^data:image\/(png|jpeg|webp);base64,/.test(body.imageUrl) || !body.maskUrl || !/^data:image\/png;base64,/.test(body.maskUrl)) {
         return jsonResponse({ success: false, error: 'Valid image and mask data URLs are required.' }, 400);
       }
@@ -2184,6 +2578,19 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       if (!user || user.status !== 'active') return jsonResponse({ success: false, error: 'Account unavailable.' }, 403);
       if (!['pro', 'enterprise'].includes(user.plan) && !(await createD1VerificationLedger(env.DB).state(user.id))?.verified_at) {
         return jsonResponse({ success: false, code: 'EMAIL_VERIFICATION_REQUIRED', error: 'Verify your email before using AI seam repair.' }, 403);
+      }
+
+      const seamPrompt = String(body.prompt || '360 equirectangular panorama').slice(0, 600);
+      const seamSafety = await enforceWaffoPromptSafety({ env, prompt: seamPrompt });
+      if (seamSafety) {
+        return Response.json(seamSafety.body, {
+          status: seamSafety.status,
+          headers: {
+            'Cache-Control': 'no-store',
+            'Access-Control-Allow-Origin': '*',
+            ...(seamSafety.retryAfter ? { 'Retry-After': seamSafety.retryAfter } : {}),
+          },
+        });
       }
 
       let endpoints: any[] = [];
@@ -2203,13 +2610,23 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       }
 
       const cost = 1;
+      const safety = await acquireGeneration(env.DB, user, await sourceKey(request), cost, env);
+      if (!safety.id) return jsonResponse({ success: false, error: safety.error }, 429);
+
       const debit = await env.DB.prepare('UPDATE users SET credits_balance = credits_balance - ? WHERE id = ? AND status = \'active\' AND credits_balance >= ?')
         .bind(cost, user.id, cost).run();
       if (!debit.meta.changes) {
+        await safety.release().catch(() => {});
         return jsonResponse({ success: false, error: 'Insufficient credits. AI seam repair costs 1 credit.' }, 400);
       }
 
       let repaired = false;
+      const onCloudflarePages = Boolean(env.CF_PAGES || env.CF_PAGES_BRANCH || env.CF_PAGES_URL);
+      const workflowBudgetMs = onCloudflarePages
+        ? Math.min(GENERATION_WORKFLOW_TIMEOUT_MS, 95_000)
+        : GENERATION_WORKFLOW_TIMEOUT_MS;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), workflowBudgetMs);
       try {
         const headers = { 'Content-Type': 'application/json', Authorization: `Key ${String(falEp.apiKey).trim()}` };
         const fillRes = await fetch('https://fal.run/fal-ai/flux-pro/v1/fill', {
@@ -2218,11 +2635,11 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           body: JSON.stringify({
             image_url: body.imageUrl,
             mask_url: body.maskUrl,
-            prompt: `${String(body.prompt || '360 equirectangular panorama').slice(0, 600)}, seamless continuous horizon blending across the center`,
+            prompt: `${seamPrompt}, seamless continuous horizon blending across the center`,
             output_format: 'png',
             safety_tolerance: 2,
           }),
-          signal: AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS),
+          signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS)]),
         });
         if (!fillRes.ok) {
           const detail = await fillRes.text();
@@ -2232,7 +2649,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const repairedUrl = await resolveFalImageResponse({
           data: fillData,
           headers,
-          signal: AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS),
+          signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS)]),
         });
         if (!repairedUrl) {
           return jsonResponse({ success: false, error: 'Seam repair returned no image.' }, 502);
@@ -2250,6 +2667,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       } catch (error) {
         return jsonResponse({ success: false, error: error instanceof Error ? error.message : 'Seam repair failed.' }, 502);
       } finally {
+        clearTimeout(timer);
+        await safety.release().catch(() => {});
         if (!repaired) {
           await env.DB.prepare('UPDATE users SET credits_balance = credits_balance + ? WHERE id = ?').bind(cost, user.id).run();
         }

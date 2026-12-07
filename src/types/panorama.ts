@@ -132,6 +132,12 @@ export interface ManagedUser {
   apiCallsCount: number;
   actualCostUsd?: number;
   emailVerified?: boolean;
+  hasPurchased?: boolean;
+  worksCount?: number;
+  sharesCount?: number;
+  firstLanding?: string;
+  utmSource?: string;
+  lastActivityAt?: number | null;
 }
 
 export interface SystemBillingConfig {

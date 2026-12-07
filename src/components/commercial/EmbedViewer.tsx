@@ -1,7 +1,7 @@
 import { useLanguage, useTranslation, withLanguageHref } from '../../utils/i18n';
 import { sharedMessages } from '../../utils/sharedTranslations';
 import unavailableMessages from './embedUnavailableMessages.json';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { SphereViewer } from '../SphereViewer';
 import {
   Compass,
@@ -25,6 +25,13 @@ export function EmbedViewer({ textureUrl, autoRotate = false }: EmbedViewerProps
   }
   const failed = loadState.url === textureUrl && loadState.failed;
   const [heading, detail, retry] = unavailableMessages[lang];
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    const syncFullscreen = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -55,8 +62,8 @@ export function EmbedViewer({ textureUrl, autoRotate = false }: EmbedViewerProps
         </div>
       )}
 
-      {/* Top Floating Control Pill */}
-      <div className="absolute top-3 right-3 z-30 flex items-center gap-2">
+      {/* Top Floating Control Pill (bottom-left to avoid covering SphereViewer's top-right compass reset) */}
+      <div className="absolute bottom-3 left-3 z-30 flex items-center gap-2">
         <button
           type="button"
           onClick={toggleFullscreen}

@@ -66,6 +66,7 @@ export const SphereViewer = memo(function SphereViewer({
   const [isAutoRotating, setIsAutoRotating] = useState(initialAutoRotate);
   const isAutoRotatingRef = useRef(isAutoRotating);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isContainerVisible, setIsContainerVisible] = useState(true);
   const [activeMode, setActiveMode] = useState<ViewerProjectionMode>(projectionMode);
   const [exposure, setExposure] = useState(1.1);
   const exposureRef = useRef(exposure);
@@ -123,6 +124,7 @@ export const SphereViewer = memo(function SphereViewer({
   const lastPointerXRef = useRef(0);
   const lastPointerYRef = useRef(0);
   const lastPointerTimeRef = useRef(0);
+  const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
   const velocityXRef = useRef(0);
   const velocityYRef = useRef(0);
 
@@ -157,7 +159,7 @@ export const SphereViewer = memo(function SphereViewer({
 
   // Audio lifecycle
   useEffect(() => {
-    if (isMuted) {
+    if (isMuted || !isContainerVisible) {
       soundEngine.stop();
     } else {
       soundEngine.play(ambientSound);
@@ -165,7 +167,16 @@ export const SphereViewer = memo(function SphereViewer({
     return () => {
       soundEngine.stop();
     };
-  }, [ambientSound, isMuted]);
+  }, [ambientSound, isMuted, isContainerVisible]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    const syncFullscreen = () => {
+      setIsFullscreen(Boolean(containerRef.current && document.fullscreenElement === containerRef.current));
+    };
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
 
   // Request & listen to Gyroscope
   const toggleGyroscope = async () => {
@@ -302,6 +313,8 @@ export const SphereViewer = memo(function SphereViewer({
       geometry = new THREE.SphereGeometry(300, 96, 64);
       material = new THREE.MeshBasicMaterial({ map: texture });
 
+      currentFovRef.current = 95;
+      targetFovRef.current = 95;
       camera.position.set(0, 0, 720);
       camera.fov = 95;
       camera.updateProjectionMatrix();
@@ -310,6 +323,10 @@ export const SphereViewer = memo(function SphereViewer({
       geometry.scale(-1, 1, 1);
       material = new THREE.MeshBasicMaterial({ map: texture });
 
+      if (currentFovRef.current === 95 && targetFovRef.current === 95 && initialFov !== 95) {
+        currentFovRef.current = initialFov;
+        targetFovRef.current = initialFov;
+      }
       camera.position.set(0, 0, 0);
       camera.fov = currentFovRef.current;
       camera.updateProjectionMatrix();
@@ -323,6 +340,9 @@ export const SphereViewer = memo(function SphereViewer({
 
     const animate = () => {
       animFrameIdRef.current = requestAnimationFrame(animate);
+      const curWidth = container.clientWidth;
+      const curHeight = container.clientHeight;
+      if (curWidth < 1 || curHeight < 1) return;
 
       // Keyboard navigation handling
       const keys = keysPressedRef.current;
@@ -360,7 +380,8 @@ export const SphereViewer = memo(function SphereViewer({
       }
 
       if (activeMode === 'little-planet') {
-        mesh.rotation.y += 0.003;
+        mesh.rotation.y = THREE.MathUtils.degToRad(-currentLonRef.current);
+        mesh.rotation.x = THREE.MathUtils.degToRad(Math.max(-45, Math.min(45, currentLatRef.current)));
         camera.lookAt(0, 0, 0);
       } else {
         const phi = THREE.MathUtils.degToRad(90 - currentLatRef.current);
@@ -371,10 +392,6 @@ export const SphereViewer = memo(function SphereViewer({
         const targetZ = 500 * Math.sin(phi) * Math.sin(theta);
         camera.lookAt(targetX, targetY, targetZ);
       }
-
-      // Check if VR Cardboard split-screen mode is active
-      const curWidth = container.clientWidth || 800;
-      const curHeight = container.clientHeight || 500;
 
       // Real-time Minimap & Heading updates
       const normLon = ((currentLonRef.current % 360) + 360) % 360;
@@ -515,6 +532,9 @@ export const SphereViewer = memo(function SphereViewer({
       if (!container || !renderer || !camera) return;
       const w = container.clientWidth;
       const h = container.clientHeight;
+      const visible = w > 0 && h > 0;
+      setIsContainerVisible(visible);
+      if (!visible) return;
       camera.aspect = activeMode === 'vr-cardboard' ? (w / 2) / h : w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -523,10 +543,19 @@ export const SphereViewer = memo(function SphereViewer({
     const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(container);
 
+    const handleWheelNative = (e: WheelEvent) => {
+      if ((e.target as HTMLElement | null)?.closest('button, input, textarea, select, form, [role="dialog"]')) return;
+      e.preventDefault();
+      const nextFov = Math.max(35, Math.min(100, targetFovRef.current + e.deltaY * 0.04));
+      if (Number.isFinite(nextFov)) targetFovRef.current = nextFov;
+    };
+    container.addEventListener('wheel', handleWheelNative, { passive: false });
+
       cleanup = () => {
         disposed = true;
         if (animFrameIdRef.current) cancelAnimationFrame(animFrameIdRef.current);
         resizeObserver.disconnect();
+        container.removeEventListener('wheel', handleWheelNative);
         if (renderer.domElement && container.contains(renderer.domElement)) {
           container.removeChild(renderer.domElement);
         }
@@ -603,7 +632,10 @@ export const SphereViewer = memo(function SphereViewer({
 
   // Pointer drag interaction with High-Precision Momentum Fling (PhotoSphereViewer standard)
   const handlePointerDown = (e: React.PointerEvent) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button, input, textarea, select, a, form, [role="dialog"]')) return;
     isUserInteractingRef.current = true;
+    pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
     prevPointerXRef.current = e.clientX;
     prevPointerYRef.current = e.clientY;
     lastPointerXRef.current = e.clientX;
@@ -640,7 +672,8 @@ export const SphereViewer = memo(function SphereViewer({
     lastPointerTimeRef.current = now;
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e?: React.PointerEvent, allowHotspot = true) => {
+    const wasInteracting = isUserInteractingRef.current;
     isUserInteractingRef.current = false;
     const timeSinceLastMove = performance.now() - lastPointerTimeRef.current;
     if (timeSinceLastMove > 65) {
@@ -653,18 +686,17 @@ export const SphereViewer = memo(function SphereViewer({
       velocityYRef.current = Math.max(-maxVelocity, Math.min(maxVelocity, velocityYRef.current));
     }
 
-    // Hotspot click to add in adding mode
-    if (hotspotsAvailable && isAddingHotspotMode && onAddHotspot) {
+    const downPos = pointerDownPosRef.current;
+    pointerDownPosRef.current = null;
+    const movedDist = e && downPos ? Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) : 0;
+
+    // Hotspot click to add in adding mode (only intentional short click inside canvas)
+    if (allowHotspot && wasInteracting && movedDist < 8 && hotspotsAvailable && isAddingHotspotMode && onAddHotspot) {
       const lon = currentLonRef.current % 360;
       const lat = currentLatRef.current;
       setPendingHotspotCoords({ lon, lat });
       setIsAddingHotspotMode(false);
     }
-  };
-
-  const handleWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    targetFovRef.current = Math.max(35, Math.min(100, targetFovRef.current + e.deltaY * 0.04));
   };
 
   // Click on 2:1 Minimap to immediately orient camera
@@ -703,8 +735,10 @@ export const SphereViewer = memo(function SphereViewer({
         e.touches[0].clientX - e.touches[1].clientX,
         e.touches[0].clientY - e.touches[1].clientY
       );
+      if (dist < 1 || !Number.isFinite(dist) || !initialPinchDistRef.current) return;
       const scale = initialPinchDistRef.current / dist;
-      targetFovRef.current = Math.max(35, Math.min(100, initialFovOnPinchRef.current * scale));
+      const nextFov = Math.max(35, Math.min(100, initialFovOnPinchRef.current * scale));
+      if (Number.isFinite(nextFov)) targetFovRef.current = nextFov;
     }
   };
 
@@ -783,13 +817,13 @@ export const SphereViewer = memo(function SphereViewer({
       style={{
         filter: `contrast(${contrast}%) saturate(${saturation}%)`,
       }}
-      className={`relative overflow-hidden select-none bg-slate-950 cursor-grab active:cursor-grabbing transition-[filter] ${className}`}
+      className={`relative overflow-hidden select-none touch-none bg-slate-950 cursor-grab active:cursor-grabbing transition-[filter] ${className}`}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
+      onPointerUp={(e) => handlePointerUp(e, true)}
       onPointerEnter={() => { isPointerOverRef.current = true; }}
-      onPointerLeave={() => { isPointerOverRef.current = false; handlePointerUp(); }}
-      onWheel={handleWheel}
+      onPointerLeave={(e) => { isPointerOverRef.current = false; handlePointerUp(e, false); }}
+      onPointerCancel={(e) => handlePointerUp(e, false)}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}

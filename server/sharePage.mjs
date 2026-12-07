@@ -2,10 +2,16 @@
 // ponytail: string surgery on a shell we own; assert every anchor so a template change fails loudly
 // instead of silently serving the homepage meta on a share URL.
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+const safeJsonLd = value => JSON.stringify(value, null, 2)
+  .replace(/</g, '\\u003c')
+  .replace(/>/g, '\\u003e')
+  .replace(/&/g, '\\u0026')
+  .replace(/\u2028/g, '\\u2028')
+  .replace(/\u2029/g, '\\u2029');
 
 function swap(html, pattern, replacement, label) {
   if (!pattern.test(html)) throw new Error(`Share page template is missing the ${label} anchor`);
-  return html.replace(pattern, replacement);
+  return html.replace(pattern, () => replacement);
 }
 
 export function buildSharePageHtml(shell, share, origin) {
@@ -28,7 +34,6 @@ export function buildSharePageHtml(shell, share, origin) {
         width: { '@type': 'QuantitativeValue', value: Number(share.width) },
         height: { '@type': 'QuantitativeValue', value: Number(share.height) },
         datePublished: published,
-        encodingFormat: 'image/png',
         representativeOfPage: true,
       },
       {
@@ -66,6 +71,8 @@ export function buildSharePageHtml(shell, share, origin) {
       </div>`;
 
   let html = shell;
+  html = html.replace(/\s*<!-- Locale alternates -->[\s\S]*?<!-- End locale alternates -->/i, '');
+  html = html.replace(/\s*<link\b[^>]*rel=["']alternate["'][^>]*hreflang=["'][^"']*["'][^>]*>/gi, '');
   html = swap(html, /<title>[\s\S]*?<\/title>/i, `<title>${pageTitle}</title>`, 'title');
   html = swap(html, /<meta name="title" content="[^"]*"\s*\/?>/i, `<meta name="title" content="${pageTitle}" />`, 'meta title');
   html = swap(html, /<meta\s+name="description"\s+content="[^"]*"\s*\/>/i, `<meta\n      name="description"\n      content="${description}"\n    />`, 'meta description');
@@ -76,12 +83,16 @@ export function buildSharePageHtml(shell, share, origin) {
   html = swap(html, /<meta property="og:title" content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${pageTitle}" />`, 'og title');
   html = swap(html, /<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/i, `<meta\n      property="og:description"\n      content="${description}"\n    />`, 'og description');
   html = swap(html, /<meta property="og:image" content="[^"]*"\s*\/?>/i, `<meta property="og:image" content="${image}" />`, 'og image');
+  html = html.replace(/\s*<meta property="og:image:type" content="[^"]*"\s*\/?>/i, '');
+  html = html.replace(/<meta property="og:image:width" content="[^"]*"\s*\/?>/i, () => `<meta property="og:image:width" content="${Number(share.width)}" />`);
+  html = html.replace(/<meta property="og:image:height" content="[^"]*"\s*\/?>/i, () => `<meta property="og:image:height" content="${Number(share.height)}" />`);
+  html = html.replace(/<meta property="og:image:alt" content="[^"]*"\s*\/?>/i, () => `<meta property="og:image:alt" content="${title} — 360° panorama" />`);
   html = swap(html, /<meta\s+(?:name|property)="twitter:url"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:url" content="${url}" />`, 'twitter url');
   html = swap(html, /<meta\s+(?:name|property)="twitter:title"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${pageTitle}" />`, 'twitter title');
   html = swap(html, /<meta\s+(?:name|property)="twitter:description"\s+content="[^"]*"\s*\/>/i, `<meta\n      name="twitter:description"\n      content="${description}"\n    />`, 'twitter description');
   html = swap(html, /<meta\s+(?:name|property)="twitter:image"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:image" content="${image}" />`, 'twitter image');
   // Replace the studio's structured data and no-JS copy so the share URL is not a duplicate of the homepage.
-  html = swap(html, /<script type="application\/ld\+json">[\s\S]*?<\/script>/i, `<script type="application/ld+json">\n${JSON.stringify(jsonLd, null, 2)}\n    </script>`, 'JSON-LD');
+  html = swap(html, /<script type="application\/ld\+json">[\s\S]*?<\/script>/i, `<script type="application/ld+json">\n${safeJsonLd(jsonLd)}\n    </script>`, 'JSON-LD');
   if (html.includes('id="seo-static-content"')) {
     html = swap(html, /<div id="seo-static-content">[\s\S]*?<\/div>/i, staticContent, 'seo static content');
   }

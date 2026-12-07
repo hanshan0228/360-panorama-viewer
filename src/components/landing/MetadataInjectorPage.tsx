@@ -112,7 +112,7 @@ export function MetadataInjectorPage({ onLaunchStudio }: MetadataInjectorPagePro
         anchor.click();
       } finally {
         anchor.remove();
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
       setIsSuccess(true);
       confetti({ particleCount: 50, spread: 60, origin: { y: 0.7 } });
@@ -371,6 +371,8 @@ export function MetadataInjectorPage({ onLaunchStudio }: MetadataInjectorPagePro
               >
                 <button
                   type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={`metadata-faq-${idx}`}
                   onClick={() => setActiveFaq(isOpen ? null : idx)}
                   className="w-full py-4 px-5 text-left flex items-center justify-between gap-4 font-semibold text-sm text-white hover:text-cyan-300 cursor-pointer transition-colors"
                 >
@@ -381,11 +383,9 @@ export function MetadataInjectorPage({ onLaunchStudio }: MetadataInjectorPagePro
                     }`}
                   />
                 </button>
-                {isOpen && (
-                  <div className="px-5 pb-4 text-xs text-cyan-100/80 leading-relaxed border-t border-cyan-500/15 pt-3">
-                    {t(faq.a)}
-                  </div>
-                )}
+                <div id={`metadata-faq-${idx}`} hidden={!isOpen} className="px-5 pb-4 text-xs text-cyan-100/80 leading-relaxed border-t border-cyan-500/15 pt-3">
+                  {t(faq.a)}
+                </div>
               </div>
             );
           })}

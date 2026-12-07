@@ -395,6 +395,228 @@ const PAGE_SECTIONS = {
       },
     ],
   },
+  video: {
+    zh: [
+      {
+        h2: '360° 全景转视频是怎么做的',
+        p: [
+          '工具在浏览器本地用 WebGL 球面渲染把 2:1 等距柱状全景图按恒定角速度旋转录制为视频，原图不会上传到服务器。',
+          '支持 16:9 横屏（YouTube）、9:16 竖屏（TikTok / Reels / Shorts）和 1:1 方形比例，可调节时长与转动方向。',
+        ],
+      },
+      {
+        h2: '适用场景',
+        p: ['适合把静态 360° 全景或产品环视图快速变成社交媒体和商品详情页可直接播放的旋转短视频。'],
+        list: ['TikTok、Instagram Reels、YouTube Shorts 竖屏 360 展示', '电商与独立站商品细节旋转视频', '建筑与室内方案的轻量演示动画', '全本地渲染，无需安装剪辑软件'],
+      },
+      {
+        h2: '使用边界',
+        p: ['导出格式（MP4 或 WebM）取决于当前浏览器对 MediaRecorder 编码器的支持情况；如果原图左右边缘未无缝对齐，旋转一圈时会看到接缝。'],
+      },
+    ],
+    es: [
+      {
+        h2: 'Cómo se convierte un panorama 360° en vídeo',
+        p: [
+          'La herramienta renderiza tu panorama equirrectangular 2:1 en WebGL dentro del navegador y graba un giro continuo sin subir el archivo al servidor.',
+          'Permite elegir formato 16:9 horizontal, 9:16 vertical para TikTok, Reels o Shorts, o 1:1 cuadrado, además de ajustar duración y velocidad.',
+        ],
+      },
+      {
+        h2: 'Usos habituales',
+        p: ['Convierte panoramas 360° estáticos en clips rotatorios listos para publicar en redes sociales o páginas de producto.'],
+        list: ['Vídeos verticales 9:16 para TikTok, Reels y YouTube Shorts', 'Presentaciones de producto y portafolios en tienda online', 'Recorridos breves de arquitectura e interiorismo', 'Procesamiento local en el navegador sin software externo'],
+      },
+      {
+        h2: 'Límites',
+        p: ['El contenedor exportado (MP4 o WebM) depende del soporte del navegador para MediaRecorder. Si los bordes izquierdo y derecho de la imagen no coinciden, la costura será visible al girar.'],
+      },
+    ],
+    de: [
+      {
+        h2: 'So wird aus einem 360°-Panorama ein Video',
+        p: [
+          'Das Werkzeug rendert dein 2:1-Panorama direkt im Browser per WebGL und zeichnet eine gleichmäßige Kameradrehung lokal auf, ohne Dateien hochzuladen.',
+          'Zur Wahl stehen 16:9 Querformat, 9:16 Hochformat für TikTok, Reels und Shorts sowie 1:1 Quadrat samt Dauer- und Tempo-Einstellung.',
+        ],
+      },
+      {
+        h2: 'Typische Einsatzfälle',
+        p: ['Ideal, um statische 360°-Aufnahmen schnell als rotierende Kurzvideos für Social Media oder Produktseiten bereitzustellen.'],
+        list: ['Hochformat-Clips für TikTok, Instagram Reels und YouTube Shorts', '360°-Produktpräsentationen für Shops und Portfolios', 'Kurze Raum- und Architektur-Vorschauen', 'Komplett lokal ohne zusätzliche Videosoftware'],
+      },
+      {
+        h2: 'Grenzen',
+        p: ['Ob MP4 oder WebM exportiert wird, hängt von den MediaRecorder-Codecs des Browsers ab. Stimmen linker und rechter Bildrand nicht überein, bleibt die Naht im Umlauf sichtbar.'],
+      },
+    ],
+    ja: [
+      {
+        h2: '360°パノラマから動画を作る仕組み',
+        p: [
+          'ブラウザ内のWebGLで2:1正距円筒画像を球面表示し、回転する映像をそのままローカル録画します。画像がサーバーへ送信されることはありません。',
+          '16:9横長、TikTok・Reels・Shorts向けの9:16縦長、1:1正方形から比率を選び、長さと回転速度を調整できます。',
+        ],
+      },
+      {
+        h2: '主な用途',
+        p: ['静止画の360°パノラマをSNSや商品紹介ページにすぐ載せられる回転クリップに変換できます。'],
+        list: ['TikTok・Instagram Reels・YouTube Shorts向けの縦型動画', 'ECサイトやポートフォリオの商品回転紹介', '建築・空間パースの簡易ターンテーブル動画', '専用ソフト不要のブラウザ完結録画'],
+      },
+      {
+        h2: '制限',
+        p: ['書き出し形式（MP4またはWebM）は利用ブラウザのMediaRecorder対応状況に依存します。元画像の左右端が連続していない場合、1周ごとに継ぎ目が見えます。'],
+      },
+    ],
+  },
+  metadata: {
+    zh: [
+      {
+        h2: '360° 元数据注入的原理',
+        p: [
+          'Facebook、Google 街景和部分相册仅凭图片宽高比无法识别球面全景，需要读取嵌入的 Google PhotoSphere XMP（GPano）与 EXIF 标签。',
+          '本工具在浏览器本地把标准 GPano XMP 数据写入图像文件头，全程不上传照片、不改变画面内容。',
+        ],
+      },
+      {
+        h2: '能解决什么问题',
+        p: ['适合修复导出后变成扁平长条图、无法 360° 拖动浏览的全景照片，也适合给 AI 生成或裁剪拼接的全景图补全官方标签。'],
+        list: ['修复 Facebook 360 照片被当成普通平面图的问题', '为 Google 街景与看图软件补充 ProjectionType=equirectangular 标签', '为 AI 全景图或 PS 修图后的 2:1 JPEG 写入 GPano 元数据', '纯本地二进制处理，保护原图隐私'],
+      },
+      {
+        h2: '注意事项与边界',
+        p: ['注入后请下载带 GPano XMP 标签的新 JPEG 上传到目标平台；若原图比例不是严格的 2:1，先裁切或补齐为 2:1 再注入效果才正常。'],
+      },
+    ],
+    es: [
+      {
+        h2: 'Cómo funciona la inyección de metadatos 360°',
+        p: [
+          'Plataformas como Facebook y Google Street View no reconocen una foto 360° solo por sus dimensiones: necesitan las etiquetas oficiales Google PhotoSphere XMP (GPano) y EXIF.',
+          'Esta herramienta inserta el esquema GPano XMP directamente en el navegador, sin subir tus imágenes al servidor.',
+        ],
+      },
+      {
+        h2: 'Qué problemas resuelve',
+        p: ['Corrige panoramas equirectangulares 2:1 que aparecen como fotos planas al subirlos tras editarlos o generarlos con IA.'],
+        list: ['Evita que Facebook publique tu foto 360 como una imagen plana', 'Añade ProjectionType=equirectangular para Google Street View y visores', 'Recupera etiquetas perdidas al exportar desde Photoshop o editores web', 'Procesamiento 100% local con descarga inmediata en JPEG'],
+      },
+      {
+        h2: 'Límites',
+        p: ['La imagen debe mantener relación 2:1 para proyectarse sin deformaciones. Usa siempre el archivo descargado tras la inyección y no lo recomprimas en apps que borren XMP.'],
+      },
+    ],
+    de: [
+      {
+        h2: 'So funktioniert der 360°-Metadaten-Injector',
+        p: [
+          'Facebook und Google Street View erkennen 360°-Fotos nicht allein am Seitenverhältnis, sondern prüfen eingebettete Google-PhotoSphere-XMP-Tags (GPano) und EXIF-Felder.',
+          'Das Werkzeug schreibt das offizielle GPano-XMP-Schema direkt lokal im Browser in die Datei, ohne Bilder hochzuladen.',
+        ],
+      },
+      {
+        h2: 'Wann das hilft',
+        p: ['Hilft immer dann, wenn ein bearbeitetes oder KI-generiertes 2:1-Panorama nach dem Upload nur als flaches Bild angezeigt wird.'],
+        list: ['Flache 360°-Uploads auf Facebook wieder interaktiv machen', 'ProjectionType=equirectangular für Google Street View ergänzen', 'Verlorene Metadaten nach Bildbearbeitung wiederherstellen', '100 % lokale Verarbeitung ohne Konto oder Upload'],
+      },
+      {
+        h2: 'Grenzen',
+        p: ['Für eine saubere Kugelprojektion sollte das Bild ein exaktes 2:1-Verhältnis haben. Lade die neu gespeicherte JPEG-Datei direkt hoch, damit die XMP-Daten erhalten bleiben.'],
+      },
+    ],
+    ja: [
+      {
+        h2: '360°メタデータ注入の仕組み',
+        p: [
+          'FacebookやGoogleストリートビューは画像の縦横比だけでは360°写真と判定できず、Google PhotoSphere XMP（GPano）およびEXIFタグを必要とします。',
+          'このツールはブラウザ内で標準のGPano XMPデータを画像ファイルへ直接書き込みます。写真は一切アップロードされません。',
+        ],
+      },
+      {
+        h2: '解決できること',
+        p: ['AI生成や画像編集ソフトでの書き出し後にメタデータが消え、普通の平面写真として扱われてしまう2:1パノラマを修復できます。'],
+        list: ['Facebookで360度写真として認識されない不具合を修正', 'Googleストリートビュー向けにProjectionType=equirectangularを付与', 'Photoshop等での編集で失われたXMPタグを復元', '完全ローカル処理で安全なJPEG出力'],
+      },
+      {
+        h2: '注意点',
+        p: ['正しく球面表示させるには2:1比率の画像が必要です。タグを削除するSNS圧縮や再保存アプリを通さず、書き出したJPEGをそのままアップロードしてください。'],
+      },
+    ],
+  },
+  hdri: {
+    zh: [
+      {
+        h2: 'AI HDRI 环境贴图是如何生成的',
+        p: [
+          '输入灯光、天气、时间段或建筑空间描述后，AI 服务会生成一张 2:1 等距柱状全景环境图，并支持导出为 Radiance .HDR 格式用于 Blender、Unreal Engine 与 Unity。',
+          '生成需要消耗账户积分，失败或未通过质量检测的请求会自动退还预扣积分；导出格式与本地查看器无需额外付费。',
+        ],
+      },
+      {
+        h2: '适合哪些 3D 工作流',
+        p: ['适合快速制作概念照明、材质球反光测试、室外天空环境与室内氛围反射背景。'],
+        list: ['Blender World Shader 与 Cycles / Eevee 环境贴图', 'Unreal Engine 天空球与反射环境参考', 'Unity 球面反射贴图或配合立方体切图使用', '快速验证不同时段与天气的光影氛围'],
+      },
+      {
+        h2: '重要边界说明',
+        p: ['AI 生成的原始图像为 8 位色深；导出为 Radiance .HDR 文件时保留其原始动态范围，不会凭空恢复真实 32-bit 高动态光照数据。若需精确曝光的真实物理光照，请使用实拍多曝光 HDRI。'],
+      },
+    ],
+    es: [
+      {
+        h2: 'Cómo se genera un mapa de entorno HDRI con IA',
+        p: [
+          'Describe la iluminación, el clima, la hora del día o el espacio y el servicio de IA genera un panorama equirrectangular 2:1 que puedes exportar como Radiance .HDR para Blender, Unreal Engine y Unity.',
+          'La generación con IA consume créditos de cuenta (los fallos liberan los créditos reservados); la exportación y el visor local no tienen coste adicional.',
+        ],
+      },
+      {
+        h2: 'Flujos 3D compatibles',
+        p: ['Útil para prototipar iluminación conceptual, reflejos de materiales, cielos exteriores y fondos de ambiente.'],
+        list: ['Environment Texture en Blender (Cycles y Eevee)', 'Fondos esféricos y reflejos rápidos en Unreal Engine', 'Mapas de entorno 2:1 o caras de cubemap en Unity', 'Pruebas rápidas de atmósfera por hora del día'],
+      },
+      {
+        h2: 'Limitación importante',
+        p: ['Las imágenes generadas por IA parten de 8 bits: al exportar a .HDR conservan su rango dinámico original y no crean luminancia física de 32 bits. Para iluminación física calibrada, usa un HDRI capturado con bracketing real.'],
+      },
+    ],
+    de: [
+      {
+        h2: 'So entsteht eine KI-Umgebungskarte (.HDR)',
+        p: [
+          'Beschreibe Lichtstimmung, Wetter, Tageszeit oder Architektur: Der KI-Dienst erzeugt ein 2:1-Panorama, das sich für Blender, Unreal Engine und Unity als Radiance-.HDR exportieren lässt.',
+          'Die KI-Generierung verbraucht Kontoguthaben (fehlgeschlagene Versuche geben reserviertes Guthaben frei); Export und lokaler Viewer sind ohne Aufpreis nutzbar.',
+        ],
+      },
+      {
+        h2: 'Typische 3D-Einsätze',
+        p: ['Ideal für schnelles Look-Dev, Materialreflexionen, Himmelskuppeln und konzeptionelle Umgebungsbeleuchtung.'],
+        list: ['World Environment Texture in Blender (Cycles & Eevee)', 'Sphärische Hintergründe und Reflexions-Maps in Unreal Engine', '2:1-Umgebungskarten oder Cubemaps für Unity', 'Schneller Vergleich verschiedener Licht- und Wetterstimmungen'],
+      },
+      {
+        h2: 'Wichtige Grenze',
+        p: ['KI-Ausgaben stammen aus 8-Bit-Bildern: Der Export als Radiance-.HDR behält den ursprünglichen Dynamikumfang bei und erzeugt keine echte 32-Bit-HDR-Luminanz. Für physikalisch gemessene Lichtwerte nutze fotografierte Belichtungsreihen.'],
+      },
+    ],
+    ja: [
+      {
+        h2: 'AI HDRI環境マップの生成方法',
+        p: [
+          '照明条件・天候・時間帯・空間の指示を入力すると、AIサービスが2:1正距円筒パノラマを生成し、Blender・Unreal Engine・Unity向けのRadiance .HDR形式で書き出せます。',
+          'AI生成にはアカウントクレジットが必要（失敗時は確保分を返却）ですが、書き出しやローカルプレビューに追加費用はかかりません。',
+        ],
+      },
+      {
+        h2: '3D制作での用途',
+        p: ['コンセプトライティング、マテリアルの映り込み確認、空や室内背景の試作に向いています。'],
+        list: ['BlenderのWorld環境テクスチャ（Cycles / Eevee）', 'Unreal Engineの背景・反射確認用マップ', 'Unity向けの2:1環境マップおよびキューブマップ分割', '時間帯や天候ごとの雰囲気テスト'],
+      },
+      {
+        h2: '重要な制限事項',
+        p: ['AIが生成する元画像は8ビット出力であり、.HDRへ書き出しても元のダイナミックレンジを保持するだけで、実写の32ビット高ダイナミックレンジ輝度を復元するものではありません。物理的に正確な照度が必要な場合は実写HDRIを使用してください。'],
+      },
+    ],
+  },
 };
 
 const PAGES = [
@@ -707,6 +929,189 @@ const PAGES = [
         ]
       }
     }
+  },
+  {
+    id: 'video',
+    slug: '360-photo-to-video',
+    translations: {
+      en: {
+        title: '360 Photo to Video Generator — Turn Panoramas to Videos',
+        description: 'Convert any 360° equirectangular photo into a smooth rotating MP4 video. Perfect for TikTok, Instagram Reels, YouTube Shorts, and 360 product showcases.',
+        keywords: '360 photo to video, turn panorama into video, 360 video maker, panoramic video rotation, tiktok 360 video',
+        h1: '360° Photo to Video Generator',
+        sub: 'Turn any 2:1 equirectangular panorama into a smooth rotating video clip locally in your browser.',
+        faq: [
+          { q: 'Does it upload my panorama?', a: 'No. Frames are rendered and recorded locally in your browser.' },
+          { q: 'Which aspect ratios are supported?', a: 'Choose 16:9 landscape, 9:16 vertical for TikTok/Reels/Shorts, or 1:1 square.' }
+        ]
+      },
+      zh: {
+        title: '360全景转视频生成器 — 全景图一键转旋转短视频',
+        description: '在浏览器本地将任意 2:1 等距柱状 360° 全景图导出为平滑旋转的 MP4/WebM 视频，支持 16:9、9:16 竖屏和 1:1 方形比例，免上传。',
+        keywords: '360全景转视频, 全景图生成视频, 360度旋转视频制作, 抖音全景短视频, 全景视频生成器',
+        h1: '360° 全景图转视频生成器',
+        sub: '在浏览器本地把 2:1 全景图转换为平滑旋转视频，适配 TikTok、Reels、YouTube Shorts 与商品展示。',
+        faq: [
+          { q: '需要把全景照片上传到服务器吗？', a: '不需要。视频渲染和录制全部在浏览器本地完成，原图不会离开你的设备。' },
+          { q: '支持哪些视频比例和格式？', a: '支持 16:9 横屏、9:16 竖屏和 1:1 方形，导出为 MP4 或 WebM（取决于浏览器编码支持）。' }
+        ]
+      },
+      es: {
+        title: 'Convertir Foto 360 a Vídeo — Generador de Vídeo Panorámico',
+        description: 'Convierte cualquier panorama equirrectangular 2:1 en un vídeo rotatorio fluido MP4 o WebM en tu navegador. Ideal para TikTok, Reels y YouTube Shorts, sin subir archivos.',
+        keywords: 'foto 360 a video, convertir panorama en video, creador video 360, video rotatorio 360, tiktok foto 360',
+        h1: 'Generador de Foto 360° a Vídeo',
+        sub: 'Convierte cualquier panorama 2:1 en un clip rotatorio fluido directamente en el navegador, sin subir tus archivos.',
+        faq: [
+          { q: '¿Tengo que subir mi foto al servidor?', a: 'No. Todo el renderizado WebGL y la grabación se realizan localmente en tu navegador.' },
+          { q: '¿Qué formatos y proporciones admite?', a: 'Admite 16:9 horizontal, 9:16 vertical para Reels/TikTok/Shorts y 1:1 cuadrado, exportando MP4 o WebM según el navegador.' }
+        ]
+      },
+      de: {
+        title: '360° Foto zu Video Konverter — Panorama-Video Online erstellen',
+        description: 'Verwandle jedes 2:1-Panorama direkt im Browser in ein flüssiges, rotierendes MP4- oder WebM-Video für TikTok, Reels, Shorts und Produkt-Showcases — ohne Upload.',
+        keywords: '360 grad foto in video umwandeln, 360 grad video erstellen, panorama zu video, produktvideo 360 grad',
+        h1: '360° Foto-zu-Video Konverter',
+        sub: 'Erstelle aus jedem 2:1-Panorama direkt im Browser ein flüssiges Drehvideo für Social Media und Produktpräsentationen.',
+        faq: [
+          { q: 'Werden meine Panoramen hochgeladen?', a: 'Nein. Rendering und Videoaufnahme laufen vollständig lokal in deinem Browser.' },
+          { q: 'Welche Formate werden unterstützt?', a: '16:9 Querformat, 9:16 Hochformat für Reels/TikTok/Shorts sowie 1:1 Quadrat als MP4 oder WebM je nach Browser.' }
+        ]
+      },
+      ja: {
+        title: '360度写真を動画に変換 — パノラマ回転動画ジェネレーター',
+        description: '2:1正距円筒360度パノラマをブラウザ内で滑らかな回転動画（MP4/WebM）に変換。TikTok・Reels・YouTube Shortsや商品紹介に最適でアップロード不要。',
+        keywords: '360度写真 動画変換, パノラマ 動画化, 360度回転動画, ショート動画 パノラマ',
+        h1: '360° パノラマ動画ジェネレーター',
+        sub: '2:1パノラマ写真をブラウザ上で滑らかな回転動画に変換します。アップロードやログインは不要です。',
+        faq: [
+          { q: '画像はサーバーに送信されますか？', a: 'いいえ。WebGL描画と録画はすべてブラウザ内で完結します。' },
+          { q: 'どの比率で書き出せますか？', a: '16:9横長、9:16縦長（TikTok/Reels/Shorts向け）、1:1正方形に対応し、ブラウザに応じてMP4またはWebMで保存できます。' }
+        ]
+      }
+    }
+  },
+  {
+    id: 'metadata',
+    slug: '360-metadata-injector',
+    translations: {
+      en: {
+        title: '360 Photo Metadata Injector — Facebook & Street View',
+        description: 'Inject official Google PhotoSphere XMP and EXIF metadata into 360° photos directly in your browser. Fix flat panorama uploads on Facebook and Street View.',
+        keywords: '360 metadata injector, photosphere xmp injector, facebook 360 photo tool, gpano xmp, 360 exif tagger',
+        h1: 'Free 360° Photo Metadata Injector',
+        sub: 'Embed official Google PhotoSphere XMP (GPano) and EXIF tags locally so Facebook and Street View recognize your 360° photo.',
+        faq: [
+          { q: 'Why does Facebook show my 360 photo as flat?', a: 'Platforms check embedded PhotoSphere XMP (GPano) metadata; if an editor stripped it, the photo uploads flat.' },
+          { q: 'Does it upload my photo?', a: 'No. Binary XMP injection runs 100% locally in your browser.' }
+        ]
+      },
+      zh: {
+        title: '360全景元数据注入工具 — 修复 Facebook 与街景无法识别全景图',
+        description: '在浏览器本地向 360° 全景照片写入官方 Google PhotoSphere XMP（GPano）与 EXIF 元数据，解决上传 Facebook 或 Google 街景显示为平面图的问题。',
+        keywords: '360元数据注入, 全景图EXIF写入, PhotoSphere XMP工具, Facebook 360无法识别, GPano元数据',
+        h1: '免费 360° 全景元数据注入器',
+        sub: '纯本地为 2:1 全景图写入 Google PhotoSphere XMP（GPano）标签，修复 Facebook 与 Google 街景识别问题。',
+        faq: [
+          { q: '为什么我的全景图传到社交平台变成了平面图？', a: '很多修图软件或 AI 生成会丢失 GPano XMP 标签，导致平台无法识别为球面全景。' },
+          { q: '处理过程会上传照片或压缩画质吗？', a: '不会。工具在浏览器本地直接写入元数据包，不上传原图。' }
+        ]
+      },
+      es: {
+        title: 'Inyector de Metadatos 360° — Facebook y Google Street View',
+        description: 'Inserta metadatos oficiales Google PhotoSphere XMP (GPano) y EXIF en fotos 360° directamente en tu navegador, sin subir archivos. Corrige panoramas que aparecen planos.',
+        keywords: 'inyectar metadatos 360, exif foto 360, photosphere xmp, facebook foto 360 plana, gpano xmp',
+        h1: 'Inyector de Metadatos para Fotos 360°',
+        sub: 'Añade etiquetas Google PhotoSphere XMP (GPano) y EXIF en el navegador para que Facebook y Street View reconozcan tu panorama.',
+        faq: [
+          { q: '¿Por qué Facebook muestra mi panorama 360 como una foto plana?', a: 'Porque faltan las etiquetas GPano XMP que indican que es una proyección equirrectangular.' },
+          { q: '¿Se suben mis fotos a internet?', a: 'No. La inyección de metadatos se ejecuta 100% en tu navegador.' }
+        ]
+      },
+      de: {
+        title: '360° Foto Metadaten Injector — Facebook & Street View',
+        description: 'Schreibe offizielle Google PhotoSphere XMP (GPano) und EXIF-Metadaten lokal im Browser in 360°-Fotos — ohne Upload. Behebt flache Panorama-Uploads.',
+        keywords: '360 metadaten injector, photosphere xmp, facebook 360 foto reparieren, gpano exif tagger',
+        h1: 'Kostenloser 360° Foto Metadaten-Injector',
+        sub: 'Fügt Google-PhotoSphere-XMP-Tags (GPano) lokal im Browser ein, damit Facebook und Street View dein 360°-Foto erkennen.',
+        faq: [
+          { q: 'Warum zeigt Facebook mein 360°-Foto nur flach an?', a: 'Bildbearbeitungsprogramme oder KI-Exporte entfernen oft die GPano-XMP-Felder, sodass die Plattform das Panorama nicht erkennt.' },
+          { q: 'Werden meine Fotos hochgeladen?', a: 'Nein. Die Metadaten werden vollständig lokal im Browser geschrieben.' }
+        ]
+      },
+      ja: {
+        title: '360°メタデータ注入ツール — Facebook・Googleストリートビュー対応',
+        description: 'ブラウザ上で360度パノラマ写真にGoogle PhotoSphere XMP（GPano）とEXIFメタデータを書き込み。Facebook等で平面表示になる問題を解決します。',
+        keywords: '360度メタデータ, PhotoSphere XMP, GPano書き込み, Facebook 360度 認識しない, EXIF 360',
+        h1: '無料 360° メタデータ注入ツール',
+        sub: 'アップロード不要で2:1パノラマにGoogle PhotoSphere XMP（GPano）タグを埋め込み、Facebookやストリートビューで360度表示にします。',
+        faq: [
+          { q: 'なぜ360度写真が普通の平面写真として表示されるのですか？', a: '編集やAI生成の過程でGPano XMPメタデータが欠落すると、プラットフォーム側が球面パノラマと判定できません。' },
+          { q: '写真はサーバーに送信されますか？', a: 'いいえ。メタデータの書き込みはすべてブラウザ内でローカル処理されます。' }
+        ]
+      }
+    }
+  },
+  {
+    id: 'hdri',
+    slug: 'ai-hdri-generator',
+    translations: {
+      en: {
+        title: 'AI HDRI Generator — 360° HDRI for Blender & Unreal',
+        description: 'Generate 360° panoramas and skyboxes with AI. Export equirectangular images as Radiance .HDR for Blender; 8-bit sources retain their original dynamic range.',
+        keywords: 'ai hdri generator, blender hdri ai, unreal engine skybox, 360 environment map, radiance hdr',
+        h1: 'AI HDRI Generator: Create 360° Environment Maps',
+        sub: 'Generate seamless 360° panoramas with AI and export Radiance .HDR files for Blender, Unreal Engine, and Unity.',
+        faq: [
+          { q: 'Does exporting .HDR create true 32-bit HDR lighting?', a: 'No. AI outputs are 8-bit images; exporting as .HDR preserves their original dynamic range without reconstructing physical high dynamic range.' },
+          { q: 'Is AI HDRI generation free?', a: 'AI generation uses account credits; viewing and format export in the browser are free.' }
+        ]
+      },
+      zh: {
+        title: 'AI HDRI 环境贴图生成器 — 支持 Blender 与 Unreal Engine',
+        description: '用 AI 生成 360° 全景天空盒与环境贴图，并支持导出为 Blender / Unreal Engine 使用的 Radiance .HDR 文件；AI 源图为 8 位色深，导出会保留原始动态范围。',
+        keywords: 'AI HDRI生成器, Blender HDRI贴图, 360环境贴图生成, Unreal天空球, Radiance HDR导出',
+        h1: 'AI HDRI 环境贴图生成器',
+        sub: '输入场景光影描述生成 2:1 全景环境贴图，支持导出 Radiance .HDR 用于 Blender、Unreal 与 Unity（8 位 AI 图像保留原始动态范围）。',
+        faq: [
+          { q: '导出的 .HDR 文件是真正的 32 位高动态范围光照吗？', a: '不是。AI 生成的图像为 8 位色深，转换为 Radiance .HDR 时保留原始动态范围，不会凭空恢复真实 32-bit 光照数据。' },
+          { q: '生成需要积分吗？', a: 'AI 生成需要账户积分（失败请求自动退还），本地预览与格式导出免费。' }
+        ]
+      },
+      es: {
+        title: 'Generador HDRI con IA — Mapas de Entorno 360° para Blender y Unreal',
+        description: 'Genera panoramas 360° con IA y expórtalos como Radiance .HDR para Blender, Unreal Engine y Unity. Requiere créditos; las imágenes base de 8 bits conservan su rango dinámico original.',
+        keywords: 'generador hdri ia, hdri para blender, mapa entorno 360, skybox unreal engine, radiance hdr',
+        h1: 'Generador de HDRI 360° con IA',
+        sub: 'Crea mapas de entorno 2:1 con IA y expórtalos en Radiance .HDR para Blender, Unreal y Unity (fuentes de 8 bits mantienen su rango original).',
+        faq: [
+          { q: '¿El archivo .HDR tiene rango dinámico real de 32 bits?', a: 'No. Las salidas de IA son imágenes de 8 bits; exportar a .HDR conserva su rango dinámico original sin reconstruir luminancia real.' },
+          { q: '¿Es gratuito generar HDRI con IA?', a: 'La generación con IA requiere créditos de cuenta; la visualización y exportación local son gratuitas.' }
+        ]
+      },
+      de: {
+        title: 'KI HDRI Generator — 360° Umgebungskarten für Blender & Unreal',
+        description: 'Erzeuge 360°-Panoramen mit KI und exportiere sie als Radiance .HDR für Blender, Unreal Engine und Unity. KI-Erzeugung benötigt Guthaben; 8-Bit-Quellen behalten ihren ursprünglichen Dynamikumfang.',
+        keywords: 'ki hdri generator, blender hdri erstellen, 360 umgebungskarte, unreal skybox, radiance hdr',
+        h1: 'KI HDRI Generator: 360° Umgebungskarten',
+        sub: 'Erzeuge nahtlose 2:1-Umgebungskarten mit KI und exportiere .HDR-Dateien für Blender, Unreal Engine und Unity.',
+        faq: [
+          { q: 'Bietet der .HDR-Export echten 32-Bit-HDR-Kontrastumfang?', a: 'Nein. KI-Ergebnisse sind 8-Bit-Bilder; der Export als .HDR behält ihren ursprünglichen Dynamikumfang bei.' },
+          { q: 'Ist die KI-Generierung kostenlos?', a: 'Für die KI-Generierung wird Kontoguthaben benötigt; lokale Vorschau und Format-Export sind kostenlos.' }
+        ]
+      },
+      ja: {
+        title: 'AI HDRIジェネレーター — Blender・Unreal向け360°環境マップ作成',
+        description: 'AIで360度パノラマを生成し、Blender・Unreal Engine・Unity向けのRadiance .HDR形式で書き出し。生成にはクレジットが必要で、8ビット出力は元のダイナミックレンジを保持します。',
+        keywords: 'AI HDRI生成, Blender 環境マップ, 360度スカイボックス, Unreal HDRI, Radiance HDR',
+        h1: 'AI HDRIジェネレーター：360°環境マップ',
+        sub: 'AIでシームレスな2:1パノラマを生成し、Blender・Unreal Engine・Unity向けにRadiance .HDRを書き出せます。',
+        faq: [
+          { q: '書き出した.HDRは本物の32ビットHDRライティングになりますか？', a: 'いいえ。AI生成画像は8ビットであり、.HDR書き出し時も元のダイナミックレンジをそのまま保持します。' },
+          { q: 'AIによるHDRI生成は無料ですか？', a: 'AI生成にはクレジットが必要ですが、ブラウザ上でのプレビューと形式書き出しは無料です。' }
+        ]
+      }
+    }
   }
 ];
 
@@ -789,7 +1194,7 @@ function buildHtmlPage(page, langObj) {
   const ui = LABELS[lang];
   const toolPath = `/${page.slug ? `${page.slug}/` : ''}`;
   const canonicalUrl = `${DOMAIN}/${lang}${toolPath}`;
-  const usesCredits = page.id === 'home' || page.id === 'photo360';
+  const usesCredits = page.id === 'home' || page.id === 'photo360' || page.id === 'hdri';
   const schema = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -851,7 +1256,7 @@ ${generateAlternateLinks(page.slug)}
       <div class="wrap">
         <a class="brand" href="/${lang}/" lang="en">360 Panorama Viewer</a>
         <nav aria-label="${ui.languages}">
-          ${LANGUAGES.map(l => `<a href="${l.code === 'en' ? `${toolPath}?lang=en` : `/${l.code}${toolPath}`}" lang="${l.code}" hreflang="${l.code}"${l.code === 'en' ? ' rel="nofollow"' : ''}${l.code === lang ? ' aria-current="page"' : ''}>${l.name}</a>`).join('\n          ')}
+          ${LANGUAGES.map(l => `<a href="${l.code === 'en' ? toolPath : `/${l.code}${toolPath}`}" lang="${l.code}" hreflang="${l.code}"${l.code === lang ? ' aria-current="page"' : ''}>${l.name}</a>`).join('\n          ')}
         </nav>
       </div>
     </header>

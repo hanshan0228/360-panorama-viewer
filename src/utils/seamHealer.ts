@@ -71,7 +71,7 @@ export function healPanoramaSeam<Canvas extends HTMLCanvasElement | OffscreenCan
   const safeBlend = Math.max(48, Math.min(blendWidth || Math.floor(width * 0.08), Math.floor(width / 4)));
 
   // Wide harmonic window for global illumination and exposure alignment (12-16% of width)
-  const harmDist = Math.max(safeBlend * 1.5, Math.min(Math.floor(width * 0.14), Math.floor(width / 3)));
+  const harmDist = Math.floor(Math.max(safeBlend * 1.5, Math.min(Math.floor(width * 0.14), Math.floor(width / 3))));
 
   // Tiny images cannot host these wide blending windows; skip healing rather than
   // walking row indices past the buffer bounds.

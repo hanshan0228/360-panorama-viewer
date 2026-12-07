@@ -232,3 +232,128 @@ test('GlobeTab top viewport toolbar exposes AI Planet Texture CTA', t => {
   assert.equal(launched.length, 1);
   assert.match(launched[0], /equirectangular/i);
 });
+
+test('UpgradePrompt renders contextual export unlock copy and GeneratorTab gates pro exports cleanly', t => {
+  let harness;
+  t.after(() => harness?.unmount());
+  setGlobal(t, 'window', Object.assign(new EventTarget(), { location: { href: 'https://360panoramaviewer.com/', origin: 'https://360panoramaviewer.com', pathname: '/', search: '', hostname: '360panoramaviewer.com' } }));
+  setGlobal(t, 'document', { documentElement: { lang: 'en' } });
+  harness = componentHarness('../src/components/commercial/UpgradePrompt.tsx', 'UpgradePrompt');
+  const attach = tree => { if (tree) tree.props.ref.current = { open: false, showModal() { this.open = true; }, close() { this.open = false; } }; };
+
+  const gatedTree = harness.render({
+    isOpen: true,
+    onClose() {},
+    costPer2K: 2,
+    upgradeFeature: 'Radiance .HDR Export',
+    onBuyPack() {},
+    onSubscribe() {},
+    onSeePlans() {},
+  }, attach);
+  assert.match(elementText(gatedTree), /Unlock Radiance \.HDR Export/);
+  assert.match(elementText(gatedTree), /Credits never expire/);
+
+  const exhaustedTree = harness.render({
+    isOpen: true,
+    onClose() {},
+    costPer2K: 2,
+    upgradeFeature: null,
+    onBuyPack() {},
+    onSubscribe() {},
+    onSeePlans() {},
+  }, attach);
+  assert.match(elementText(exhaustedTree), /You're out of credits\./);
+
+  const generatorSource = fs.readFileSync(new URL('../src/components/GeneratorTab.tsx', import.meta.url), 'utf8');
+  assert.match(generatorSource, /requirePaidExport\('Radiance \.HDR Export'\)/);
+  assert.match(generatorSource, /requirePaidExport\('VR PhotoSphere JPG'\)/);
+  assert.match(generatorSource, /requirePaidExport\('4K Ultra-HD Generation'\)/);
+  assert.match(generatorSource, /Unlock for \$4\.99 \(25 credits\)/);
+  assert.match(generatorSource, /You have \{credits\} free credits ready/);
+
+  const appSource = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.match(appSource, /panorama_pending_auth_intent/);
+
+  const authModalSource = fs.readFileSync(new URL('../src/components/commercial/UserAuthModal.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(authModalSource, /You approve payment on PayPal after signing in/);
+});
+
+test('GeneratorTab honors hasPurchased=false even when free user has grandfathered credits > freeMonthlyCredits', t => {
+  let harness;
+  t.after(() => harness?.unmount());
+  const stored = new Map();
+  setGlobal(t, 'localStorage', { getItem: k => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, String(v)), removeItem: k => stored.delete(k) });
+  setGlobal(t, 'sessionStorage', { getItem: () => null, setItem() {}, removeItem() {} });
+  setGlobal(t, 'window', Object.assign(new EventTarget(), { location: { href: 'https://360panoramaviewer.com/', origin: 'https://360panoramaviewer.com', pathname: '/', search: '', hostname: '360panoramaviewer.com' }, scrollY: 0, scrollTo() {} }));
+  setGlobal(t, 'document', { documentElement: { lang: 'en' } });
+
+  const stubComponents = Object.fromEntries([
+    'ShowcaseGallery', 'FeatureMatrix', 'HowItWorksSteps', 'IntegrationBadges',
+    'CommercialFaq', 'PhotoToVideoModal', 'EmbedModal', 'MyWorks',
+  ].map(name => [`./commercial/${name}`, { [name]: () => null }]));
+  const UpgradePromptStub = () => null;
+  const findByType = (node, targetType) => {
+    if (!node || typeof node !== 'object') return null;
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        const hit = findByType(item, targetType);
+        if (hit) return hit;
+      }
+      return null;
+    }
+    if (node.type === targetType) return node;
+    return node.props ? findByType(node.props.children, targetType) : null;
+  };
+
+  harness = componentHarness('../src/components/GeneratorTab.tsx', 'GeneratorTab', {
+    ...stubComponents,
+    './commercial/UpgradePrompt': {
+      UpgradePrompt: UpgradePromptStub,
+    },
+    './commercial/SharePanorama': { SharePanoramaModal: () => null },
+    './SphereViewer': { SphereViewer: 'sphere-preview' },
+    './HeroPanorama': { HeroPanorama: 'hero-panorama' },
+    '../assets/coastal-cover.webp': '/coastal-cover.webp',
+    '../utils/hdrExporter': {},
+    '../utils/geminiClient': { buildPanoramaPrompt: p => p },
+    '../utils/xmpInjector': {},
+    '../utils/seamHealer': {},
+    '../utils/panoramaProcessor': {},
+    '../utils/adminStorage': { getCurrentUser: () => ({ id: 'usr_legacy' }), getModelExecutionPipeline: () => ({ endpoints: [] }) },
+    '../utils/poleRepair': {},
+    '../utils/seamInpaint': {},
+    '../utils/commercialApi': {
+      submitServerGeneration: async () => ({}),
+      fetchServerGenerationJob: async () => ({}),
+      saveServerWork: async () => ({}),
+      createShareLink: async () => ({}),
+      refundCreditOnQualityFailure: async () => ({}),
+    },
+  });
+
+  const baseProps = {
+    isActive: true,
+    isWorksOpen: false,
+    onWorksOpenChange() {},
+    getPanoramaOwner: () => null,
+    billingConfig: { freeMonthlyCredits: 3, creditCostPer1K: 1, creditCostPer2K: 2, creditCostPer4K: 4 },
+    currentPanoramaUrl: '/coastal-cover.webp',
+    onUserChange() {},
+    onPanoramaChange() {},
+    onNavigateTab() {},
+  };
+
+  const unpaidTree = harness.render({
+    ...baseProps,
+    currentUser: { id: 'usr_legacy', email: 'old@example.com', name: 'Old', plan: 'free', creditsBalance: 4, creditsTotal: 4, hasPurchased: false, emailVerified: true, status: 'active', joinedAt: '2026-10-01', lastActiveAt: 'now', apiCallsCount: 1 },
+  });
+  assert.equal(findByType(unpaidTree, UpgradePromptStub).props.hasPurchasedBefore, false);
+  assert.match(elementText(buttonIn(unpaidTree, '4K')), /PRO/);
+
+  const paidTree = harness.render({
+    ...baseProps,
+    currentUser: { id: 'usr_legacy', email: 'old@example.com', name: 'Old', plan: 'free', creditsBalance: 29, creditsTotal: 29, hasPurchased: true, emailVerified: true, status: 'active', joinedAt: '2026-10-01', lastActiveAt: 'now', apiCallsCount: 1 },
+  });
+  assert.equal(findByType(paidTree, UpgradePromptStub).props.hasPurchasedBefore, true);
+  assert.doesNotMatch(elementText(buttonIn(paidTree, '4K')), /PRO/);
+});

@@ -139,7 +139,7 @@ async function withBackend(testContext, backend, fetchUpstream = imageResponse, 
   const admin = await call('admin/login', { username: 'admin', password: adminPassword });
   assert.equal(admin.status, 200);
   const adminToken = admin.data.token;
-  assert.equal((await call('admin/billing', { config: { freeMonthlyCredits: 4 } }, adminToken)).status, 200);
+  assert.equal((await call('admin/billing', { config: { freeMonthlyCredits: 4, creditCostPer1K: 1, creditCostPer2K: 2, creditCostPer4K: 2 } }, adminToken)).status, 200);
   const endpoints = [
     { id: 'image', baseUrl: 'https://model.example/v1', model: 'image-model',
       apiKey: 'synthetic-test-key', isEnabled: true, isDefault: true },
@@ -2918,7 +2918,7 @@ for (const flow of ['restore', 'login']) {
       const context = {
         ...adminStorage,
         probeBackendHealth: async () => ({ isOnline: true }), fetchPublicBillingConfig: async () => null,
-        setBillingConfig() {}, setBackendStatus() {}, setIsServerMode() {}, setLoginErrorMsg() {},
+        setBillingConfig() {}, setBackendStatus() {}, setIsServerMode() {}, setLoginErrorMsg() {}, syncAdminModelsFromServer() {},
         loginUsernameInput: 'admin', loginPasswordInput: 'test', setAdminSession() {}, setIsAuthenticated() {}, setLoginPasswordInput() {},
         setUsers: value => { state.users = value; }, setSubscriptions: value => { state.subscriptions = value; },
         setInvoices: value => { state.invoices = value; },

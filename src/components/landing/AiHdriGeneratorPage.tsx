@@ -355,6 +355,8 @@ export function AiHdriGeneratorPage({ onLaunchStudio, onOpenCubemap }: AiHdriGen
               >
                 <button
                   type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={`ai-hdri-faq-${idx}`}
                   onClick={() => setActiveFaq(isOpen ? null : idx)}
                   className="w-full py-4 px-5 text-left flex items-center justify-between gap-4 font-semibold text-sm text-white hover:text-cyan-300 cursor-pointer transition-colors"
                 >
@@ -365,11 +367,9 @@ export function AiHdriGeneratorPage({ onLaunchStudio, onOpenCubemap }: AiHdriGen
                     }`}
                   />
                 </button>
-                {isOpen && (
-                  <div className="px-5 pb-4 text-xs text-cyan-100/80 leading-relaxed border-t border-cyan-500/15 pt-3">
-                    {t(faq.a)}
-                  </div>
-                )}
+                <div id={`ai-hdri-faq-${idx}`} hidden={!isOpen} className="px-5 pb-4 text-xs text-cyan-100/80 leading-relaxed border-t border-cyan-500/15 pt-3">
+                  {t(faq.a)}
+                </div>
               </div>
             );
           })}

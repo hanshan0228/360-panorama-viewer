@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/blog/blog.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI HDRIジェネレーター — Blender・Unreal向け360°環境マップ作成</title>
+    <meta name="title" content="AI HDRIジェネレーター — Blender・Unreal向け360°環境マップ作成" />
+    <meta name="description" content="AIで360度パノラマを生成し、Blender・Unreal Engine・Unity向けのRadiance .HDR形式で書き出し。生成にはクレジットが必要で、8ビット出力は元のダイナミックレンジを保持します。" />
+    <meta name="keywords" content="AI HDRI生成, Blender 環境マップ, 360度スカイボックス, Unreal HDRI, Radiance HDR" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://360panoramaviewer.com/ja/ai-hdri-generator/" />
+    <meta name="theme-color" content="#040c1a" />
+    <link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/ai-hdri-generator/" />
+    <link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/ai-hdri-generator/" />
+    <link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/ai-hdri-generator/" />
+    <link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/ai-hdri-generator/" />
+    <link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/ai-hdri-generator/" />
+    <link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/ai-hdri-generator/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta property="og:site_name" content="360 Panorama Viewer" />
+    <meta property="og:url" content="https://360panoramaviewer.com/ja/ai-hdri-generator/" />
+    <meta property="og:title" content="AI HDRIジェネレーター — Blender・Unreal向け360°環境マップ作成" />
+    <meta property="og:description" content="AIで360度パノラマを生成し、Blender・Unreal Engine・Unity向けのRadiance .HDR形式で書き出し。生成にはクレジットが必要で、8ビット出力は元のダイナミックレンジを保持します。" />
+    <meta property="og:image" content="https://360panoramaviewer.com/og-preview.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://360panoramaviewer.com/ja/ai-hdri-generator/" />
+    <meta name="twitter:title" content="AI HDRIジェネレーター — Blender・Unreal向け360°環境マップ作成" />
+    <meta name="twitter:description" content="AIで360度パノラマを生成し、Blender・Unreal Engine・Unity向けのRadiance .HDR形式で書き出し。生成にはクレジットが必要で、8ビット出力は元のダイナミックレンジを保持します。" />
+    <meta name="twitter:image" content="https://360panoramaviewer.com/og-preview.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","@id":"https://360panoramaviewer.com/ja/ai-hdri-generator/#software","name":"AI HDRIジェネレーター — Blender・Unreal向け360°環境マップ作成","description":"AIで360度パノラマを生成し、Blender・Unreal Engine・Unity向けのRadiance .HDR形式で書き出し。生成にはクレジットが必要で、8ビット出力は元のダイナミックレンジを保持します。","applicationCategory":"MultimediaApplication","operatingSystem":"Web Browser","url":"https://360panoramaviewer.com/ja/ai-hdri-generator/","inLanguage":"ja"},{"@type":"FAQPage","@id":"https://360panoramaviewer.com/ja/ai-hdri-generator/#faq","inLanguage":"ja","mainEntity":[{"@type":"Question","name":"書き出した.HDRは本物の32ビットHDRライティングになりますか？","acceptedAnswer":{"@type":"Answer","text":"いいえ。AI生成画像は8ビットであり、.HDR書き出し時も元のダイナミックレンジをそのまま保持します。"}},{"@type":"Question","name":"AIによるHDRI生成は無料ですか？","acceptedAnswer":{"@type":"Answer","text":"AI生成にはクレジットが必要ですが、ブラウザ上でのプレビューと形式書き出しは無料です。"}}]}]}</script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">本文へ</a>
+    <header class="topbar">
+      <div class="wrap">
+        <a class="brand" href="/ja/" lang="en">360 Panorama Viewer</a>
+        <nav aria-label="言語">
+          <a href="/ai-hdri-generator/" lang="en" hreflang="en">English</a>
+          <a href="/zh/ai-hdri-generator/" lang="zh" hreflang="zh">简体中文</a>
+          <a href="/es/ai-hdri-generator/" lang="es" hreflang="es">Español</a>
+          <a href="/de/ai-hdri-generator/" lang="de" hreflang="de">Deutsch</a>
+          <a href="/ja/ai-hdri-generator/" lang="ja" hreflang="ja" aria-current="page">日本語</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap" id="content">
+      <h1>AI HDRIジェネレーター：360°環境マップ</h1>
+      <p>AIでシームレスな2:1パノラマを生成し、Blender・Unreal Engine・Unity向けにRadiance .HDRを書き出せます。</p>
+      <div class="cta">
+        <p>主要な操作画面は日本語に対応しています。一部の専門機能や説明は引き続き英語です。</p>
+        <a class="button" href="/ai-hdri-generator/?lang=ja" hreflang="ja" rel="nofollow">ツールを開く（日本語の画面）</a>
+      </div>
+      <p class="callout">AI生成にはクレジットが必要です。無料体験は利用状況によります。ローカル表示と分割ツールは無料です。</p>
+      <section aria-labelledby="section-0">
+        <h2 id="section-0">AI HDRI環境マップの生成方法</h2>
+        <p>照明条件・天候・時間帯・空間の指示を入力すると、AIサービスが2:1正距円筒パノラマを生成し、Blender・Unreal Engine・Unity向けのRadiance .HDR形式で書き出せます。</p>
+        <p>AI生成にはアカウントクレジットが必要（失敗時は確保分を返却）ですが、書き出しやローカルプレビューに追加費用はかかりません。</p>
+
+      </section>
+      <section aria-labelledby="section-1">
+        <h2 id="section-1">3D制作での用途</h2>
+        <p>コンセプトライティング、マテリアルの映り込み確認、空や室内背景の試作に向いています。</p>
+        <ul>
+          <li>BlenderのWorld環境テクスチャ（Cycles / Eevee）</li>
+          <li>Unreal Engineの背景・反射確認用マップ</li>
+          <li>Unity向けの2:1環境マップおよびキューブマップ分割</li>
+          <li>時間帯や天候ごとの雰囲気テスト</li>
+        </ul>
+      </section>
+      <section aria-labelledby="section-2">
+        <h2 id="section-2">重要な制限事項</h2>
+        <p>AIが生成する元画像は8ビット出力であり、.HDRへ書き出しても元のダイナミックレンジを保持するだけで、実写の32ビット高ダイナミックレンジ輝度を復元するものではありません。物理的に正確な照度が必要な場合は実写HDRIを使用してください。</p>
+
+      </section>
+      <section aria-labelledby="faq">
+        <h2 id="faq">よくある質問</h2>
+        <h3>書き出した.HDRは本物の32ビットHDRライティングになりますか？</h3><p>いいえ。AI生成画像は8ビットであり、.HDR書き出し時も元のダイナミックレンジをそのまま保持します。</p>
+        <h3>AIによるHDRI生成は無料ですか？</h3><p>AI生成にはクレジットが必要ですが、ブラウザ上でのプレビューと形式書き出しは無料です。</p>
+      </section>
+      <section aria-labelledby="tools">
+        <h2 id="tools">関連ツール</h2>
+        <div class="grid">
+          <a class="card" href="/ja/"><strong>AI 360° パノラマ生成器＆VRスタジオ</strong><span>テキストの指示や参照写真からAIでシームレスな2:1正距円筒360度パノラマやVR空間を生成。ローカルWebGLビューアーも完備。</span></a>
+          <a class="card" href="/ja/360-panorama-viewer/"><strong>無料オンライン 360° パノラマビューアー</strong><span>アップロード不要。ブラウザ内で直接360度パノラマ写真を回転・拡大・探索できます。</span></a>
+          <a class="card" href="/ja/photo-to-globe/"><strong>Map to Globe: 2D地図から3D回転球体へ</strong><span>ファンタジー世界の地図やパノラマ写真を、ブラウザ上で瞬時に3D地球儀として立体化・回転表示。</span></a>
+          <a class="card" href="/ja/cubemap-generator/"><strong>キューブマップ生成器：360°パノラマを6面に分割</strong><span>完全な2:1パノラマを各面256・512・1024ピクセルの6枚のPNGに変換します。アップロードやログインなしでZIPを保存できます。</span></a>
+          <a class="card" href="/ja/photo-to-360-converter/"><strong>写真から 360° パノラマ変換 AI</strong><span>参照写真をAIサービスに送信して、新しい360度パノラマを生成します。生成された細部は実際の場面と異なる場合があります。</span></a>
+          <a class="card" href="/ja/360-photo-to-video/"><strong>360° パノラマ動画ジェネレーター</strong><span>2:1パノラマ写真をブラウザ上で滑らかな回転動画に変換します。アップロードやログインは不要です。</span></a>
+          <a class="card" href="/ja/360-metadata-injector/"><strong>無料 360° メタデータ注入ツール</strong><span>アップロード不要で2:1パノラマにGoogle PhotoSphere XMP（GPano）タグを埋め込み、Facebookやストリートビューで360度表示にします。</span></a>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <nav aria-label="すべてのツール">
+        <a href="/ja/">ホーム</a>
+        <a href="/pricing/">料金とクレジット</a>
+        <a href="/blog/">ガイドと修正</a>
+        <a href="/showcase/">作品ギャラリー</a>
+        <a href="/developers/">埋め込みとAPI</a>
+        <a href="/about/">概要</a>
+      </nav>
+    </footer>
+  </body>
+</html>

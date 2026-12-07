@@ -158,7 +158,7 @@ export const DEFAULT_BILLING_CONFIG: SystemBillingConfig = {
   enterpriseCustomPricing: true,
   creditCostPer1K: 1,
   creditCostPer2K: 2,
-  creditCostPer4K: 2,
+  creditCostPer4K: 4,
 };
 
 export function getStoredModelEndpoints(): ModelEndpointConfig[] {

@@ -107,8 +107,12 @@ export function SharePanoramaModal({
     setShares([]); setError(""); setNotice(""); setEmbedShareId(null); setNewlyCreatedShareId(null); setNewlyCreatedUrl(null);
     setTitle((prompt || "").trim().slice(0, 80) || t("My panorama"));
     setListed(false);
-    setBusy(true);
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
+    if (!token || accountId?.startsWith("usr_guest")) {
+      setBusy(false);
+      return () => { abort.abort(); dialog.current?.close(); previousFocus?.focus(); };
+    }
+    setBusy(true);
     void shareApi(token, "", {}, abort.signal).then(data => {
       if (!abort.signal.aborted) setShares(data.shares || []);
     }).catch(err => { if (!abort.signal.aborted) setError(err.message); })

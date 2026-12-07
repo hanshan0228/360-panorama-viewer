@@ -188,7 +188,9 @@ export async function sendLifecycleBatch({ db, env, fetcher = fetch, now = Date.
       if (response.ok) sent++;
       else {
         console.error('[marketing-lifecycle] provider rejected request', response.status);
-        await db.prepare("DELETE FROM marketing_sends WHERE user_id = ? AND kind = 'credits-empty'").bind(candidate.id).run();
+        if ([401, 403, 429].includes(response.status) || response.status >= 500) {
+          await db.prepare("DELETE FROM marketing_sends WHERE user_id = ? AND kind = 'credits-empty'").bind(candidate.id).run();
+        }
         if ([401, 403].includes(response.status)) break;
       }
     } catch { console.error('[marketing-lifecycle] provider outcome unknown; claim retained'); }
@@ -245,7 +247,9 @@ export async function sendAbandonedCheckoutBatch({ db, env, fetcher = fetch, now
       if (response.ok) sent++;
       else {
         console.error('[marketing-abandoned] provider rejected request', response.status);
-        await db.prepare("DELETE FROM marketing_sends WHERE user_id = ? AND kind = 'checkout-abandoned'").bind(candidate.id).run();
+        if ([401, 403, 429].includes(response.status) || response.status >= 500) {
+          await db.prepare("DELETE FROM marketing_sends WHERE user_id = ? AND kind = 'checkout-abandoned'").bind(candidate.id).run();
+        }
         if ([401, 403].includes(response.status)) break;
       }
     } catch { console.error('[marketing-abandoned] provider outcome unknown; claim retained'); }

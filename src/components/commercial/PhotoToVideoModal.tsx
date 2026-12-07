@@ -36,10 +36,15 @@ export function PhotoToVideoModal({
   const videoDownloadUrl = videoResult?.source === currentPanoramaUrl && videoResult.aspectRatio === aspectRatio &&
     videoResult.duration === duration && videoResult.tilt === tilt ? videoResult.url : null;
   const renderVersionRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     renderVersionRef.current += 1;
-    return () => { renderVersionRef.current += 1; };
+    return () => {
+      renderVersionRef.current += 1;
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+    };
   }, [isOpen]);
 
   useEffect(() => {
@@ -66,6 +71,9 @@ export function PhotoToVideoModal({
       height = 1080;
     }
 
+    abortControllerRef.current?.abort();
+    const abortController = new AbortController();
+    abortControllerRef.current = abortController;
     try {
       const options: VideoRecordOptions = {
         durationSeconds: duration,
@@ -75,11 +83,12 @@ export function PhotoToVideoModal({
         rotationRounds: 1,
         tiltDeg: tilt ? 6 : 0,
         onProgress: (pct) => setProgress(pct),
+        signal: abortController.signal,
       };
 
       const { renderPanoramaToVideoBlob } = await import('../../utils/videoRecorder');
       const blob = await renderPanoramaToVideoBlob(currentPanoramaUrl, options);
-      if (renderVersionRef.current !== renderVersion) return;
+      if (renderVersionRef.current !== renderVersion || abortController.signal.aborted) return;
       const url = URL.createObjectURL(blob);
       setVideoResult({ source: currentPanoramaUrl, aspectRatio, duration, tilt, url, type: blob.type || '' });
 
@@ -88,10 +97,15 @@ export function PhotoToVideoModal({
         spread: 60,
         origin: { y: 0.7 },
       });
-    } catch {
-      alert(t('Video export failed. Please verify browser MediaRecorder support.'));
+    } catch (error) {
+      if (!abortController.signal.aborted && (error as { name?: string })?.name !== 'AbortError') {
+        alert(t('Video export failed. Please verify browser MediaRecorder support.'));
+      }
     } finally {
-      setIsRecording(false);
+      if (abortControllerRef.current === abortController) {
+        abortControllerRef.current = null;
+        setIsRecording(false);
+      }
     }
   };
 

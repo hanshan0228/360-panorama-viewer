@@ -13,6 +13,7 @@ interface UpgradePromptProps {
   proPriceCents?: number;
   proCredits?: number;
   hasPurchasedBefore?: boolean;
+  upgradeFeature?: string | null;
   onBuyPack: () => void;
   onSubscribe: () => void;
   onSeePlans: () => void;
@@ -31,6 +32,7 @@ export function UpgradePrompt({
   proPriceCents = 990,
   proCredits = 120,
   hasPurchasedBefore = false,
+  upgradeFeature = null,
   onBuyPack,
   onSubscribe,
   onSeePlans,
@@ -73,6 +75,11 @@ export function UpgradePrompt({
       <p className="text-center text-[11px] text-cyan-200/75">
         {t("One-time payment · ${per}/credit · about {count} more panoramas").replace("{per}", () => packPerCredit).replace("{count}", () => String(extraPanoramas))}
       </p>
+      {primary && (
+        <p className="text-center text-[11px] text-emerald-300/80">
+          {t("Credits never expire · Automatic refund if quality check fails")}
+        </p>
+      )}
     </div>
   );
 
@@ -107,9 +114,15 @@ export function UpgradePrompt({
         <div className="flex items-start justify-between gap-3">
           <div>
             <Sparkles className="w-6 h-6 text-cyan-300 mb-3" />
-            <h2 id="upgrade-title" className="text-lg font-bold text-white">{t("You're out of credits.")}</h2>
+            <h2 id="upgrade-title" className="text-lg font-bold text-white">
+              {upgradeFeature ? t("Unlock {feature}").replace("{feature}", () => upgradeFeature) : t("You're out of credits.")}
+            </h2>
             <p className="text-sm text-cyan-200/80 mt-1">
-              {resultUrl ? t("Your panorama is ready to download. Keep creating with more credits.") : t("Add credits to keep generating panoramas.")}
+              {upgradeFeature
+                ? t("Buy any credit pack from {price} or subscribe to unlock 4K, .HDR, VR JPG & Game-Ready exports.").replace("{price}", () => money(packPriceCents))
+                : resultUrl
+                  ? t("Your panorama is ready to download. Keep creating with more credits.")
+                  : t("Add credits to keep generating panoramas.")}
             </p>
           </div>
           <button type="button" aria-label={t("Close")} onClick={onClose} className="p-2 rounded-xl hover:bg-cyan-500/15">

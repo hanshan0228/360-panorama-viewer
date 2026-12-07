@@ -84,6 +84,8 @@ export function CommercialFaq() {
             >
               <button
                 type="button"
+                aria-expanded={isOpen}
+                aria-controls={`commercial-faq-${idx}`}
                 onClick={() => toggleIndex(idx)}
                 className="w-full p-4.5 text-left flex items-center justify-between gap-4 cursor-pointer"
               >
@@ -93,11 +95,13 @@ export function CommercialFaq() {
                 </span>
               </button>
 
-              {isOpen && (
-                <div className="px-4.5 pb-4.5 pt-1 text-xs text-cyan-200/80 leading-relaxed border-t border-cyan-500/10 animate-fade-in">
-                  {faq.answer}
-                </div>
-              )}
+              <div
+                id={`commercial-faq-${idx}`}
+                hidden={!isOpen}
+                className="px-4.5 pb-4.5 pt-1 text-xs text-cyan-200/80 leading-relaxed border-t border-cyan-500/10 animate-fade-in"
+              >
+                {faq.answer}
+              </div>
             </div>
           );
         })}

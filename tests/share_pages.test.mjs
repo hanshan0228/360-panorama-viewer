@@ -61,3 +61,23 @@ test('a missing template anchor throws instead of silently serving homepage meta
   assert.throws(() => buildSharePageHtml(withoutCanonical, share, origin), /canonical/);
   assert.throws(() => buildSharePageHtml(shell.replace(/<noscript>[\s\S]*?<\/noscript>/, ''), share, origin), /noscript/);
 });
+
+test('share pages strip homepage hreflang alternates, update OG dimensions, and escape </script> in JSON-LD', () => {
+  const xssShare = {
+    id,
+    title: '</script><script>alert(1)</script> $& $\' $`',
+    width: 4096,
+    height: 2048,
+    created_at: Date.UTC(2026, 10, 1),
+  };
+  const rendered = buildSharePageHtml(shell, xssShare, origin);
+  assert.ok(!rendered.includes('hreflang='), 'share pages must not leak homepage hreflang alternates');
+  assert.ok(!rendered.includes('Coastal 4K'), 'stale homepage og:image:alt must be replaced');
+  assert.ok(rendered.includes('<meta property="og:image:width" content="4096" />'));
+  assert.ok(rendered.includes('<meta property="og:image:height" content="2048" />'));
+  const jsonLdScript = rendered.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(jsonLdScript, 'JSON-LD script must stay intact');
+  assert.ok(!jsonLdScript[1].includes('</script>'), 'JSON-LD must escape closing script tags');
+  const parsed = JSON.parse(jsonLdScript[1]);
+  assert.equal(parsed['@graph'][0].name, xssShare.title);
+});

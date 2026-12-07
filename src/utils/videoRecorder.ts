@@ -8,6 +8,7 @@ export interface VideoRecordOptions {
   rotationRounds?: number;
   tiltDeg?: number;
   onProgress?: (percent: number) => void;
+  signal?: AbortSignal;
 }
 
 export async function renderPanoramaToVideoBlob(
@@ -15,10 +16,13 @@ export async function renderPanoramaToVideoBlob(
   options: VideoRecordOptions
 ): Promise<Blob> {
   const { durationSeconds = 8, fps = 30, width = 1920, height = 1080,
-    rotationRounds = 1, tiltDeg = 0, onProgress } = options;
+    rotationRounds = 1, tiltDeg = 0, onProgress, signal } = options;
   if (![durationSeconds, fps, width, height].every(value => Number.isFinite(value) && value > 0)
     || !Number.isFinite(rotationRounds) || !Number.isFinite(tiltDeg)) {
     throw new Error('Invalid video recording options');
+  }
+  if (signal?.aborted) {
+    throw new DOMException('Video recording aborted', 'AbortError');
   }
   return new Promise((resolve, reject) => {
     let renderer: THREE.WebGLRenderer | undefined;
@@ -29,7 +33,9 @@ export async function renderPanoramaToVideoBlob(
     let recorder: MediaRecorder | undefined;
     let timer: ReturnType<typeof setInterval> | undefined;
     let settled = false;
+    let onAbort: (() => void) | undefined;
     const cleanup = () => {
+      if (signal && onAbort) signal.removeEventListener('abort', onAbort);
       if (timer !== undefined) clearInterval(timer);
       if (recorder) {
         recorder.onstop = recorder.onerror = recorder.ondataavailable = null;
@@ -39,7 +45,7 @@ export async function renderPanoramaToVideoBlob(
       }
       const resources = [...(stream?.getTracks() ?? []).map(track => () => track.stop()),
         () => geometry?.dispose(), () => material?.dispose(),
-        () => texture?.dispose(), () => renderer?.dispose()];
+        () => texture?.dispose(), () => renderer?.dispose(), () => renderer?.forceContextLoss()];
       for (const release of resources) {
         try { release(); } catch { /* ponytail: release remaining resources after cleanup failure. */ }
       }
@@ -50,6 +56,10 @@ export async function renderPanoramaToVideoBlob(
       cleanup();
       reject(error);
     };
+    if (signal) {
+      onAbort = () => fail(new DOMException('Video recording aborted', 'AbortError'));
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
     try {
       const canvas = document.createElement('canvas');
       canvas.width = width;

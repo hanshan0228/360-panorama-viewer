@@ -3,7 +3,12 @@ import { initRisk, consumeLimit, sourceKey, readJsonLimited } from './risk.mjs';
 const MAX_BYTES = 20 * 1024 * 1024;
 const MAX_THUMBNAIL_BODY = 32 * 1024;
 const initializedShareDbs = new WeakSet();
-const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow' };
+const headers = {
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'Access-Control-Allow-Origin': '*',
+};
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { ...headers, 'Content-Type': 'application/json', ...extra } });
 export const shareSchema = `CREATE TABLE IF NOT EXISTS panorama_shares (
   id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, title TEXT NOT NULL, width INTEGER NOT NULL,
@@ -148,8 +153,9 @@ export async function handleShareRequest({ request, db, storage }) {
       const thumb = decodeThumbnailDataUrl(row.thumbnail);
       if (thumb) {
         const ext = thumb.mime === 'image/jpeg' ? 'jpg' : thumb.mime === 'image/webp' ? 'webp' : 'png';
+        const robots = row.listed ? 'index, follow' : 'noindex, nofollow';
         return new Response(method === 'HEAD' ? null : thumb.bytes, {
-          headers: { ...headers, 'Content-Type': thumb.mime, 'Content-Disposition': `inline; filename="panorama-${id}-thumb.${ext}"` },
+          headers: { ...headers, 'X-Robots-Tag': robots, 'Content-Type': thumb.mime, 'Content-Disposition': `inline; filename="panorama-${id}-thumb.${ext}"` },
         });
       }
     }
@@ -164,12 +170,13 @@ export async function handleShareRequest({ request, db, storage }) {
     const image = await storage.getWithMetadata(`panorama:${id}`, 'stream');
     if (!image.value) return json({ error: 'This image is still becoming available. Please try again shortly.' }, 503, { 'Retry-After': '5' });
     const mime = image.metadata?.contentType === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+    const mediaRobots = media === 'image' && row.listed ? 'index, follow' : 'noindex, nofollow';
     if (method === 'HEAD') {
       await image.value.cancel?.().catch?.(() => {});
-      return new Response(null, { status: 200, headers: { ...headers, 'Content-Type': mime,
+      return new Response(null, { status: 200, headers: { ...headers, 'X-Robots-Tag': mediaRobots, 'Content-Type': mime,
         'Content-Disposition': `${media === 'download' ? 'attachment' : 'inline'}; filename="panorama-${id}.${mime === 'image/jpeg' ? 'jpg' : 'png'}"` } });
     }
-    return new Response(image.value, { headers: { ...headers, 'Content-Type': mime,
+    return new Response(image.value, { headers: { ...headers, 'X-Robots-Tag': mediaRobots, 'Content-Type': mime,
       'Content-Disposition': `${media === 'download' ? 'attachment' : 'inline'}; filename="panorama-${id}.${mime === 'image/jpeg' ? 'jpg' : 'png'}"` } });
   }
   // Anonymous showcase feed: only shares whose owner opted into public listing.

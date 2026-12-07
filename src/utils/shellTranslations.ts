@@ -24,7 +24,7 @@ export const shellTranslations: TranslationMessages = {
     "Specialized Tools": "专用工具",
     "Create & Convert": "创作与转换",
     "AI HDRI Generator": "AI HDRI 生成器",
-    "32-bit IBL lighting environments": "32 位 IBL 光照环境",
+    "Radiance .HDR environments": "Radiance .HDR 环境贴图",
     "AI Skybox Generator": "AI 天空盒生成器",
     "Panoramic game environments": "全景游戏环境",
     "Photo to 360 Converter": "照片转 360° 全景",
@@ -105,7 +105,10 @@ export const shellTranslations: TranslationMessages = {
     "Custom title screen resource pack": "自定义标题界面材质包",
     "Confirming your Waffo payment...": "正在确认您的 Waffo 支付...",
     "Payment received! Your account balance has been refreshed.": "已收到付款！您的账户余额已刷新。",
-    "Payment was cancelled. No charges were made.": "支付已取消，未产生任何费用。"
+    "Your payment is still processing. Refresh shortly to see updated credits.": "付款仍在处理中，请稍后刷新查看更新后的积分。",
+    "Payment was cancelled. No charges were made.": "支付已取消，未产生任何费用。",
+    "Verify your email to claim {credits} free starter credits and start generating.": "请验证邮箱以领取 {credits} 免费新手积分并开始生成全景图。",
+    "Verify or resend email": "验证或重发邮件"
   },
   "es": {
     "Google sign-in was cancelled.": "Se canceló el inicio de sesión con Google.",
@@ -129,7 +132,7 @@ export const shellTranslations: TranslationMessages = {
     "Specialized Tools": "Herramientas especializadas",
     "Create & Convert": "Crear y convertir",
     "AI HDRI Generator": "Generador HDRI con IA",
-    "32-bit IBL lighting environments": "Entornos de iluminación IBL de 32 bits",
+    "Radiance .HDR environments": "Entornos Radiance .HDR",
     "AI Skybox Generator": "Generador de skybox con IA",
     "Panoramic game environments": "Entornos panorámicos para juegos",
     "Photo to 360 Converter": "Conversor de fotos a 360",
@@ -210,7 +213,10 @@ export const shellTranslations: TranslationMessages = {
     "Custom title screen resource pack": "Paquete de recursos para la pantalla de inicio personalizada",
     "Confirming your Waffo payment...": "Confirmando tu pago de Waffo...",
     "Payment received! Your account balance has been refreshed.": "¡Pago recibido! El saldo de tu cuenta ha sido actualizado.",
-    "Payment was cancelled. No charges were made.": "El pago fue cancelado. No se realizó ningún cargo."
+    "Your payment is still processing. Refresh shortly to see updated credits.": "Tu pago sigue procesándose. Actualiza en unos momentos para ver tus créditos.",
+    "Payment was cancelled. No charges were made.": "El pago fue cancelado. No se realizó ningún cargo.",
+    "Verify your email to claim {credits} free starter credits and start generating.": "Verifica tu correo para reclamar {credits} créditos iniciales gratuitos y empezar a generar.",
+    "Verify or resend email": "Verificar o reenviar correo"
   },
   "de": {
     "Google sign-in was cancelled.": "Google-Anmeldung wurde abgebrochen.",
@@ -234,7 +240,7 @@ export const shellTranslations: TranslationMessages = {
     "Specialized Tools": "Spezialwerkzeuge",
     "Create & Convert": "Erstellen und konvertieren",
     "AI HDRI Generator": "KI-HDRI-Generator",
-    "32-bit IBL lighting environments": "32-Bit-IBL-Lichtumgebungen",
+    "Radiance .HDR environments": "Radiance-.HDR-Umgebungen",
     "AI Skybox Generator": "KI-Skybox-Generator",
     "Panoramic game environments": "Panorama-Spielumgebungen",
     "Photo to 360 Converter": "Foto-zu-360°-Konverter",
@@ -315,7 +321,10 @@ export const shellTranslations: TranslationMessages = {
     "Custom title screen resource pack": "Ressourcenpaket für benutzerdefinierten Titelbildschirm",
     "Confirming your Waffo payment...": "Waffo-Zahlung wird bestätigt...",
     "Payment received! Your account balance has been refreshed.": "Zahlung erhalten! Ihr Kontostand wurde aktualisiert.",
-    "Payment was cancelled. No charges were made.": "Zahlung wurde abgebrochen. Es wurden keine Gebühren berechnet."
+    "Your payment is still processing. Refresh shortly to see updated credits.": "Ihre Zahlung wird noch verarbeitet. Bitte laden Sie die Seite gleich neu, um aktualisierte Credits zu sehen.",
+    "Payment was cancelled. No charges were made.": "Zahlung wurde abgebrochen. Es wurden keine Gebühren berechnet.",
+    "Verify your email to claim {credits} free starter credits and start generating.": "Bestätige deine E-Mail, um {credits} kostenlose Start-Credits zu erhalten und mit der Generierung zu beginnen.",
+    "Verify or resend email": "E-Mail bestätigen oder erneut senden"
   },
   "ja": {
     "Google sign-in was cancelled.": "Google ログインがキャンセルされました。",
@@ -339,7 +348,7 @@ export const shellTranslations: TranslationMessages = {
     "Specialized Tools": "専用ツール",
     "Create & Convert": "作成・変換",
     "AI HDRI Generator": "AI HDRI ジェネレーター",
-    "32-bit IBL lighting environments": "32 ビット IBL ライティング環境",
+    "Radiance .HDR environments": "Radiance .HDR 環境マップ",
     "AI Skybox Generator": "AI スカイボックス生成",
     "Panoramic game environments": "パノラマのゲーム環境",
     "Photo to 360 Converter": "写真から 360° 変換",
@@ -420,6 +429,9 @@ export const shellTranslations: TranslationMessages = {
     "Custom title screen resource pack": "カスタムタイトル画面用リソースパック",
     "Confirming your Waffo payment...": "Waffoのお支払いを確認しています...",
     "Payment received! Your account balance has been refreshed.": "お支払いを確認しました！アカウント残高を更新しました。",
-    "Payment was cancelled. No charges were made.": "お支払いはキャンセルされました。請求は発生していません。"
+    "Your payment is still processing. Refresh shortly to see updated credits.": "お支払いは現在処理中です。まもなく反映されますので少ししてから更新してください。",
+    "Payment was cancelled. No charges were made.": "お支払いはキャンセルされました。請求は発生していません。",
+    "Verify your email to claim {credits} free starter credits and start generating.": "メール認証を完了して初回無料クレジット（{credits}）を受け取り、生成を始めましょう。",
+    "Verify or resend email": "認証または確認メール再送"
   }
 };

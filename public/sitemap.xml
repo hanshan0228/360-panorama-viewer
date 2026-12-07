@@ -4,7 +4,7 @@
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://360panoramaviewer.com/</loc>
-    <lastmod>2026-11-28T16:43:46.622Z</lastmod>
+    <lastmod>2026-12-07T03:06:59.793Z</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/" />
@@ -16,7 +16,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/zh/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/" />
@@ -28,7 +28,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/es/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/" />
@@ -40,7 +40,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/de/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/" />
@@ -52,7 +52,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/ja/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/" />
@@ -76,7 +76,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/zh/360-panorama-viewer/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/360-panorama-viewer/" />
@@ -88,7 +88,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/es/360-panorama-viewer/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/360-panorama-viewer/" />
@@ -100,7 +100,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/de/360-panorama-viewer/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/360-panorama-viewer/" />
@@ -112,7 +112,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/ja/360-panorama-viewer/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/360-panorama-viewer/" />
@@ -136,7 +136,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/zh/photo-to-globe/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/photo-to-globe/" />
@@ -148,7 +148,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/es/photo-to-globe/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/photo-to-globe/" />
@@ -160,7 +160,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/de/photo-to-globe/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/photo-to-globe/" />
@@ -172,7 +172,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/ja/photo-to-globe/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/photo-to-globe/" />
@@ -202,7 +202,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/zh/cubemap-generator/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/cubemap-generator/" />
@@ -214,7 +214,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/es/cubemap-generator/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/cubemap-generator/" />
@@ -226,7 +226,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/de/cubemap-generator/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/cubemap-generator/" />
@@ -238,7 +238,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/ja/cubemap-generator/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/cubemap-generator/" />
@@ -262,7 +262,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/zh/photo-to-360-converter/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/photo-to-360-converter/" />
@@ -274,7 +274,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/es/photo-to-360-converter/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/photo-to-360-converter/" />
@@ -286,7 +286,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/de/photo-to-360-converter/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/photo-to-360-converter/" />
@@ -298,7 +298,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/ja/photo-to-360-converter/</loc>
-    <lastmod>2026-12-04T02:47:19.188Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/photo-to-360-converter/" />
@@ -328,9 +328,63 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/ai-hdri-generator/</loc>
-    <lastmod>2026-11-28T16:43:46.622Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/ai-hdri-generator/" />
+  </url>
+  <url>
+    <loc>https://360panoramaviewer.com/zh/ai-hdri-generator/</loc>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/ai-hdri-generator/" />
+  </url>
+  <url>
+    <loc>https://360panoramaviewer.com/es/ai-hdri-generator/</loc>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/ai-hdri-generator/" />
+  </url>
+  <url>
+    <loc>https://360panoramaviewer.com/de/ai-hdri-generator/</loc>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/ai-hdri-generator/" />
+  </url>
+  <url>
+    <loc>https://360panoramaviewer.com/ja/ai-hdri-generator/</loc>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/ai-hdri-generator/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/ai-hdri-generator/" />
   </url>
   <url>
     <loc>https://360panoramaviewer.com/skybox-generator/</loc>
@@ -346,9 +400,63 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/360-photo-to-video/</loc>
-    <lastmod>2026-11-28T16:43:46.622Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/360-photo-to-video/" />
+  </url>
+  <url>
+    <loc>https://360panoramaviewer.com/zh/360-photo-to-video/</loc>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/360-photo-to-video/" />
+  </url>
+  <url>
+    <loc>https://360panoramaviewer.com/es/360-photo-to-video/</loc>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/360-photo-to-video/" />
+  </url>
+  <url>
+    <loc>https://360panoramaviewer.com/de/360-photo-to-video/</loc>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/360-photo-to-video/" />
+  </url>
+  <url>
+    <loc>https://360panoramaviewer.com/ja/360-photo-to-video/</loc>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/360-photo-to-video/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/360-photo-to-video/" />
   </url>
   <url>
     <loc>https://360panoramaviewer.com/cubemap-to-equirectangular/</loc>
@@ -358,9 +466,63 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/360-metadata-injector/</loc>
-    <lastmod>2026-11-28T16:43:46.622Z</lastmod>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/360-metadata-injector/" />
+  </url>
+  <url>
+    <loc>https://360panoramaviewer.com/zh/360-metadata-injector/</loc>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/360-metadata-injector/" />
+  </url>
+  <url>
+    <loc>https://360panoramaviewer.com/es/360-metadata-injector/</loc>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/360-metadata-injector/" />
+  </url>
+  <url>
+    <loc>https://360panoramaviewer.com/de/360-metadata-injector/</loc>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/360-metadata-injector/" />
+  </url>
+  <url>
+    <loc>https://360panoramaviewer.com/ja/360-metadata-injector/</loc>
+    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/360-metadata-injector/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/360-metadata-injector/" />
   </url>
   <url>
     <loc>https://360panoramaviewer.com/hdri-viewer/</loc>
@@ -406,13 +568,13 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/blog/facebook-360-photo-not-working/</loc>
-    <lastmod>2026-10-19</lastmod>
+    <lastmod>2026-10-31</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://360panoramaviewer.com/blog/equirectangular-projection-explained/</loc>
-    <lastmod>2026-10-19</lastmod>
+    <lastmod>2026-11-15</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
@@ -466,7 +628,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/blog/panorama-to-skybox-threejs-unity/</loc>
-    <lastmod>2026-10-22</lastmod>
+    <lastmod>2026-10-31</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>

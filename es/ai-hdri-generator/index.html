@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/blog/blog.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Generador HDRI con IA — Mapas de Entorno 360° para Blender y Unreal</title>
+    <meta name="title" content="Generador HDRI con IA — Mapas de Entorno 360° para Blender y Unreal" />
+    <meta name="description" content="Genera panoramas 360° con IA y expórtalos como Radiance .HDR para Blender, Unreal Engine y Unity. Requiere créditos; las imágenes base de 8 bits conservan su rango dinámico original." />
+    <meta name="keywords" content="generador hdri ia, hdri para blender, mapa entorno 360, skybox unreal engine, radiance hdr" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://360panoramaviewer.com/es/ai-hdri-generator/" />
+    <meta name="theme-color" content="#040c1a" />
+    <link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/ai-hdri-generator/" />
+    <link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/ai-hdri-generator/" />
+    <link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/ai-hdri-generator/" />
+    <link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/ai-hdri-generator/" />
+    <link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/ai-hdri-generator/" />
+    <link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/ai-hdri-generator/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:site_name" content="360 Panorama Viewer" />
+    <meta property="og:url" content="https://360panoramaviewer.com/es/ai-hdri-generator/" />
+    <meta property="og:title" content="Generador HDRI con IA — Mapas de Entorno 360° para Blender y Unreal" />
+    <meta property="og:description" content="Genera panoramas 360° con IA y expórtalos como Radiance .HDR para Blender, Unreal Engine y Unity. Requiere créditos; las imágenes base de 8 bits conservan su rango dinámico original." />
+    <meta property="og:image" content="https://360panoramaviewer.com/og-preview.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://360panoramaviewer.com/es/ai-hdri-generator/" />
+    <meta name="twitter:title" content="Generador HDRI con IA — Mapas de Entorno 360° para Blender y Unreal" />
+    <meta name="twitter:description" content="Genera panoramas 360° con IA y expórtalos como Radiance .HDR para Blender, Unreal Engine y Unity. Requiere créditos; las imágenes base de 8 bits conservan su rango dinámico original." />
+    <meta name="twitter:image" content="https://360panoramaviewer.com/og-preview.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","@id":"https://360panoramaviewer.com/es/ai-hdri-generator/#software","name":"Generador HDRI con IA — Mapas de Entorno 360° para Blender y Unreal","description":"Genera panoramas 360° con IA y expórtalos como Radiance .HDR para Blender, Unreal Engine y Unity. Requiere créditos; las imágenes base de 8 bits conservan su rango dinámico original.","applicationCategory":"MultimediaApplication","operatingSystem":"Web Browser","url":"https://360panoramaviewer.com/es/ai-hdri-generator/","inLanguage":"es"},{"@type":"FAQPage","@id":"https://360panoramaviewer.com/es/ai-hdri-generator/#faq","inLanguage":"es","mainEntity":[{"@type":"Question","name":"¿El archivo .HDR tiene rango dinámico real de 32 bits?","acceptedAnswer":{"@type":"Answer","text":"No. Las salidas de IA son imágenes de 8 bits; exportar a .HDR conserva su rango dinámico original sin reconstruir luminancia real."}},{"@type":"Question","name":"¿Es gratuito generar HDRI con IA?","acceptedAnswer":{"@type":"Answer","text":"La generación con IA requiere créditos de cuenta; la visualización y exportación local son gratuitas."}}]}]}</script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Ir al contenido</a>
+    <header class="topbar">
+      <div class="wrap">
+        <a class="brand" href="/es/" lang="en">360 Panorama Viewer</a>
+        <nav aria-label="Idiomas">
+          <a href="/ai-hdri-generator/" lang="en" hreflang="en">English</a>
+          <a href="/zh/ai-hdri-generator/" lang="zh" hreflang="zh">简体中文</a>
+          <a href="/es/ai-hdri-generator/" lang="es" hreflang="es" aria-current="page">Español</a>
+          <a href="/de/ai-hdri-generator/" lang="de" hreflang="de">Deutsch</a>
+          <a href="/ja/ai-hdri-generator/" lang="ja" hreflang="ja">日本語</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap" id="content">
+      <h1>Generador de HDRI 360° con IA</h1>
+      <p>Crea mapas de entorno 2:1 con IA y expórtalos en Radiance .HDR para Blender, Unreal y Unity (fuentes de 8 bits mantienen su rango original).</p>
+      <div class="cta">
+        <p>La interfaz principal está disponible en español. Algunas funciones especializadas y explicaciones siguen en inglés.</p>
+        <a class="button" href="/ai-hdri-generator/?lang=es" hreflang="es" rel="nofollow">Abrir herramienta en español</a>
+      </div>
+      <p class="callout">La generación con IA requiere créditos; la prueba depende de la disponibilidad. El visor y el corte local son gratuitos.</p>
+      <section aria-labelledby="section-0">
+        <h2 id="section-0">Cómo se genera un mapa de entorno HDRI con IA</h2>
+        <p>Describe la iluminación, el clima, la hora del día o el espacio y el servicio de IA genera un panorama equirrectangular 2:1 que puedes exportar como Radiance .HDR para Blender, Unreal Engine y Unity.</p>
+        <p>La generación con IA consume créditos de cuenta (los fallos liberan los créditos reservados); la exportación y el visor local no tienen coste adicional.</p>
+
+      </section>
+      <section aria-labelledby="section-1">
+        <h2 id="section-1">Flujos 3D compatibles</h2>
+        <p>Útil para prototipar iluminación conceptual, reflejos de materiales, cielos exteriores y fondos de ambiente.</p>
+        <ul>
+          <li>Environment Texture en Blender (Cycles y Eevee)</li>
+          <li>Fondos esféricos y reflejos rápidos en Unreal Engine</li>
+          <li>Mapas de entorno 2:1 o caras de cubemap en Unity</li>
+          <li>Pruebas rápidas de atmósfera por hora del día</li>
+        </ul>
+      </section>
+      <section aria-labelledby="section-2">
+        <h2 id="section-2">Limitación importante</h2>
+        <p>Las imágenes generadas por IA parten de 8 bits: al exportar a .HDR conservan su rango dinámico original y no crean luminancia física de 32 bits. Para iluminación física calibrada, usa un HDRI capturado con bracketing real.</p>
+
+      </section>
+      <section aria-labelledby="faq">
+        <h2 id="faq">Preguntas frecuentes</h2>
+        <h3>¿El archivo .HDR tiene rango dinámico real de 32 bits?</h3><p>No. Las salidas de IA son imágenes de 8 bits; exportar a .HDR conserva su rango dinámico original sin reconstruir luminancia real.</p>
+        <h3>¿Es gratuito generar HDRI con IA?</h3><p>La generación con IA requiere créditos de cuenta; la visualización y exportación local son gratuitas.</p>
+      </section>
+      <section aria-labelledby="tools">
+        <h2 id="tools">Herramientas relacionadas</h2>
+        <div class="grid">
+          <a class="card" href="/es/"><strong>Generador de Panoramas 360° con IA y Estudio VR</strong><span>Crea panoramas 360° equirrectangulares 2:1, cubemaps y skyboxes de realidad virtual con IA a partir de texto o fotos; incluye visor WebGL local gratuito.</span></a>
+          <a class="card" href="/es/360-panorama-viewer/"><strong>Visor de Panoramas 360° Online Gratis</strong><span>Gira y navega por fotos panorámicas esféricas 360 al instante en tu navegador. 100% privado y seguro.</span></a>
+          <a class="card" href="/es/photo-to-globe/"><strong>Map to Globe: De Mapa 2D a Globo 3D Giratorio</strong><span>Convierte mapas de mundos fantásticos y texturas en esferas 3D interactivas con WebGL en tiempo real.</span></a>
+          <a class="card" href="/es/cubemap-generator/"><strong>Generador de Cubemaps: Panorama 360 a 6 Caras</strong><span>Convierte un panorama 2:1 en seis PNG de 256, 512 o 1024 píxeles por cara. Descarga el ZIP sin subir archivos ni iniciar sesión.</span></a>
+          <a class="card" href="/es/photo-to-360-converter/"><strong>Conversor de Foto a Panorama 360° con IA</strong><span>Convierte fotos 2D estándar en experiencias inmersivas 360° listas para visores VR y redes sociales.</span></a>
+          <a class="card" href="/es/360-photo-to-video/"><strong>Generador de Foto 360° a Vídeo</strong><span>Convierte cualquier panorama 2:1 en un clip rotatorio fluido directamente en el navegador, sin subir tus archivos.</span></a>
+          <a class="card" href="/es/360-metadata-injector/"><strong>Inyector de Metadatos para Fotos 360°</strong><span>Añade etiquetas Google PhotoSphere XMP (GPano) y EXIF en el navegador para que Facebook y Street View reconozcan tu panorama.</span></a>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <nav aria-label="Todas las herramientas">
+        <a href="/es/">Inicio</a>
+        <a href="/pricing/">Precios y créditos</a>
+        <a href="/blog/">Guías y soluciones</a>
+        <a href="/showcase/">Galería</a>
+        <a href="/developers/">Insertar y API</a>
+        <a href="/about/">Acerca de</a>
+      </nav>
+    </footer>
+  </body>
+</html>

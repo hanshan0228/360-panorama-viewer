@@ -168,13 +168,13 @@ export async function handleWorksRequest({ request, db, storage }) {
       // stored data, but larger libraries should use a transactional usage ledger.
       // This checks headers only, not full image decoding; clients need an image-error placeholder.
       const result = await db.prepare(`UPDATE panorama_works SET thumbnail = ?
-        WHERE id = ? AND owner_id = ? AND ready = 1 AND deleted_at IS NULL AND thumbnail IS NULL
+        WHERE id = ? AND owner_id = ? AND ready = 1 AND deleted_at IS NULL AND (thumbnail IS NULL OR thumbnail = '')
         AND (SELECT COALESCE(SUM(length(CAST(thumbnail AS BLOB))), 0) FROM panorama_works) + ? <= ?`)
         .bind(thumbnail, id, user.id, thumbnail.length, THUMBNAIL_STORAGE_LIMIT).run();
       if (result.meta.changes) return json({ success: true });
       const current = await db.prepare('SELECT thumbnail FROM panorama_works WHERE id = ? AND owner_id = ? AND ready = 1 AND deleted_at IS NULL').bind(id, user.id).first();
       if (!current) return json({ error: 'Work not found' }, 404);
-      return json({ error: current.thumbnail !== null ? 'Thumbnail already exists.' : 'Thumbnail storage limit reached.' }, 409);
+      return json({ error: current.thumbnail ? 'Thumbnail already exists.' : 'Thumbnail storage limit reached.' }, 409);
     } catch (error) {
       if (error instanceof SyntaxError || error instanceof TypeError || error?.name === 'InvalidCharacterError') return json({ error: 'Invalid thumbnail request.' }, 400);
       console.error('[private-library] thumbnail save failed');
@@ -202,7 +202,11 @@ export async function handleWorksRequest({ request, db, storage }) {
   if (request.method === 'POST' && !asset) {
     if (Number(request.headers.get('Content-Length')) > 128) return json({ error: 'Invalid request' }, 400);
     // No bodies are needed: this route only deletes the owner's cloud original.
-    await db.prepare('UPDATE panorama_works SET deleted_at = ?, thumbnail = NULL WHERE id = ? AND owner_id = ?').bind(Date.now(), id, user.id).run();
+    try {
+      await db.prepare('UPDATE panorama_works SET deleted_at = ?, thumbnail = NULL WHERE id = ? AND owner_id = ?').bind(Date.now(), id, user.id).run();
+    } catch {
+      await db.prepare("UPDATE panorama_works SET deleted_at = ?, thumbnail = '' WHERE id = ? AND owner_id = ?").bind(Date.now(), id, user.id).run();
+    }
     await cleanupDeletedWork(db, storage, work);
     return json({ success: true });
   }

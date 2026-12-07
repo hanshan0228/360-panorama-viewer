@@ -3,45 +3,60 @@ User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /api/
-# Public share pages are crawlable; the JSON and image endpoints behind them are not.
+# Public share pages and their listed images are crawlable; private shares stay noindex.
 Allow: /s/
+Allow: /api/shares/*/image
+Allow: /api/shares/*/thumbnail
 
 # Explicit AI search & answer engine crawlers
 User-agent: OAI-SearchBot
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Allow: /api/shares/*/image
+Allow: /api/shares/*/thumbnail
 
 User-agent: ChatGPT-User
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Allow: /api/shares/*/image
+Allow: /api/shares/*/thumbnail
 
 User-agent: GPTBot
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Allow: /api/shares/*/image
+Allow: /api/shares/*/thumbnail
 
 User-agent: PerplexityBot
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Allow: /api/shares/*/image
+Allow: /api/shares/*/thumbnail
 
 User-agent: ClaudeBot
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Allow: /api/shares/*/image
+Allow: /api/shares/*/thumbnail
 
 User-agent: Google-Extended
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Allow: /api/shares/*/image
+Allow: /api/shares/*/thumbnail
 
 User-agent: Applebot-Extended
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Allow: /api/shares/*/image
+Allow: /api/shares/*/thumbnail
 
 # Sitemap declaration
 Sitemap: https://360panoramaviewer.com/sitemap.xml
-Host: https://360panoramaviewer.com

@@ -1,5 +1,8 @@
 /*
   Content-Security-Policy: font-src 'self'; object-src 'none'; base-uri 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
 
 # Hashed build output never changes, so browsers can skip revalidation.
 /assets/*

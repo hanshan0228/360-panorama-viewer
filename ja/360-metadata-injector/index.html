@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/blog/blog.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>360°メタデータ注入ツール — Facebook・Googleストリートビュー対応</title>
+    <meta name="title" content="360°メタデータ注入ツール — Facebook・Googleストリートビュー対応" />
+    <meta name="description" content="ブラウザ上で360度パノラマ写真にGoogle PhotoSphere XMP（GPano）とEXIFメタデータを書き込み。Facebook等で平面表示になる問題を解決します。" />
+    <meta name="keywords" content="360度メタデータ, PhotoSphere XMP, GPano書き込み, Facebook 360度 認識しない, EXIF 360" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://360panoramaviewer.com/ja/360-metadata-injector/" />
+    <meta name="theme-color" content="#040c1a" />
+    <link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/360-metadata-injector/" />
+    <link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/360-metadata-injector/" />
+    <link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/360-metadata-injector/" />
+    <link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/360-metadata-injector/" />
+    <link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/360-metadata-injector/" />
+    <link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/360-metadata-injector/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta property="og:site_name" content="360 Panorama Viewer" />
+    <meta property="og:url" content="https://360panoramaviewer.com/ja/360-metadata-injector/" />
+    <meta property="og:title" content="360°メタデータ注入ツール — Facebook・Googleストリートビュー対応" />
+    <meta property="og:description" content="ブラウザ上で360度パノラマ写真にGoogle PhotoSphere XMP（GPano）とEXIFメタデータを書き込み。Facebook等で平面表示になる問題を解決します。" />
+    <meta property="og:image" content="https://360panoramaviewer.com/og-preview.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://360panoramaviewer.com/ja/360-metadata-injector/" />
+    <meta name="twitter:title" content="360°メタデータ注入ツール — Facebook・Googleストリートビュー対応" />
+    <meta name="twitter:description" content="ブラウザ上で360度パノラマ写真にGoogle PhotoSphere XMP（GPano）とEXIFメタデータを書き込み。Facebook等で平面表示になる問題を解決します。" />
+    <meta name="twitter:image" content="https://360panoramaviewer.com/og-preview.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","@id":"https://360panoramaviewer.com/ja/360-metadata-injector/#software","name":"360°メタデータ注入ツール — Facebook・Googleストリートビュー対応","description":"ブラウザ上で360度パノラマ写真にGoogle PhotoSphere XMP（GPano）とEXIFメタデータを書き込み。Facebook等で平面表示になる問題を解決します。","applicationCategory":"MultimediaApplication","operatingSystem":"Web Browser","url":"https://360panoramaviewer.com/ja/360-metadata-injector/","inLanguage":"ja","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"FAQPage","@id":"https://360panoramaviewer.com/ja/360-metadata-injector/#faq","inLanguage":"ja","mainEntity":[{"@type":"Question","name":"なぜ360度写真が普通の平面写真として表示されるのですか？","acceptedAnswer":{"@type":"Answer","text":"編集やAI生成の過程でGPano XMPメタデータが欠落すると、プラットフォーム側が球面パノラマと判定できません。"}},{"@type":"Question","name":"写真はサーバーに送信されますか？","acceptedAnswer":{"@type":"Answer","text":"いいえ。メタデータの書き込みはすべてブラウザ内でローカル処理されます。"}}]}]}</script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">本文へ</a>
+    <header class="topbar">
+      <div class="wrap">
+        <a class="brand" href="/ja/" lang="en">360 Panorama Viewer</a>
+        <nav aria-label="言語">
+          <a href="/360-metadata-injector/" lang="en" hreflang="en">English</a>
+          <a href="/zh/360-metadata-injector/" lang="zh" hreflang="zh">简体中文</a>
+          <a href="/es/360-metadata-injector/" lang="es" hreflang="es">Español</a>
+          <a href="/de/360-metadata-injector/" lang="de" hreflang="de">Deutsch</a>
+          <a href="/ja/360-metadata-injector/" lang="ja" hreflang="ja" aria-current="page">日本語</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap" id="content">
+      <h1>無料 360° メタデータ注入ツール</h1>
+      <p>アップロード不要で2:1パノラマにGoogle PhotoSphere XMP（GPano）タグを埋め込み、Facebookやストリートビューで360度表示にします。</p>
+      <div class="cta">
+        <p>主要な操作画面は日本語に対応しています。一部の専門機能や説明は引き続き英語です。</p>
+        <a class="button" href="/360-metadata-injector/?lang=ja" hreflang="ja" rel="nofollow">ツールを開く（日本語の画面）</a>
+      </div>
+
+      <section aria-labelledby="section-0">
+        <h2 id="section-0">360°メタデータ注入の仕組み</h2>
+        <p>FacebookやGoogleストリートビューは画像の縦横比だけでは360°写真と判定できず、Google PhotoSphere XMP（GPano）およびEXIFタグを必要とします。</p>
+        <p>このツールはブラウザ内で標準のGPano XMPデータを画像ファイルへ直接書き込みます。写真は一切アップロードされません。</p>
+
+      </section>
+      <section aria-labelledby="section-1">
+        <h2 id="section-1">解決できること</h2>
+        <p>AI生成や画像編集ソフトでの書き出し後にメタデータが消え、普通の平面写真として扱われてしまう2:1パノラマを修復できます。</p>
+        <ul>
+          <li>Facebookで360度写真として認識されない不具合を修正</li>
+          <li>Googleストリートビュー向けにProjectionType=equirectangularを付与</li>
+          <li>Photoshop等での編集で失われたXMPタグを復元</li>
+          <li>完全ローカル処理で安全なJPEG出力</li>
+        </ul>
+      </section>
+      <section aria-labelledby="section-2">
+        <h2 id="section-2">注意点</h2>
+        <p>正しく球面表示させるには2:1比率の画像が必要です。タグを削除するSNS圧縮や再保存アプリを通さず、書き出したJPEGをそのままアップロードしてください。</p>
+
+      </section>
+      <section aria-labelledby="faq">
+        <h2 id="faq">よくある質問</h2>
+        <h3>なぜ360度写真が普通の平面写真として表示されるのですか？</h3><p>編集やAI生成の過程でGPano XMPメタデータが欠落すると、プラットフォーム側が球面パノラマと判定できません。</p>
+        <h3>写真はサーバーに送信されますか？</h3><p>いいえ。メタデータの書き込みはすべてブラウザ内でローカル処理されます。</p>
+      </section>
+      <section aria-labelledby="tools">
+        <h2 id="tools">関連ツール</h2>
+        <div class="grid">
+          <a class="card" href="/ja/"><strong>AI 360° パノラマ生成器＆VRスタジオ</strong><span>テキストの指示や参照写真からAIでシームレスな2:1正距円筒360度パノラマやVR空間を生成。ローカルWebGLビューアーも完備。</span></a>
+          <a class="card" href="/ja/360-panorama-viewer/"><strong>無料オンライン 360° パノラマビューアー</strong><span>アップロード不要。ブラウザ内で直接360度パノラマ写真を回転・拡大・探索できます。</span></a>
+          <a class="card" href="/ja/photo-to-globe/"><strong>Map to Globe: 2D地図から3D回転球体へ</strong><span>ファンタジー世界の地図やパノラマ写真を、ブラウザ上で瞬時に3D地球儀として立体化・回転表示。</span></a>
+          <a class="card" href="/ja/cubemap-generator/"><strong>キューブマップ生成器：360°パノラマを6面に分割</strong><span>完全な2:1パノラマを各面256・512・1024ピクセルの6枚のPNGに変換します。アップロードやログインなしでZIPを保存できます。</span></a>
+          <a class="card" href="/ja/photo-to-360-converter/"><strong>写真から 360° パノラマ変換 AI</strong><span>参照写真をAIサービスに送信して、新しい360度パノラマを生成します。生成された細部は実際の場面と異なる場合があります。</span></a>
+          <a class="card" href="/ja/360-photo-to-video/"><strong>360° パノラマ動画ジェネレーター</strong><span>2:1パノラマ写真をブラウザ上で滑らかな回転動画に変換します。アップロードやログインは不要です。</span></a>
+          <a class="card" href="/ja/ai-hdri-generator/"><strong>AI HDRIジェネレーター：360°環境マップ</strong><span>AIでシームレスな2:1パノラマを生成し、Blender・Unreal Engine・Unity向けにRadiance .HDRを書き出せます。</span></a>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <nav aria-label="すべてのツール">
+        <a href="/ja/">ホーム</a>
+        <a href="/pricing/">料金とクレジット</a>
+        <a href="/blog/">ガイドと修正</a>
+        <a href="/showcase/">作品ギャラリー</a>
+        <a href="/developers/">埋め込みとAPI</a>
+        <a href="/about/">概要</a>
+      </nav>
+    </footer>
+  </body>
+</html>

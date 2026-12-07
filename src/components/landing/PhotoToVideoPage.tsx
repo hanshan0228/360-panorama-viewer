@@ -38,10 +38,15 @@ export function PhotoToVideoPage({ showcaseMode: isProductMode = false, onLaunch
   const videoDownloadUrl = videoResult?.source === activePanoUrl && videoResult.aspectRatio === aspectRatio &&
     videoResult.duration === duration && videoResult.tilt === tilt ? videoResult.url : null;
   const mountedRef = useRef(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    return () => {
+      mountedRef.current = false;
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -78,6 +83,9 @@ export function PhotoToVideoPage({ showcaseMode: isProductMode = false, onLaunch
       height = 1080;
     }
 
+    abortControllerRef.current?.abort();
+    const abortController = new AbortController();
+    abortControllerRef.current = abortController;
     try {
       const options: VideoRecordOptions = {
         durationSeconds: duration,
@@ -87,10 +95,11 @@ export function PhotoToVideoPage({ showcaseMode: isProductMode = false, onLaunch
         rotationRounds: 1,
         tiltDeg: tilt ? 6 : 0,
         onProgress: (pct) => setProgress(pct),
+        signal: abortController.signal,
       };
 
       const blob = await renderPanoramaToVideoBlob(activePanoUrl, options);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || abortController.signal.aborted) return;
       const url = URL.createObjectURL(blob);
       setVideoResult({ source: activePanoUrl, aspectRatio, duration, tilt, url, type: blob.type || '' });
 
@@ -99,10 +108,15 @@ export function PhotoToVideoPage({ showcaseMode: isProductMode = false, onLaunch
         spread: 60,
         origin: { y: 0.7 },
       });
-    } catch {
-      alert(t('Video export failed. Please verify browser MediaRecorder support.'));
+    } catch (error) {
+      if (!abortController.signal.aborted && (error as { name?: string })?.name !== 'AbortError') {
+        alert(t('Video export failed. Please verify browser MediaRecorder support.'));
+      }
     } finally {
-      setIsRecording(false);
+      if (abortControllerRef.current === abortController) {
+        abortControllerRef.current = null;
+        setIsRecording(false);
+      }
     }
   };
 
@@ -426,6 +440,8 @@ export function PhotoToVideoPage({ showcaseMode: isProductMode = false, onLaunch
               >
                 <button
                   type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={`video-faq-${idx}`}
                   onClick={() => setActiveFaq(isOpen ? null : idx)}
                   className="w-full py-4 px-5 text-left flex items-center justify-between gap-4 font-semibold text-sm text-white hover:text-cyan-300 cursor-pointer transition-colors"
                 >
@@ -436,11 +452,9 @@ export function PhotoToVideoPage({ showcaseMode: isProductMode = false, onLaunch
                     }`}
                   />
                 </button>
-                {isOpen && (
-                  <div className="px-5 pb-4 text-xs text-cyan-100/80 leading-relaxed border-t border-cyan-500/15 pt-3">
-                    {t(faq.a)}
-                  </div>
-                )}
+                <div id={`video-faq-${idx}`} hidden={!isOpen} className="px-5 pb-4 text-xs text-cyan-100/80 leading-relaxed border-t border-cyan-500/15 pt-3">
+                  {t(faq.a)}
+                </div>
               </div>
             );
           })}

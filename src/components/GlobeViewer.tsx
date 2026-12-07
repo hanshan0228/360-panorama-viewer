@@ -2,7 +2,7 @@ import { useTranslation } from '../utils/i18n';
 import { landingMessages } from '../utils/landingTranslations';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { RotateCw, Sun, Pause, Play, Maximize, Minimize, ZoomIn, ZoomOut, Download, Grid } from 'lucide-react';
+import { RotateCw, Sun, Moon, Compass, Pause, Play, Maximize, Minimize, ZoomIn, ZoomOut, Download, Grid, Video, Square } from 'lucide-react';
 
 interface GlobeViewerProps {
   textureUrl: string;
@@ -18,7 +18,10 @@ export function GlobeViewer({ textureUrl, bumpMapUrl, className = '' }: GlobeVie
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const distanceRef = useRef(320);
   const globeMeshRef = useRef<THREE.Mesh | null>(null);
+  const tiltGroupRef = useRef<THREE.Group | null>(null);
   const graticuleRef = useRef<THREE.Group | null>(null);
+  const ambientLightRef = useRef<THREE.AmbientLight | null>(null);
+  const dirLightRef = useRef<THREE.DirectionalLight | null>(null);
   const animFrameIdRef = useRef<number | null>(null);
 
   const [isRotating, setIsRotating] = useState(true);
@@ -26,9 +29,74 @@ export function GlobeViewer({ textureUrl, bumpMapUrl, className = '' }: GlobeVie
   const [rotationSpeed, setRotationSpeed] = useState(0.005);
   const rotationSpeedRef = useRef(rotationSpeed);
   const [wireframe, setWireframe] = useState(false);
+  const wireframeRef = useRef(wireframe);
+  const materialRef = useRef<THREE.MeshStandardMaterial | null>(null);
   const [showGrid, setShowGrid] = useState(false);
   const showGridRef = useRef(showGrid);
+  const [dayNightMode, setDayNightMode] = useState(false);
+  const dayNightModeRef = useRef(dayNightMode);
+  const [sunAngle, setSunAngle] = useState(35);
+  const sunAngleRef = useRef(sunAngle);
+  const [axialTiltDeg, setAxialTiltDeg] = useState(0);
+  const axialTiltDegRef = useRef(axialTiltDeg);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordError, setRecordError] = useState<string | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recordStreamRef = useRef<MediaStream | null>(null);
+  const recordStopTimerRef = useRef<number | null>(null);
+  const recordingSpinRef = useRef<{ active: boolean; startTime: number; durationMs: number; startY: number } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [webglError, setWebglError] = useState(false);
+
+  const applyLighting = (
+    ambient: THREE.AmbientLight | null,
+    dir: THREE.DirectionalLight | null,
+    dayNight: boolean,
+    angleDeg: number,
+  ) => {
+    if (!ambient || !dir) return;
+    if (!dayNight) {
+      ambient.intensity = 0.9;
+      dir.intensity = 1.4;
+      dir.position.set(200, 150, 250);
+      return;
+    }
+    ambient.intensity = 0.14;
+    dir.intensity = 2.2;
+    const rad = (angleDeg * Math.PI) / 180;
+    dir.position.set(Math.cos(rad) * 320, 80, Math.sin(rad) * 320);
+  };
+
+  const cleanupRecording = (updateState = true) => {
+    if (recordStopTimerRef.current !== null) {
+      clearTimeout(recordStopTimerRef.current);
+      recordStopTimerRef.current = null;
+    }
+    recordingSpinRef.current = null;
+    if (recordStreamRef.current) {
+      for (const track of recordStreamRef.current.getTracks()) track.stop();
+      recordStreamRef.current = null;
+    }
+    if (sceneRef.current) sceneRef.current.background = null;
+    recorderRef.current = null;
+    if (updateState) setIsRecording(false);
+  };
+
+  useEffect(() => {
+    wireframeRef.current = wireframe;
+    if (materialRef.current) {
+      materialRef.current.wireframe = wireframe;
+    }
+  }, [wireframe]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    const syncFullscreen = () => {
+      setIsFullscreen(Boolean(containerRef.current && document.fullscreenElement === containerRef.current));
+    };
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
 
   useEffect(() => {
     showGridRef.current = showGrid;
@@ -44,6 +112,19 @@ export function GlobeViewer({ textureUrl, bumpMapUrl, className = '' }: GlobeVie
   useEffect(() => {
     rotationSpeedRef.current = rotationSpeed;
   }, [rotationSpeed]);
+
+  useEffect(() => {
+    dayNightModeRef.current = dayNightMode;
+    sunAngleRef.current = sunAngle;
+    applyLighting(ambientLightRef.current, dirLightRef.current, dayNightMode, sunAngle);
+  }, [dayNightMode, sunAngle]);
+
+  useEffect(() => {
+    axialTiltDegRef.current = axialTiltDeg;
+    if (tiltGroupRef.current) {
+      tiltGroupRef.current.rotation.z = -(axialTiltDeg * Math.PI) / 180;
+    }
+  }, [axialTiltDeg]);
 
   // Drag interaction
   const isDraggingRef = useRef(false);
@@ -68,7 +149,14 @@ export function GlobeViewer({ textureUrl, bumpMapUrl, className = '' }: GlobeVie
     camera.position.set(0, 0, distanceRef.current);
     cameraRef.current = camera;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    } catch {
+      setWebglError(true);
+      return;
+    }
+    setWebglError(false);
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.appendChild(renderer.domElement);
@@ -77,10 +165,12 @@ export function GlobeViewer({ textureUrl, bumpMapUrl, className = '' }: GlobeVie
     // Lights
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
     scene.add(ambientLight);
+    ambientLightRef.current = ambientLight;
 
     const dirLight = new THREE.DirectionalLight(0xffffff, 1.4);
-    dirLight.position.set(200, 150, 250);
     scene.add(dirLight);
+    dirLightRef.current = dirLight;
+    applyLighting(ambientLight, dirLight, dayNightModeRef.current, sunAngleRef.current);
 
     // Globe Geometry & Texture
     const geometry = new THREE.SphereGeometry(100, 64, 48);
@@ -95,11 +185,16 @@ export function GlobeViewer({ textureUrl, bumpMapUrl, className = '' }: GlobeVie
       bumpScale: bumpTexture ? 4.5 : 0,
       roughness: 0.6,
       metalness: 0.1,
-      wireframe: wireframe,
+      wireframe: wireframeRef.current,
     });
+    materialRef.current = material;
 
     const globe = new THREE.Mesh(geometry, material);
-    scene.add(globe);
+    const tiltGroup = new THREE.Group();
+    tiltGroup.rotation.z = -(axialTiltDegRef.current * Math.PI) / 180;
+    tiltGroup.add(globe);
+    scene.add(tiltGroup);
+    tiltGroupRef.current = tiltGroup;
     globeMeshRef.current = globe;
 
     // Latitude / Longitude Graticule Overlay
@@ -161,8 +256,13 @@ export function GlobeViewer({ textureUrl, bumpMapUrl, className = '' }: GlobeVie
     // Render Loop
     const animate = () => {
       animFrameIdRef.current = requestAnimationFrame(animate);
+      if (container.clientWidth < 1 || container.clientHeight < 1) return;
 
-      if (isRotatingRef.current && !isDraggingRef.current) {
+      const spin = recordingSpinRef.current;
+      if (spin?.active) {
+        const progress = Math.min(1, (performance.now() - spin.startTime) / spin.durationMs);
+        globe.rotation.y = spin.startY + progress * Math.PI * 2;
+      } else if (isRotatingRef.current && !isDraggingRef.current) {
         globe.rotation.y += rotationSpeedRef.current;
       }
 
@@ -173,9 +273,12 @@ export function GlobeViewer({ textureUrl, bumpMapUrl, className = '' }: GlobeVie
 
     const handleResize = () => {
       if (!container || !renderer || !camera) return;
-      camera.aspect = container.clientWidth / container.clientHeight;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w < 1 || h < 1) return;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setSize(w, h);
     };
 
     const resizeObserver = new ResizeObserver(handleResize);
@@ -189,6 +292,13 @@ export function GlobeViewer({ textureUrl, bumpMapUrl, className = '' }: GlobeVie
     container.addEventListener('wheel', handleWheel, { passive: false });
 
     return () => {
+      if (recorderRef.current) {
+        recorderRef.current.onstop = recorderRef.current.onerror = recorderRef.current.ondataavailable = null;
+        if (recorderRef.current.state !== 'inactive') {
+          try { recorderRef.current.stop(); } catch { /* ignore unmount stop error */ }
+        }
+      }
+      cleanupRecording(false);
       if (animFrameIdRef.current) cancelAnimationFrame(animFrameIdRef.current);
       resizeObserver.disconnect();
       container.removeEventListener('wheel', handleWheel);
@@ -209,13 +319,17 @@ export function GlobeViewer({ textureUrl, bumpMapUrl, className = '' }: GlobeVie
       renderer.forceContextLoss();
       cameraRef.current = null;
       sceneRef.current = null;
+      materialRef.current = null;
+      tiltGroupRef.current = null;
       graticuleRef.current = null;
+      ambientLightRef.current = null;
+      dirLightRef.current = null;
     };
-  }, [textureUrl, bumpMapUrl, wireframe]);
+  }, [textureUrl, bumpMapUrl]);
 
   // Pointer drag controls
   const handlePointerDown = (e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest('button, input')) return;
+    if ((e.target as HTMLElement).closest('button, input, label')) return;
     isDraggingRef.current = true;
     prevMouseXRef.current = e.clientX;
     prevMouseYRef.current = e.clientY;
@@ -250,6 +364,68 @@ export function GlobeViewer({ textureUrl, bumpMapUrl, className = '' }: GlobeVie
     link.click();
   };
 
+  const handleToggleRecordSpin = () => {
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      recorderRef.current.stop();
+      return;
+    }
+    const renderer = rendererRef.current;
+    const scene = sceneRef.current;
+    const globe = globeMeshRef.current;
+    const canvas = renderer?.domElement as (HTMLCanvasElement & { captureStream?: (fps?: number) => MediaStream }) | undefined;
+    if (!renderer || !scene || !globe || typeof MediaRecorder === 'undefined' || !canvas || typeof canvas.captureStream !== 'function') {
+      setRecordError(t("Video recording is not supported in this browser."));
+      return;
+    }
+    setRecordError(null);
+    scene.background = new THREE.Color(0x020617);
+    const mimeType = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
+      .find(type => MediaRecorder.isTypeSupported(type));
+    try {
+      const stream = canvas.captureStream(30);
+      recordStreamRef.current = stream;
+      let recorder: MediaRecorder;
+      try {
+        recorder = mimeType ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 }) : new MediaRecorder(stream);
+      } catch {
+        recorder = new MediaRecorder(stream);
+      }
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data?.size > 0) chunks.push(event.data);
+      };
+      recorder.onerror = () => {
+        cleanupRecording();
+        setRecordError(t("Video recording failed. Please try again."));
+      };
+      recorder.onstop = () => {
+        const finalMime = recorder.mimeType || mimeType || 'video/webm';
+        cleanupRecording();
+        if (chunks.length > 0) {
+          const blob = new Blob(chunks, { type: finalMime });
+          const url = URL.createObjectURL(blob);
+          const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+          const link = document.createElement('a');
+          link.download = `map-to-globe-spin.${ext}`;
+          link.href = url;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+      };
+      const durationMs = 6000;
+      recorderRef.current = recorder;
+      recordingSpinRef.current = { active: true, startTime: performance.now(), durationMs, startY: globe.rotation.y };
+      setIsRecording(true);
+      recorder.start();
+      recordStopTimerRef.current = window.setTimeout(() => {
+        if (recorder.state !== 'inactive') recorder.stop();
+      }, durationMs);
+    } catch {
+      cleanupRecording();
+      setRecordError(t("Video recording failed. Please try again."));
+    }
+  };
+
   const handleToggleFullscreen = () => {
     const container = containerRef.current;
     if (!container) return;
@@ -271,81 +447,168 @@ export function GlobeViewer({ textureUrl, bumpMapUrl, className = '' }: GlobeVie
       onPointerCancel={handlePointerUp}
     >
       {/* Control overlay */}
-      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex flex-wrap justify-center items-center gap-1 sm:gap-2 w-max max-w-[calc(100%_-_1rem)] px-3 py-1.5 bg-slate-900/80 backdrop-blur-md border border-slate-700/60 rounded-2xl sm:rounded-full shadow-2xl z-20 text-xs text-slate-200">
-        <button type="button" onClick={() => zoom(0.85)} aria-label={t("Zoom in on globe")} className="p-2 hover:bg-slate-800 rounded-full"><ZoomIn className="w-3.5 h-3.5" /></button>
-        <button type="button" onClick={() => zoom(1 / 0.85)} aria-label={t("Zoom out of globe")} className="p-2 hover:bg-slate-800 rounded-full"><ZoomOut className="w-3.5 h-3.5" /></button>
-        <button
-          type="button"
-          onClick={() => setIsRotating((p) => !p)}
-          className={`p-2 rounded-full transition-colors ${
-            isRotating ? 'bg-cyan-600 text-white' : 'hover:bg-slate-800 text-slate-300'
-          }`}
-          title={isRotating ? t("Pause planetary rotation") : t("Start planetary rotation")}
-        >
-          {isRotating ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-        </button>
+      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 max-w-[calc(100%_-_1rem)] z-20">
+        {(dayNightMode || axialTiltDeg > 0) && (
+          <div className="flex flex-wrap justify-center items-center gap-3 px-3.5 py-1.5 bg-slate-900/85 backdrop-blur-md border border-slate-700/60 rounded-2xl sm:rounded-full shadow-xl text-xs text-slate-200">
+            {dayNightMode && (
+              <label className="flex items-center gap-2">
+                <Sun className="w-3.5 h-3.5 text-amber-400" />
+                <span>{t("Sun")}</span>
+                <input
+                  type="range"
+                  min="0"
+                  max="360"
+                  step="5"
+                  value={sunAngle}
+                  onChange={(e) => setSunAngle(parseFloat(e.target.value))}
+                  className="w-20 accent-amber-400 cursor-pointer"
+                />
+                <span className="font-mono text-[11px] text-amber-300 w-9">{sunAngle}°</span>
+              </label>
+            )}
+            {axialTiltDeg > 0 && (
+              <label className="flex items-center gap-2">
+                <Compass className="w-3.5 h-3.5 text-indigo-400" />
+                <span>{t("Axial Tilt")}</span>
+                <input
+                  type="range"
+                  min="0"
+                  max="45"
+                  step="0.5"
+                  value={axialTiltDeg}
+                  onChange={(e) => setAxialTiltDeg(parseFloat(e.target.value))}
+                  className="w-20 accent-indigo-400 cursor-pointer"
+                />
+                <span className="font-mono text-[11px] text-indigo-300 w-10">{axialTiltDeg}°</span>
+              </label>
+            )}
+          </div>
+        )}
 
-        <div className="flex items-center gap-1.5 px-2">
-          <RotateCw className="w-3.5 h-3.5 text-slate-400" />
-          <input
-            type="range"
-            min="0.001"
-            max="0.02"
-            step="0.001"
-            value={rotationSpeed}
-            onChange={(e) => setRotationSpeed(parseFloat(e.target.value))}
-            className="w-16 accent-cyan-500 cursor-pointer"
-            title={t("Rotation speed tuning")}
-          />
+        <div className="flex flex-wrap justify-center items-center gap-1 sm:gap-2 w-max max-w-full px-3 py-1.5 bg-slate-900/80 backdrop-blur-md border border-slate-700/60 rounded-2xl sm:rounded-full shadow-2xl text-xs text-slate-200">
+          <button type="button" onClick={() => zoom(0.85)} aria-label={t("Zoom in on globe")} className="p-2 hover:bg-slate-800 rounded-full"><ZoomIn className="w-3.5 h-3.5" /></button>
+          <button type="button" onClick={() => zoom(1 / 0.85)} aria-label={t("Zoom out of globe")} className="p-2 hover:bg-slate-800 rounded-full"><ZoomOut className="w-3.5 h-3.5" /></button>
+          <button
+            type="button"
+            onClick={() => setIsRotating((p) => !p)}
+            className={`p-2 rounded-full transition-colors ${
+              isRotating ? 'bg-cyan-600 text-white' : 'hover:bg-slate-800 text-slate-300'
+            }`}
+            title={isRotating ? t("Pause planetary rotation") : t("Start planetary rotation")}
+          >
+            {isRotating ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+          </button>
+
+          <div className="flex items-center gap-1.5 px-2">
+            <RotateCw className="w-3.5 h-3.5 text-slate-400" />
+            <input
+              type="range"
+              min="0.001"
+              max="0.02"
+              step="0.001"
+              value={rotationSpeed}
+              onChange={(e) => setRotationSpeed(parseFloat(e.target.value))}
+              className="w-16 accent-cyan-500 cursor-pointer"
+              title={t("Rotation speed tuning")}
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setWireframe((p) => !p)}
+            className={`px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1 transition-colors ${
+              wireframe ? 'bg-cyan-400 text-slate-950 font-bold shadow-md shadow-cyan-500/30' : 'hover:bg-slate-800 text-slate-300'
+            }`}
+            title={t("Toggle wireframe / solid material")}
+          >
+            <Sun className="w-3.5 h-3.5" />
+            <span>{wireframe ? t("Solid Surface") : t("Wireframe")}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowGrid((p) => !p)}
+            className={`px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1 transition-colors ${
+              showGrid ? 'bg-cyan-400 text-slate-950 font-bold shadow-md shadow-cyan-500/30' : 'hover:bg-slate-800 text-slate-300'
+            }`}
+            title={t("Toggle latitude / longitude grid")}
+          >
+            <Grid className="w-3.5 h-3.5" />
+            <span>{t("Lat/Lon Grid")}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setDayNightMode((p) => !p)}
+            className={`px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1 transition-colors ${
+              dayNightMode ? 'bg-amber-400 text-slate-950 font-bold shadow-md shadow-amber-500/30' : 'hover:bg-slate-800 text-slate-300'
+            }`}
+            title={t("Toggle day and night sunlight terminator")}
+          >
+            <Moon className="w-3.5 h-3.5" />
+            <span>{t("Day/Night")}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAxialTiltDeg((prev) => (prev > 0 ? 0 : 23.5))}
+            className={`px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1 transition-colors ${
+              axialTiltDeg > 0 ? 'bg-indigo-400 text-slate-950 font-bold shadow-md shadow-indigo-500/30' : 'hover:bg-slate-800 text-slate-300'
+            }`}
+            title={t("Toggle 23.5° Earth axial tilt")}
+          >
+            <Compass className="w-3.5 h-3.5" />
+            <span>{axialTiltDeg > 0 ? `${axialTiltDeg}°` : t("Tilt")}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportPng}
+            className="px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors"
+            title={t("Export transparent PNG snapshot")}
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{t("Export PNG")}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleRecordSpin}
+            className={`px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1 border transition-colors ${
+              isRecording
+                ? 'bg-rose-500/25 text-rose-200 border-rose-400/50 animate-pulse'
+                : 'bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border-violet-500/30'
+            }`}
+            title={isRecording ? t("Stop spin video recording") : t("Record 6-second 360° spinning globe video")}
+          >
+            {isRecording ? <Square className="w-3.5 h-3.5" /> : <Video className="w-3.5 h-3.5" />}
+            <span>{isRecording ? t("Stop") : t("Record Spin")}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleFullscreen}
+            className="p-2 hover:bg-slate-800 rounded-full text-slate-300 hover:text-white transition-colors"
+            title={t("Toggle fullscreen")}
+          >
+            {isFullscreen ? <Minimize className="w-3.5 h-3.5" /> : <Maximize className="w-3.5 h-3.5" />}
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setWireframe((p) => !p)}
-          className={`px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1 transition-colors ${
-            wireframe ? 'bg-cyan-400 text-slate-950 font-bold shadow-md shadow-cyan-500/30' : 'hover:bg-slate-800 text-slate-300'
-          }`}
-          title={t("Toggle wireframe / solid material")}
-        >
-          <Sun className="w-3.5 h-3.5" />
-          <span>{wireframe ? t("Solid Surface") : t("Wireframe")}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setShowGrid((p) => !p)}
-          className={`px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1 transition-colors ${
-            showGrid ? 'bg-cyan-400 text-slate-950 font-bold shadow-md shadow-cyan-500/30' : 'hover:bg-slate-800 text-slate-300'
-          }`}
-          title={t("Toggle latitude / longitude grid")}
-        >
-          <Grid className="w-3.5 h-3.5" />
-          <span>{t("Lat/Lon Grid")}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={handleExportPng}
-          className="px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors"
-          title={t("Export transparent PNG snapshot")}
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>{t("Export PNG")}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={handleToggleFullscreen}
-          className="p-2 hover:bg-slate-800 rounded-full text-slate-300 hover:text-white transition-colors"
-          title={t("Toggle fullscreen")}
-        >
-          {isFullscreen ? <Minimize className="w-3.5 h-3.5" /> : <Maximize className="w-3.5 h-3.5" />}
-        </button>
       </div>
 
       <div className="absolute top-4 left-4 pointer-events-none bg-slate-900/60 backdrop-blur-sm border border-slate-800/80 rounded-lg px-2.5 py-1 text-[11px] text-cyan-400 font-mono">
         {t("3D Orbital Globe")}
       </div>
+      {recordError && (
+        <div role="alert" className="absolute top-4 right-4 z-30 bg-rose-950/90 border border-rose-500/40 text-rose-200 rounded-lg px-3 py-1.5 text-xs">
+          {recordError}
+        </div>
+      )}
+      {webglError && (
+        <div role="alert" className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/90 p-6 text-center text-sm text-cyan-200">
+          {t("WebGL 3D preview is unavailable in this browser.")}
+        </div>
+      )}
     </div>
   );
 }

@@ -36,6 +36,7 @@ import {
   ArrowRightLeft,
   Shuffle,
   Mail,
+  ExternalLink,
 } from 'lucide-react';
 import type {
   ModelEndpointConfig,
@@ -76,6 +77,7 @@ import {
   DEFAULT_MODEL_ENDPOINTS,
 } from '../utils/adminStorage';
 import { testProxyConnection } from '../utils/geminiClient';
+import { renderWorkThumbnailDataUrl } from '../utils/workThumbnail';
 import {
   probeBackendHealth,
   type BackendHealthStatus,
@@ -91,6 +93,13 @@ import {
   adminFetchMarketingStats,
   adminTriggerMarketing,
   fetchPublicBillingConfig,
+  adminFetchUserDetailServer,
+  adminFetchWorksOverviewServer,
+  adminFetchWorkOriginalServer,
+  adminSaveWorkThumbnailServer,
+  adminRevokeShareServer,
+  type AdminUserDetail,
+  type AdminWorksOverview,
 } from '../utils/commercialApi';
 
 export function AdminTab() {
@@ -103,7 +112,7 @@ export function AdminTab() {
 
   // Active sub navigation
   const [activeSubSection, setActiveSubSection] = useState<
-    'models' | 'users' | 'subscriptions' | 'payments' | 'billing' | 'security'
+    'models' | 'users' | 'activity' | 'subscriptions' | 'payments' | 'billing' | 'security'
   >('models');
 
   // Current session user
@@ -256,6 +265,18 @@ export function AdminTab() {
     return () => { active = false; };
   }, [isAuthenticated, isServerMode, activeSubSection]);
 
+  useEffect(() => {
+    if (activeSubSection !== 'activity' || !isAuthenticated) {
+      backfillAbortRef.current?.abort();
+      backfillAbortRef.current = null;
+      setBackfillStatus(null);
+    }
+    return () => {
+      backfillAbortRef.current?.abort();
+      backfillAbortRef.current = null;
+    };
+  }, [activeSubSection, isAuthenticated]);
+
   // Probe server when opening payment section
   const handleOpenPaymentsSection = () => {
     setActiveSubSection('payments');
@@ -272,6 +293,187 @@ export function AdminTab() {
   const showToast = (msg: string) => {
     setSaveSuccessMsg(msg);
     setTimeout(() => setSaveSuccessMsg(null), 2500);
+  };
+
+  // User Detail & Global Works/Activity Inspector State
+  const [userDetailOpen, setUserDetailOpen] = useState(false);
+  const [userDetailLoading, setUserDetailLoading] = useState(false);
+  const [userDetailError, setUserDetailError] = useState<string | null>(null);
+  const [userDetail, setUserDetail] = useState<AdminUserDetail | null>(null);
+  const [userDetailTab, setUserDetailTab] = useState<'timeline' | 'works' | 'shares' | 'orders'>('timeline');
+
+  const [activityOverview, setActivityOverview] = useState<AdminWorksOverview | null>(null);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityQuery, setActivityQuery] = useState('');
+  const [activityView, setActivityView] = useState<'works' | 'shares' | 'reviews'>('works');
+  const [activityOffset, setActivityOffset] = useState(0);
+  const [revokingShareId, setRevokingShareId] = useState<string | null>(null);
+  const [backfillStatus, setBackfillStatus] = useState<{ running: boolean; done: number; total: number } | null>(null);
+  const backfillAbortRef = useRef<AbortController | null>(null);
+  const userDetailReqRef = useRef(0);
+  const activityReqRef = useRef(0);
+
+  const [lightboxWork, setLightboxWork] = useState<{
+    id: string;
+    prompt: string;
+    model: string;
+    resolution: string;
+    width: number;
+    height: number;
+    imageUrl?: string;
+    loading: boolean;
+    error?: string;
+  } | null>(null);
+
+  const formatAdminTimestamp = (value: number | string | null | undefined): string => {
+    if (!value) return '—';
+    const ms = typeof value === 'number' ? (value < 1e12 ? value * 1000 : value) : Date.parse(String(value));
+    if (!Number.isFinite(ms)) return String(value);
+    return new Date(ms).toLocaleString('zh-CN', { hour12: false });
+  };
+
+  const toEpochMs = (value: number | string | null | undefined): number => {
+    if (!value) return 0;
+    if (typeof value === 'number') return value < 1e12 ? value * 1000 : value;
+    const parsed = Date.parse(String(value));
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+
+  const handleOpenUserDetail = async (userId: string, preserveTab = false) => {
+    const reqId = ++userDetailReqRef.current;
+    setUserDetailOpen(true);
+    setUserDetailLoading(true);
+    setUserDetailError(null);
+    if (!preserveTab) setUserDetailTab('timeline');
+    const detail = await adminFetchUserDetailServer(userId);
+    if (reqId !== userDetailReqRef.current) return;
+    setUserDetailLoading(false);
+    if (!detail) {
+      setUserDetail(null);
+      setUserDetailError('无法获取该用户的云端行为与作品详情（请确认云端服务器已连接且管理员登录有效）。');
+      return;
+    }
+    setUserDetail(detail);
+  };
+
+  const loadActivityOverview = async (q = activityQuery, offset = 0) => {
+    const reqId = ++activityReqRef.current;
+    setActivityLoading(true);
+    const data = await adminFetchWorksOverviewServer({ q: q.trim(), offset, limit: 40 });
+    if (reqId !== activityReqRef.current) return;
+    setActivityLoading(false);
+    if (data) {
+      setActivityOverview(data);
+      setActivityOffset(offset);
+    } else {
+      showToast('加载全站作品与行为记录失败，请检查登录状态。');
+    }
+  };
+
+  const handleOpenActivitySection = () => {
+    setActiveSubSection('activity');
+    if (isServerMode) {
+      loadActivityOverview(activityQuery, 0);
+    }
+  };
+
+  const applyWorkThumbnailLocally = (workId: string, thumbnail: string) => {
+    setActivityOverview((prev) =>
+      prev ? { ...prev, works: prev.works.map((w) => (w.id === workId ? { ...w, thumbnail } : w)) } : prev
+    );
+    setUserDetail((prev) =>
+      prev ? { ...prev, works: prev.works.map((w) => (w.id === workId ? { ...w, thumbnail } : w)) } : prev
+    );
+  };
+
+  const handleOpenWorkLightbox = async (work: {
+    id: string;
+    prompt: string;
+    model: string;
+    resolution: string;
+    width: number;
+    height: number;
+    thumbnail?: string | null;
+  }) => {
+    setLightboxWork({ ...work, loading: true });
+    const res = await adminFetchWorkOriginalServer(work.id);
+    setLightboxWork((prev) =>
+      prev && prev.id === work.id
+        ? { ...prev, loading: false, imageUrl: res.imageUrl, error: res.error }
+        : prev
+    );
+    if (res.imageUrl && !work.thumbnail) {
+      void renderWorkThumbnailDataUrl(res.imageUrl)
+        .then(async (thumb) => {
+          if (await adminSaveWorkThumbnailServer(work.id, thumb)) {
+            applyWorkThumbnailLocally(work.id, thumb);
+          }
+        })
+        .catch(() => {});
+    }
+  };
+
+  const handleBackfillMissingThumbnails = async () => {
+    if (backfillStatus?.running) {
+      backfillAbortRef.current?.abort();
+      backfillAbortRef.current = null;
+      setBackfillStatus((prev) => (prev ? { ...prev, running: false } : null));
+      return;
+    }
+    const missing = (activityOverview?.works || []).filter(
+      (w) => w.ready === 1 && !w.deleted_at && !w.thumbnail
+    );
+    if (missing.length === 0) {
+      showToast('当前页作品均已有缩略图。');
+      return;
+    }
+    const abort = new AbortController();
+    backfillAbortRef.current = abort;
+    setBackfillStatus({ running: true, done: 0, total: missing.length });
+    let saved = 0;
+    for (let i = 0; i < missing.length; i++) {
+      if (abort.signal.aborted) break;
+      const w = missing[i];
+      try {
+        const res = await adminFetchWorkOriginalServer(w.id);
+        if (abort.signal.aborted) break;
+        if (res.imageUrl) {
+          const thumb = await renderWorkThumbnailDataUrl(res.imageUrl, abort.signal);
+          if (abort.signal.aborted) break;
+          if (await adminSaveWorkThumbnailServer(w.id, thumb)) {
+            applyWorkThumbnailLocally(w.id, thumb);
+            saved += 1;
+          }
+        }
+      } catch {
+        // continue with next item
+      }
+      if (!abort.signal.aborted) {
+        setBackfillStatus({ running: true, done: i + 1, total: missing.length });
+      }
+    }
+    backfillAbortRef.current = null;
+    setBackfillStatus(null);
+    if (!abort.signal.aborted) {
+      showToast(`缩略图补齐完成：本页共保存 ${saved} / ${missing.length} 张。`);
+    }
+  };
+
+  const handleRevokeShare = async (shareId: string) => {
+    setRevokingShareId(shareId);
+    const res = await adminRevokeShareServer(shareId);
+    setRevokingShareId(null);
+    if (!res.success) {
+      showToast(res.error || '撤销分享失败');
+      return;
+    }
+    showToast('分享已撤销并从公开展示下架。');
+    if (userDetailOpen && userDetail?.user?.id) {
+      handleOpenUserDetail(userDetail.user.id, true);
+    }
+    if (activeSubSection === 'activity') {
+      loadActivityOverview(activityQuery, activityOffset);
+    }
   };
 
   // Login handler with Dual Mode Support (Real Server Authentication vs Offline Demo Fallback)
@@ -975,6 +1177,19 @@ export function AdminTab() {
 
             <button
               type="button"
+              onClick={handleOpenActivitySection}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                activeSubSection === 'activity'
+                  ? 'bg-gradient-to-r from-cyan-400 to-blue-600 text-slate-950 shadow-md shadow-cyan-500/30'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Activity className="w-3.5 h-3.5" />
+              <span>作品与行为</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveSubSection('subscriptions')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                 activeSubSection === 'subscriptions'
@@ -1670,6 +1885,37 @@ export function AdminTab() {
                             )}
                           </div>
                           <div className="text-[11px] text-slate-500 font-mono">{u.email}</div>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            {typeof u.worksCount === 'number' && (
+                              <span className="px-1.5 py-0.5 rounded bg-slate-800/80 text-cyan-300 text-[10px] font-mono">
+                                作品 {u.worksCount}
+                              </span>
+                            )}
+                            {typeof u.sharesCount === 'number' && u.sharesCount > 0 && (
+                              <span className="px-1.5 py-0.5 rounded bg-slate-800/80 text-indigo-300 text-[10px] font-mono">
+                                分享 {u.sharesCount}
+                              </span>
+                            )}
+                            {typeof u.emailVerified === 'boolean' && (
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] ${
+                                  u.emailVerified
+                                    ? 'bg-emerald-500/10 text-emerald-300'
+                                    : 'bg-amber-500/10 text-amber-300'
+                                }`}
+                              >
+                                {u.emailVerified ? '已验证' : '未验证'}
+                              </span>
+                            )}
+                            {(u.utmSource || u.firstLanding) && (
+                              <span
+                                title={u.firstLanding || ''}
+                                className="px-1.5 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-400 text-[10px] font-mono max-w-[160px] truncate"
+                              >
+                                {u.utmSource ? `utm:${u.utmSource}` : u.firstLanding}
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         <td className="px-5 py-3.5">
@@ -1729,6 +1975,13 @@ export function AdminTab() {
 
                         <td className="px-5 py-3.5 text-right">
                           <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenUserDetail(u.id)}
+                              className="px-2.5 py-1 bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/30 text-indigo-300 rounded-lg text-[11px] font-semibold cursor-pointer"
+                            >
+                              行为/作品
+                            </button>
                             {!isCurrent && (
                               <button
                                 type="button"
@@ -1875,6 +2128,305 @@ export function AdminTab() {
                     取消
                   </button>
                 </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ================= SECTION 2.5: Global Works & Activity Inspector ================= */}
+      {activeSubSection === 'activity' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-white">全站作品与用户行为巡检</h3>
+              <p className="text-xs text-slate-400">
+                实时查看注册用户的生成提示词、缩略图/原图、公开分享与质检退款状态。
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={activityQuery}
+                  onChange={(e) => setActivityQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') loadActivityOverview(activityQuery, 0);
+                  }}
+                  placeholder="按邮箱 / 姓名 / Prompt / 模型筛选..."
+                  className="pl-8 pr-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-slate-200 w-64"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => loadActivityOverview(activityQuery, 0)}
+                className="px-3 py-1.5 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                {activityLoading ? '加载中...' : '刷新 / 搜索'}
+              </button>
+              {isServerMode && (() => {
+                const missingCount = (activityOverview?.works || []).filter((w) => w.ready === 1 && !w.deleted_at && !w.thumbnail).length;
+                return (
+                  <button
+                    type="button"
+                    disabled={!backfillStatus?.running && missingCount === 0}
+                    onClick={() => void handleBackfillMissingThumbnails()}
+                    className="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {backfillStatus?.running
+                      ? `补齐中 ${backfillStatus.done}/${backfillStatus.total} · 停止`
+                      : `补齐本页缩略图 (${missingCount})`}
+                  </button>
+                );
+              })()}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {(
+              [
+                ['works', `生成作品 (${activityOverview?.totalWorks ?? 0})`],
+                ['shares', `分享链接 (${activityOverview?.shares?.length ?? 0})`],
+                ['reviews', `质检与退款 (${activityOverview?.reviews?.length ?? 0})`],
+              ] as const
+            ).map(([viewKey, label]) => (
+              <button
+                key={viewKey}
+                type="button"
+                onClick={() => setActivityView(viewKey)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
+                  activityView === viewKey
+                    ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
+                    : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {!isServerMode ? (
+            <div className="p-6 bg-slate-900/60 border border-slate-800 rounded-2xl text-xs text-slate-400">
+              当前处于离线演示模式，仅线上云端模式支持读取用户作品与行为记录。
+            </div>
+          ) : activityLoading && !activityOverview ? (
+            <div className="p-8 text-center text-xs text-slate-400">正在加载云端作品与行为记录...</div>
+          ) : activityView === 'works' ? (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {(activityOverview?.works || []).map((w) => (
+                  <div
+                    key={w.id}
+                    className="bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden flex flex-col justify-between"
+                  >
+                    <div className="aspect-[2/1] bg-slate-950 relative overflow-hidden">
+                      {w.thumbnail ? (
+                        <img
+                          src={w.thumbnail}
+                          alt={w.prompt}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-[11px] text-slate-600">
+                          无缩略图 ({w.resolution})
+                        </div>
+                      )}
+                      <div className="absolute top-2 left-2 flex items-center gap-1">
+                        <span className="px-1.5 py-0.5 rounded bg-slate-950/85 text-cyan-300 font-mono text-[10px]">
+                          {w.resolution}
+                        </span>
+                        {w.deleted_at ? (
+                          <span className="px-1.5 py-0.5 rounded bg-red-950/90 text-red-300 text-[10px]">
+                            用户已删除
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="p-3 space-y-2 text-xs">
+                      <p className="text-slate-200 line-clamp-2" title={w.prompt}>
+                        {w.prompt}
+                      </p>
+                      <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
+                        <span className="truncate">{w.model}</span>
+                        <span>{formatAdminTimestamp(w.created_at)}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenUserDetail(w.owner_id)}
+                          className="text-[11px] text-cyan-300 hover:underline truncate cursor-pointer"
+                        >
+                          {w.user_email || w.user_name || w.owner_id}
+                        </button>
+                        {w.ready === 1 && !w.deleted_at && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenWorkLightbox(w)}
+                            className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] shrink-0 cursor-pointer"
+                          >
+                            查看原图
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {activityOverview && activityOverview.totalWorks > 40 && (
+                <div className="flex items-center justify-between text-xs text-slate-400 pt-2">
+                  <span>
+                    第 {activityOffset + 1} –{' '}
+                    {Math.min(activityOffset + (activityOverview.works?.length || 0), activityOverview.totalWorks)} 条，共{' '}
+                    {activityOverview.totalWorks} 条
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={activityOffset === 0 || activityLoading}
+                      onClick={() => loadActivityOverview(activityQuery, Math.max(0, activityOffset - 40))}
+                      className="px-3 py-1 rounded-lg bg-slate-900 border border-slate-700 disabled:opacity-40 cursor-pointer"
+                    >
+                      上一页
+                    </button>
+                    <button
+                      type="button"
+                      disabled={activityOffset + 40 >= activityOverview.totalWorks || activityLoading}
+                      onClick={() => loadActivityOverview(activityQuery, activityOffset + 40)}
+                      className="px-3 py-1 rounded-lg bg-slate-900 border border-slate-700 disabled:opacity-40 cursor-pointer"
+                    >
+                      下一页
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : activityView === 'shares' ? (
+            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs text-slate-300">
+                  <thead className="bg-slate-950/80 text-[11px] text-slate-400 uppercase border-b border-slate-800">
+                    <tr>
+                      <th className="px-4 py-3">标题 / ID</th>
+                      <th className="px-4 py-3">发布用户</th>
+                      <th className="px-4 py-3">公开状态</th>
+                      <th className="px-4 py-3">创建时间</th>
+                      <th className="px-4 py-3 text-right">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60">
+                    {(activityOverview?.shares || []).map((s) => (
+                      <tr key={s.id} className="hover:bg-slate-800/30">
+                        <td className="px-4 py-3">
+                          <div className="text-white font-medium">{s.title || '无标题分享'}</div>
+                          <div className="text-[11px] text-slate-500 font-mono">{s.id}</div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenUserDetail(s.owner_id)}
+                            className="text-cyan-300 hover:underline font-mono cursor-pointer"
+                          >
+                            {s.user_email || s.owner_id}
+                          </button>
+                        </td>
+                        <td className="px-4 py-3">
+                          {s.revoked_at ? (
+                            <span className="text-red-400">已撤销</span>
+                          ) : s.listed ? (
+                            <span className="text-emerald-400">公开 Showcase</span>
+                          ) : (
+                            <span className="text-slate-400">私密链接</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-[11px] text-slate-400">
+                          {formatAdminTimestamp(s.created_at)}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            {!s.revoked_at && (
+                              <>
+                                <a
+                                  href={`/s/${s.id}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="px-2 py-1 rounded bg-slate-800 text-cyan-300 text-[11px] inline-flex items-center gap-1"
+                                >
+                                  打开 <ExternalLink className="w-3 h-3" />
+                                </a>
+                                <button
+                                  type="button"
+                                  disabled={revokingShareId === s.id}
+                                  onClick={() => handleRevokeShare(s.id)}
+                                  className="px-2 py-1 rounded bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-[11px] cursor-pointer"
+                                >
+                                  {revokingShareId === s.id ? '处理中...' : '撤销'}
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : (
+            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs text-slate-300">
+                  <thead className="bg-slate-950/80 text-[11px] text-slate-400 uppercase border-b border-slate-800">
+                    <tr>
+                      <th className="px-4 py-3">用户</th>
+                      <th className="px-4 py-3">Prompt / 端点</th>
+                      <th className="px-4 py-3">质检状态</th>
+                      <th className="px-4 py-3">说明 / 退款</th>
+                      <th className="px-4 py-3">时间</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60">
+                    {(activityOverview?.reviews || []).map((r) => (
+                      <tr key={r.id} className="hover:bg-slate-800/30">
+                        <td className="px-4 py-3">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenUserDetail(r.owner_id)}
+                            className="text-cyan-300 hover:underline font-mono cursor-pointer"
+                          >
+                            {r.user_email || r.owner_id}
+                          </button>
+                        </td>
+                        <td className="px-4 py-3 max-w-xs">
+                          <div className="text-slate-200 truncate" title={r.prompt}>{r.prompt}</div>
+                          <div className="text-[11px] text-slate-500 font-mono">
+                            {r.endpoint_id} · {r.cost} 积分
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 font-mono">
+                          <span
+                            className={
+                              r.status === 'passed'
+                                ? 'text-emerald-400'
+                                : r.status === 'failed'
+                                ? 'text-red-400'
+                                : 'text-amber-300'
+                            }
+                          >
+                            {r.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 max-w-xs text-[11px] text-slate-400">
+                          <div>{r.explanation || '—'}</div>
+                          {r.refunded === 1 && <span className="text-cyan-300">已自动退还 {r.cost} 积分</span>}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-[11px] text-slate-400">
+                          {formatAdminTimestamp(r.created_at)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
@@ -2683,6 +3235,318 @@ export function AdminTab() {
                 点击右上角<strong>登出图标</strong>可即刻锁定控制台。
               </li>
             </ul>
+          </div>
+        </div>
+      )}
+      {/* User Behavior & Works Detail Drawer */}
+      {userDetailOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-sm">
+          <div className="w-full max-w-3xl bg-slate-950 border-l border-slate-800 h-full overflow-y-auto p-6 space-y-5 text-xs">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
+              <div>
+                <h3 className="text-base font-bold text-white">
+                  {userDetail?.user?.name || '用户行为与作品详情'}
+                </h3>
+                <p className="text-slate-400 font-mono text-[11px]">
+                  {userDetail?.user?.email || ''} {userDetail?.user?.id ? `· ${userDetail.user.id}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  userDetailReqRef.current += 1;
+                  setUserDetailOpen(false);
+                }}
+                className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {userDetailLoading ? (
+              <div className="py-12 text-center text-slate-400">正在加载用户行为与作品数据...</div>
+            ) : userDetailError ? (
+              <div className="p-4 rounded-xl bg-red-950/40 border border-red-500/30 text-red-200">
+                {userDetailError}
+              </div>
+            ) : userDetail && (
+              <>
+                {/* Attribution & Verification Summary */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 space-y-1">
+                    <div className="text-[11px] font-semibold text-cyan-300">获客来源与归因</div>
+                    <div className="text-slate-300 font-mono text-[11px]">
+                      首访落地页：{userDetail.attribution?.first_landing || '—'}
+                    </div>
+                    <div className="text-slate-400 font-mono text-[11px]">
+                      Referrer：{userDetail.attribution?.first_referrer || '—'}
+                    </div>
+                    <div className="text-slate-400 font-mono text-[11px]">
+                      UTM：{[userDetail.attribution?.utm_source, userDetail.attribution?.utm_medium, userDetail.attribution?.utm_campaign].filter(Boolean).join(' / ') || '—'}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 space-y-1">
+                    <div className="text-[11px] font-semibold text-emerald-300">验证与活跃状态</div>
+                    <div className="text-slate-300">
+                      邮箱验证：{userDetail.verification?.verified_at ? `已验证 (${formatAdminTimestamp(userDetail.verification.verified_at)})` : '未验证'}
+                    </div>
+                    <div className="text-slate-400 font-mono text-[11px]">
+                      最后活跃：{formatAdminTimestamp(userDetail.marketing?.consent?.activity_at)}
+                    </div>
+                    <div className="text-slate-400 font-mono text-[11px]">
+                      余额：{userDetail.user?.creditsBalance ?? 0} / {userDetail.user?.creditsTotal ?? 0} · 调用 {userDetail.user?.apiCallsCount ?? 0} 次
+                    </div>
+                  </div>
+                </div>
+
+                {/* Sub-tabs inside drawer */}
+                <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
+                  {(
+                    [
+                      ['timeline', '行为时间线'],
+                      ['works', `作品 (${userDetail.works?.length || 0})`],
+                      ['shares', `分享 (${userDetail.shares?.length || 0})`],
+                      ['orders', `订单/质检 (${(userDetail.orders?.length || 0) + (userDetail.reviews?.length || 0)})`],
+                    ] as const
+                  ).map(([tabKey, label]) => (
+                    <button
+                      key={tabKey}
+                      type="button"
+                      onClick={() => setUserDetailTab(tabKey)}
+                      className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
+                        userDetailTab === tabKey
+                          ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/40'
+                          : 'bg-slate-900 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {userDetailTab === 'timeline' && (() => {
+                  const events: Array<{ ts: number; kind: string; title: string; detail?: string }> = [];
+                  if (userDetail.user?.createdAt) {
+                    events.push({ ts: toEpochMs(userDetail.user.createdAt), kind: '注册', title: '注册账号', detail: userDetail.user.email });
+                  }
+                  if (userDetail.verification?.verified_at) {
+                    events.push({
+                      ts: toEpochMs(userDetail.verification.verified_at),
+                      kind: '验证',
+                      title: '完成邮箱验证',
+                      detail: `发放新手积分 ${userDetail.verification.credits_granted || 0}`,
+                    });
+                  }
+                  for (const w of userDetail.works || []) {
+                    events.push({
+                      ts: toEpochMs(w.created_at),
+                      kind: '作品',
+                      title: `生成 ${w.resolution} 全景图 (${w.model})`,
+                      detail: w.prompt,
+                    });
+                  }
+                  for (const r of userDetail.reviews || []) {
+                    events.push({
+                      ts: toEpochMs(r.created_at),
+                      kind: '质检',
+                      title: `质量审查：${r.status}${r.refunded ? `（已退 ${r.cost} 积分）` : ''}`,
+                      detail: r.explanation || r.prompt,
+                    });
+                  }
+                  for (const s of userDetail.shares || []) {
+                    events.push({
+                      ts: toEpochMs(s.created_at),
+                      kind: '分享',
+                      title: `创建分享：${s.title || s.id}`,
+                      detail: s.revoked_at ? '已撤销' : s.listed ? '公开 Showcase' : '私密链接',
+                    });
+                  }
+                  for (const o of userDetail.orders || []) {
+                    events.push({
+                      ts: toEpochMs(o.created_at),
+                      kind: '订单',
+                      title: `${o.status === 'paid' ? '已支付' : `结账(${o.status})`} · ${o.plan}/${o.billing_cycle}`,
+                      detail: `$${(Number(o.amount_cents || 0) / 100).toFixed(2)} (${o.credits} 积分)`,
+                    });
+                  }
+                  for (const m of userDetail.marketing?.sends || []) {
+                    events.push({ ts: toEpochMs(m.sent_at), kind: '邮件', title: `发送营销邮件：${m.kind}` });
+                  }
+                  events.sort((a, b) => b.ts - a.ts);
+                  return (
+                    <div className="space-y-2">
+                      {events.slice(0, 50).map((ev, i) => (
+                        <div key={`${ev.kind}-${ev.ts}-${i}`} className="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 flex items-start justify-between gap-3">
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 font-mono text-[10px]">
+                                {ev.kind}
+                              </span>
+                              <span className="text-slate-100 font-medium">{ev.title}</span>
+                            </div>
+                            {ev.detail && <div className="text-slate-400 break-words">{ev.detail}</div>}
+                          </div>
+                          <span className="text-[10px] text-slate-500 font-mono shrink-0">
+                            {formatAdminTimestamp(ev.ts)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+
+                {userDetailTab === 'works' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {(userDetail.works || []).length === 0 ? (
+                      <div className="text-slate-400">暂无云端保存的作品。</div>
+                    ) : (
+                      userDetail.works.map((w) => (
+                        <div key={w.id} className="rounded-xl bg-slate-900/70 border border-slate-800 overflow-hidden">
+                          <div className="aspect-[2/1] bg-slate-950 relative">
+                            {w.thumbnail ? (
+                              <img src={w.thumbnail} alt={w.prompt} className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-slate-600">无缩略图</div>
+                            )}
+                          </div>
+                          <div className="p-3 space-y-2">
+                            <div className="text-slate-200 line-clamp-3">{w.prompt}</div>
+                            <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
+                              <span>{w.resolution} · {w.model}</span>
+                              <span>{formatAdminTimestamp(w.created_at)}</span>
+                            </div>
+                            {w.ready === 1 && !w.deleted_at ? (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenWorkLightbox(w)}
+                                className="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold cursor-pointer"
+                              >
+                                查看原图
+                              </button>
+                            ) : (
+                              <div className="text-[11px] text-red-400">{w.deleted_at ? '用户已删除' : '未就绪'}</div>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                {userDetailTab === 'shares' && (
+                  <div className="space-y-2">
+                    {(userDetail.shares || []).length === 0 ? (
+                      <div className="text-slate-400">暂无分享记录。</div>
+                    ) : (
+                      userDetail.shares.map((s) => (
+                        <div key={s.id} className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-white font-medium truncate">{s.title || '无标题分享'}</div>
+                            <div className="text-[11px] text-slate-400 font-mono">
+                              {s.id} · {s.revoked_at ? '已撤销' : s.listed ? '公开 Showcase' : '私密'} · {formatAdminTimestamp(s.created_at)}
+                            </div>
+                          </div>
+                          {!s.revoked_at && (
+                            <div className="flex items-center gap-2 shrink-0">
+                              <a href={`/s/${s.id}`} target="_blank" rel="noopener noreferrer" className="px-2 py-1 rounded bg-slate-800 text-cyan-300">
+                                打开
+                              </a>
+                              <button
+                                type="button"
+                                disabled={revokingShareId === s.id}
+                                onClick={() => handleRevokeShare(s.id)}
+                                className="px-2 py-1 rounded bg-red-500/15 text-red-300 border border-red-500/30 cursor-pointer"
+                              >
+                                撤销
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                {userDetailTab === 'orders' && (
+                  <div className="space-y-3">
+                    <div className="space-y-2">
+                      <div className="font-semibold text-slate-200">结账订单 ({userDetail.orders?.length || 0})</div>
+                      {(userDetail.orders || []).map((o) => (
+                        <div key={o.checkout_session_id} className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 flex items-center justify-between">
+                          <div>
+                            <div className="text-white font-mono">
+                              {o.plan}/{o.billing_cycle} · ${(Number(o.amount_cents || 0) / 100).toFixed(2)} ({o.credits} 积分)
+                            </div>
+                            <div className="text-[11px] text-slate-400 font-mono">{o.checkout_session_id}</div>
+                          </div>
+                          <div className="text-right font-mono">
+                            <div className={o.status === 'paid' ? 'text-emerald-400' : 'text-amber-300'}>{o.status}</div>
+                            <div className="text-[10px] text-slate-500">{formatAdminTimestamp(o.created_at)}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="space-y-2">
+                      <div className="font-semibold text-slate-200">质检与退款 ({userDetail.reviews?.length || 0})</div>
+                      {(userDetail.reviews || []).map((r) => (
+                        <div key={r.id} className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-1">
+                          <div className="flex items-center justify-between font-mono">
+                            <span className="text-cyan-300">{r.status} · {r.endpoint_id}</span>
+                            <span className="text-slate-500">{formatAdminTimestamp(r.created_at)}</span>
+                          </div>
+                          <div className="text-slate-300">{r.prompt}</div>
+                          {r.explanation && <div className="text-[11px] text-slate-400">{r.explanation}</div>}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Full-Resolution Work Lightbox */}
+      {lightboxWork && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full p-5 space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <h4 className="font-bold text-white text-sm">原图预览 ({lightboxWork.resolution})</h4>
+                <p className="text-slate-400 font-mono text-[11px]">
+                  {lightboxWork.model} · {lightboxWork.width}×{lightboxWork.height}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightboxWork(null)}
+                className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-slate-200 leading-relaxed">{lightboxWork.prompt}</p>
+            <div className="aspect-[2/1] bg-slate-950 rounded-xl overflow-hidden flex items-center justify-center">
+              {lightboxWork.loading ? (
+                <span className="text-cyan-300 font-mono">正在从 KV 加载原图...</span>
+              ) : lightboxWork.error ? (
+                <span className="text-red-300">{lightboxWork.error}</span>
+              ) : lightboxWork.imageUrl ? (
+                <img src={lightboxWork.imageUrl} alt={lightboxWork.prompt} className="w-full h-full object-contain" />
+              ) : null}
+            </div>
+            {lightboxWork.imageUrl && (
+              <div className="flex justify-end">
+                <a
+                  href={lightboxWork.imageUrl}
+                  download={`panorama-${lightboxWork.id}.png`}
+                  className="px-4 py-1.5 rounded-xl bg-cyan-400 text-slate-950 font-bold"
+                >
+                  下载原图
+                </a>
+              </div>
+            )}
           </div>
         </div>
       )}

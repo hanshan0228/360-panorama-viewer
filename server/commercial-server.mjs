@@ -98,19 +98,19 @@ export function verifyStripeSignature(rawBody, header, secret) {
   return { valid };
 }
 
-function readRawBody(req) {
+function readRawBody(req, maxBytes = 1024 * 1024) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
     let oversized = false;
     req.on('data', (chunk) => {
       size += chunk.length;
-      if (size > 1024 * 1024) {
+      if (size > maxBytes) {
         oversized = true;
         chunks.length = 0;
       } else if (!oversized) chunks.push(chunk);
     });
-    req.on('end', () => oversized ? reject(new Error('Payload too large')) : resolve(Buffer.concat(chunks)));
+    req.on('end', () => oversized ? reject(Object.assign(new Error('Payload too large'), { status: 413 })) : resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
 }
@@ -155,7 +155,19 @@ export function createCommercialServer(options = {}) {
   const rateBuckets = new Map();
   const modelHealth = createMemoryModelHealthStore();
   const verificationLedger = createJsonVerificationLedger(() => readStore(file), store => persist(store, file));
-  const publicUser = async user => ({ ...stripUserSecrets(user), emailVerified: Boolean((await verificationLedger.state(user.id))?.verified_at) });
+  const publicUser = async user => {
+    const s = readStore(file);
+    const hasPurchased = Boolean(
+      (user.plan && user.plan !== 'free') ||
+      (s.orders || []).some(o => (o.userId === user.id || o.user_id === user.id) && ['paid', 'fulfilled', 'completed'].includes(o.status)) ||
+      (s.invoices || []).some(i => (i.userId === user.id || i.user_id === user.id) && i.status === 'paid')
+    );
+    return {
+      ...stripUserSecrets(user),
+      emailVerified: Boolean((await verificationLedger.state(user.id))?.verified_at),
+      hasPurchased,
+    };
+  };
   return http.createServer(async (req, res) => {
     try {
       const pathname = new URL(req.url, 'http://localhost').pathname;
@@ -269,6 +281,9 @@ export function createCommercialServer(options = {}) {
               recordRateHit(rateBuckets, authFailKey);
               return sendJson(res, 401, { success: false, error: 'Email or password is incorrect.' });
             }
+            if (user.status !== 'active') {
+              return sendJson(res, 403, { success: false, error: 'This account is suspended.' });
+            }
           } else {
             recordRateHit(rateBuckets, authFailKey);
             return sendJson(res, 403, { success: false, error: 'This managed account has no password yet. Contact your administrator.' });
@@ -372,7 +387,7 @@ export function createCommercialServer(options = {}) {
       }
 
       if (pathname === '/api/generate' && req.method === 'POST') {
-        const body = JSON.parse((await readRawBody(req)).toString());
+        const body = JSON.parse((await readRawBody(req, 24 * 1024 * 1024)).toString());
         const { prompt, endpointId, modelId, referenceImages } = body || {};
         if (!prompt || typeof prompt !== 'string' || prompt.length > 10000) {
           return sendJson(res, 400, { success: false, error: 'Prompt is required' });
@@ -403,7 +418,7 @@ export function createCommercialServer(options = {}) {
 
 
         const resolution = body.resolution ?? '4K';
-        const defaultCosts = { '1K': 1, '2K': 2, '4K': 2 };
+        const defaultCosts = { '1K': 1, '2K': 2, '4K': 4 };
         if (typeof resolution !== 'string' || !Object.hasOwn(defaultCosts, resolution)) {
           return sendJson(res, 400, { success: false, error: 'Invalid resolution' });
         }
@@ -514,7 +529,17 @@ export function createCommercialServer(options = {}) {
             generationTiming.upstreamBodyMs += Date.now() - upstreamStarted - upstreamWaitMs;
             let imageUrl = null;
 
-            if (isGoogleOfficial && isImagen) {
+            if (mode === 'google-interactions') {
+              const part = (data.steps || []).flatMap((step) => step?.content || [])
+                .find((item) => (item?.data || item?.uri) && (item?.type === 'image' || item?.mime_type?.startsWith('image/') || item?.data?.startsWith('data:image/')));
+              if (part?.data) {
+                imageUrl = part.data.startsWith('data:image/')
+                  ? part.data
+                  : `data:${part.mime_type || 'image/png'};base64,${part.data}`;
+              } else if (part?.uri) {
+                imageUrl = part.uri;
+              }
+            } else if (isGoogleOfficial && isImagen) {
               if (data.predictions && data.predictions[0]?.bytesBase64Encoded) {
                 imageUrl = `data:image/png;base64,${data.predictions[0].bytesBase64Encoded}`;
               }
@@ -718,6 +743,39 @@ export function createCommercialServer(options = {}) {
             ...formatAdminBilling(store),
           });
         }
+        if (pathname === '/api/admin/users/detail' && req.method === 'GET') {
+          const userId = (parsedUrl.searchParams.get('userId') || '').trim();
+          if (!userId) return sendJson(res, 400, { success: false, error: 'Missing userId' });
+          const store = readStore(file);
+          const target = (store.users || []).find((u) => u.id === userId);
+          if (!target) return sendJson(res, 404, { success: false, error: 'User not found' });
+          const orders = (store.orders || []).filter((o) => o.userId === userId);
+          const invoices = (store.invoices || []).filter((inv) => inv.userId === userId);
+          return sendJson(res, 200, {
+            success: true,
+            user: stripUserSecrets(target),
+            attribution: null,
+            verification: null,
+            marketing: { consent: null, sends: [] },
+            orders,
+            invoices,
+            works: [],
+            shares: [],
+            reviews: [],
+          });
+        }
+        if (pathname === '/api/admin/works' && req.method === 'GET') {
+          return sendJson(res, 200, { success: true, totalWorks: 0, works: [], shares: [], reviews: [] });
+        }
+        if (pathname === '/api/admin/works/image' && req.method === 'GET') {
+          return sendJson(res, 404, { error: 'Not available on local JSON server' });
+        }
+        if (pathname === '/api/admin/works/thumbnail' && req.method === 'POST') {
+          return sendJson(res, 200, { success: true, updated: false });
+        }
+        if (pathname === '/api/admin/shares/revoke' && req.method === 'POST') {
+          return sendJson(res, 200, { success: true, revoked: false });
+        }
         // Admin Write: Adjust User Credits
         if (pathname === '/api/admin/users/credits' && req.method === 'POST') {
           const { userId, delta } = JSON.parse((await readRawBody(req)).toString());
@@ -742,6 +800,11 @@ export function createCommercialServer(options = {}) {
           const target = store.users?.find((u) => u.id === userId);
           if (!target) return sendJson(res, 404, { success: false, error: 'User not found' });
           target.status = status;
+          if (status === 'suspended') {
+            for (const [tok, sess] of userSessions.entries()) {
+              if (sess.userId === userId) userSessions.delete(tok);
+            }
+          }
           persist(store, file);
           return sendJson(res, 200, { success: true, userId, status });
         }
@@ -753,6 +816,11 @@ export function createCommercialServer(options = {}) {
             return sendJson(res, 400, { success: false, error: 'Name and email are required' });
           }
           const store = readStore(file);
+          store.users = store.users || [];
+          const normalizedEmail = String(email).trim().toLowerCase();
+          if (store.users.some((u) => u.email?.toLowerCase() === normalizedEmail)) {
+            return sendJson(res, 409, { success: false, error: 'An account already exists for this email.' });
+          }
           const newId = 'usr_' + crypto.randomUUID().replace(/-/g, '').slice(0, 12);
           const rawCredits = typeof credits === 'number' ? credits : typeof creditsBalance === 'number' ? creditsBalance : 120;
           const initialPwd = typeof password === 'string' && password.length >= 6
@@ -760,7 +828,7 @@ export function createCommercialServer(options = {}) {
             : 'Pano_' + crypto.randomUUID().replace(/-/g, '').slice(0, 10);
           const newUsr = {
             id: newId,
-            email: email.toLowerCase(),
+            email: normalizedEmail,
             name: name.trim(),
             plan: plan || 'pro',
             creditsBalance: rawCredits,
@@ -980,7 +1048,8 @@ export function createCommercialServer(options = {}) {
       return sendJson(res, 404, { error: 'Route not found' });
     } catch (err) {
       console.error('[Commercial API]', err);
-      return sendJson(res, err instanceof SyntaxError ? 400 : 500, { error: 'Request could not be processed; no success acknowledged' });
+      const status = err?.status === 413 ? 413 : err instanceof SyntaxError ? 400 : 500;
+      return sendJson(res, status, { error: status === 413 ? 'Payload too large' : 'Request could not be processed; no success acknowledged' });
     }
   });
 }

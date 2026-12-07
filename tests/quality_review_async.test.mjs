@@ -253,7 +253,9 @@ test('stale generating and expired reviewing jobs recover without leaving a char
     review: async () => ({ status: 'passed', issues: [], reviewModel: 'synthetic-reviewer' }),
   });
   assert.deepEqual(results, [{ id: reviewingId, status: 'passed' }]);
-  assert.equal(state.sqlite.prepare('SELECT status,refunded FROM panorama_quality_reviews WHERE id=?').get(staleId).status, 'unavailable');
+  const staleRow = state.sqlite.prepare('SELECT status,refunded FROM panorama_quality_reviews WHERE id=?').get(staleId);
+  assert.equal(staleRow.status, 'unavailable');
+  assert.equal(staleRow.refunded, 1);
   assert.equal(state.sqlite.prepare('SELECT status FROM panorama_quality_reviews WHERE id=?').get(reviewingId).status, 'passed');
-  assert.equal(state.sqlite.prepare("SELECT credits_balance FROM users WHERE id='owner'").get().credits_balance, 0);
+  assert.equal(state.sqlite.prepare("SELECT credits_balance FROM users WHERE id='owner'").get().credits_balance, 4);
 });

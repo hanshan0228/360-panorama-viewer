@@ -89,10 +89,10 @@ const canonicalRoutes: Partial<Record<ActiveTab, string>> = {
   pricing: '/pricing',
 };
 
-function getInitialTabFromLocation(): ActiveTab {
+function getInitialTabFromLocation(pathOverride?: string): ActiveTab {
   if (typeof window === 'undefined') return 'generator';
-  const path = window.location.pathname.toLowerCase();
-  const hash = window.location.hash.toLowerCase();
+  const path = (pathOverride ?? window.location.pathname).toLowerCase();
+  const hash = pathOverride ? '' : window.location.hash.toLowerCase();
 
   if (path.includes('ai-hdri-generator') || hash.includes('ai-hdri-generator')) return 'landing-hdri';
   if (path.includes('hdri-viewer') || hash.includes('hdri-viewer') || path.includes('hdri-to-cubemap')) return 'landing-hdri-viewer';
@@ -117,7 +117,10 @@ function getInitialTabFromLocation(): ActiveTab {
 export function App() {
   const [lang, setLanguage] = useLanguage();
   const t = useTranslation(shellTranslations);
+  const tRef = useRef(t);
+  tRef.current = t;
   const tg = useTranslation(generatorMessages);
+  const paymentReturnRef = useRef<{ paypalOrder: string | null; token: string | null; waffoCheckout: string | null } | null>(null);
   const withLanguage = (path: string) => {
     const url = new URL(path, window.location.origin);
     if (lang !== 'en') url.searchParams.set('lang', lang);
@@ -127,14 +130,14 @@ export function App() {
   const [generatorVisited, setGeneratorVisited] = useState(activeTab === 'generator');
   const [isWorksOpen, setIsWorksOpen] = useState(false);
   const [currentPath, setCurrentPath] = useState(() => window.location.pathname);
+  const normalizedPath = currentPath.replace(/\/+$/, '') || '/';
   const languageGuidePath = ({
-    generator: currentPath === '/' ? '/' : undefined,
-    viewer: '/360-panorama-viewer/',
-    globe: '/photo-to-globe/',
-    cubemap: '/cubemap-generator/',
-    'landing-cubemap': '/cubemap-generator/',
-    'landing-photo360': '/photo-to-360-converter/',
-  } as Partial<Record<ActiveTab, string>>)[activeTab];
+    '/': '/',
+    '/360-panorama-viewer': '/360-panorama-viewer/',
+    '/photo-to-globe': '/photo-to-globe/',
+    '/cubemap-generator': '/cubemap-generator/',
+    '/photo-to-360-converter': '/photo-to-360-converter/',
+  } as Record<string, string | undefined>)[normalizedPath];
   const [isToolsDropdownOpen, setIsToolsDropdownOpen] = useState(false);
   const [generatorInputMode, setGeneratorInputMode] = useState<'text' | 'image'>('text');
   const [isMetadataModalOpen, setIsMetadataModalOpen] = useState(false);
@@ -181,11 +184,37 @@ export function App() {
     if (typeof setAnalyticsUserId === 'function') setAnalyticsUserId(user.id);
   };
 
+  const savePendingAuthIntent = (intent: {
+    pendingCheckout?: typeof checkoutSelection | null;
+    pendingPack?: { packId: string; gateway?: 'waffo' | 'paypal' } | null;
+    returnPath?: string;
+  }) => {
+    if (typeof sessionStorage === 'undefined') return;
+    try {
+      sessionStorage.setItem('panorama_pending_auth_intent', JSON.stringify(intent));
+    } catch {}
+  };
+
+  const clearPendingAuthIntent = () => {
+    if (typeof sessionStorage === 'undefined') return;
+    try {
+      sessionStorage.removeItem('panorama_pending_auth_intent');
+    } catch {}
+  };
+
   const handleChoosePlan = (plan: 'pro' | 'enterprise', cycle: 'monthly' | 'yearly') => {
     const selection = { plan, cycle };
     if (currentUser.id === 'usr_guest' || currentUser.id.startsWith('usr_guest_') || !localStorage.getItem('panorama_server_user_token')) {
       setAuthMode('register');
       setPendingCheckout(selection);
+      if (typeof setPendingPack === 'function') setPendingPack(null);
+      if (typeof savePendingAuthIntent === 'function') {
+        savePendingAuthIntent({
+          pendingCheckout: selection,
+          pendingPack: null,
+          returnPath: typeof window !== 'undefined' ? window.location.pathname : '/',
+        });
+      }
       setIsCheckoutModalOpen(false);
       setIsAuthModalOpen(true);
       return;
@@ -197,8 +226,15 @@ export function App() {
   const handleChoosePack = (packId: string, gateway?: 'waffo' | 'paypal') => {
     if (currentUser.id === 'usr_guest' || currentUser.id.startsWith('usr_guest_') || !localStorage.getItem('panorama_server_user_token')) {
       setAuthMode('register');
-      setPendingPack({ packId, gateway });
-      setPendingCheckout(null);
+      if (typeof setPendingPack === 'function') setPendingPack({ packId, gateway });
+      if (typeof setPendingCheckout === 'function') setPendingCheckout(null);
+      if (typeof savePendingAuthIntent === 'function') {
+        savePendingAuthIntent({
+          pendingCheckout: null,
+          pendingPack: { packId, gateway },
+          returnPath: typeof window !== 'undefined' ? window.location.pathname : '/',
+        });
+      }
       setIsCheckoutModalOpen(false);
       setIsAuthModalOpen(true);
       return;
@@ -249,6 +285,9 @@ export function App() {
       if (action === 'register') (window as any).gtag('event', 'sign_up', { method: 'email' });
       else if (action === 'login') (window as any).gtag('event', 'login', { method: 'email' });
     }
+    if (typeof sessionStorage !== 'undefined') {
+      try { sessionStorage.removeItem('panorama_pending_auth_intent'); } catch {}
+    }
     if (typeof pendingPack !== 'undefined' && pendingPack && !user.id.startsWith('usr_guest')) {
       const pack = pendingPack;
       if (typeof setPendingPack === 'function') setPendingPack(null);
@@ -268,6 +307,7 @@ export function App() {
     setIsAuthModalOpen(false);
     setPendingCheckout(null);
     if (typeof setPendingPack === 'function') setPendingPack(null);
+    if (typeof clearPendingAuthIntent === 'function') clearPendingAuthIntent();
   };
 
   useEffect(() => {
@@ -316,6 +356,7 @@ export function App() {
         creditsBalance: u.creditsBalance ?? u.credits_balance ?? 0,
         creditsTotal: u.creditsTotal ?? u.credits_total ?? 0,
         emailVerified: u.emailVerified === true,
+        hasPurchased: typeof u.hasPurchased === 'boolean' ? u.hasPurchased : undefined,
         status: u.status || 'active',
         joinedAt: u.createdAt || new Date().toISOString().split('T')[0],
         lastActiveAt: 'Just now',
@@ -394,13 +435,29 @@ export function App() {
   }, [activeTab]);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.location?.search) return;
-    const params = new URLSearchParams(window.location.search);
-    const paypalOrder = params.get('paypal_order');
-    const token = params.get('token');
+    if (typeof window === 'undefined') return;
+    if (!paymentReturnRef.current) {
+      if (!window.location?.search) return;
+      const params = new URLSearchParams(window.location.search);
+      const paypalOrder = params.get('paypal_order');
+      const token = params.get('token');
+      const waffoCheckout = params.get('waffo_checkout');
+      if (!paypalOrder && !waffoCheckout) return;
+      paymentReturnRef.current = { paypalOrder, token, waffoCheckout };
+      const cleanParams = new URLSearchParams(window.location.search);
+      cleanParams.delete('paypal_order');
+      cleanParams.delete('token');
+      cleanParams.delete('PayerID');
+      cleanParams.delete('waffo_checkout');
+      cleanParams.delete('order_id');
+      const remainingSearch = cleanParams.toString();
+      const newUrl = window.location.pathname + (remainingSearch ? `?${remainingSearch}` : '') + (window.location.hash || '');
+      window.history.replaceState({}, '', newUrl);
+    }
+    const { paypalOrder, token, waffoCheckout } = paymentReturnRef.current;
     if (paypalOrder === 'return' && token) {
       let active = true;
-      setPaymentNotice({ type: 'info', message: t('Confirming your PayPal payment...') });
+      setPaymentNotice({ type: 'info', message: tRef.current('Confirming your PayPal payment...') });
       paypalRequest<{ success: boolean; creditsAdded?: number; amountCents?: number; plan?: string; orderId?: string; alreadyFulfilled?: boolean }>('capture-order', { orderId: token })
         .then(result => {
           if (!active) return;
@@ -415,7 +472,7 @@ export function App() {
             });
             setPaymentNotice({
               type: 'success',
-              message: t('Payment successful! {credits} credits have been added to your account.').replace('{credits}', () => String(credits)),
+              message: tRef.current('Payment successful! {credits} credits have been added to your account.').replace('{credits}', () => String(credits)),
             });
             window.dispatchEvent(new Event('panorama-payment-updated'));
             fetchServerUser().then(res => {
@@ -427,69 +484,66 @@ export function App() {
           if (!active) return;
           setPaymentNotice({
             type: 'error',
-            message: err instanceof Error ? err.message : t('Failed to complete PayPal order.'),
+            message: err instanceof Error ? err.message : tRef.current('Failed to complete PayPal order.'),
           });
-        })
-        .finally(() => {
-          const newUrl = window.location.pathname + (window.location.hash || '');
-          window.history.replaceState({}, '', newUrl);
         });
       return () => { active = false; };
     } else if (paypalOrder === 'cancelled') {
       setPaymentNotice({
         type: 'error',
-        message: t('PayPal payment was cancelled. No charges were made.'),
+        message: tRef.current('PayPal payment was cancelled. No charges were made.'),
       });
-      const newUrl = window.location.pathname + (window.location.hash || '');
-      window.history.replaceState({}, '', newUrl);
-    } else if (params.get('waffo_checkout') === 'return') {
+    } else if (waffoCheckout === 'return') {
       let active = true;
       let timer: ReturnType<typeof setTimeout> | null = null;
       const beforeCredits = getCurrentUser().creditsBalance;
-      setPaymentNotice({ type: 'info', message: t('Confirming your Waffo payment...') });
-      const cleanUrl = () => {
-        const newUrl = window.location.pathname + (window.location.hash || '');
-        window.history.replaceState({}, '', newUrl);
-      };
+      setPaymentNotice({ type: 'info', message: tRef.current('Confirming your Waffo payment...') });
       const pollUser = (attempt = 0) => {
         fetchServerUser().then(res => {
           if (!active) return;
           if (res.success && res.user) {
             const nextCredits = res.user.creditsBalance ?? res.user.credits_balance ?? 0;
             updateCurrentUser(res.user);
-            if (nextCredits > beforeCredits || res.user.plan !== 'free' || attempt >= 4) {
+            if (nextCredits > beforeCredits || res.user.plan !== 'free') {
               window.dispatchEvent(new Event('panorama-payment-updated'));
               setPaymentNotice({
                 type: 'success',
                 message: nextCredits > beforeCredits
-                  ? t('Payment successful! {credits} credits have been added to your account.').replace('{credits}', () => String(nextCredits - beforeCredits))
-                  : t('Payment received! Your account balance has been refreshed.'),
+                  ? tRef.current('Payment successful! {credits} credits have been added to your account.').replace('{credits}', () => String(nextCredits - beforeCredits))
+                  : tRef.current('Payment received! Your account balance has been refreshed.'),
               });
-              cleanUrl();
+              return;
+            }
+            if (attempt >= 4) {
+              setPaymentNotice({
+                type: 'info',
+                message: tRef.current('Your payment is still processing. Refresh shortly to see updated credits.'),
+              });
               return;
             }
           }
           if (attempt < 4) {
             timer = setTimeout(() => pollUser(attempt + 1), 1500);
           } else {
-            cleanUrl();
+            setPaymentNotice({
+              type: 'info',
+              message: tRef.current('Your payment is still processing. Refresh shortly to see updated credits.'),
+            });
           }
-        }).catch(() => { if (active) cleanUrl(); });
+        }).catch(() => {});
       };
       pollUser(0);
       return () => {
         active = false;
         if (timer) clearTimeout(timer);
       };
-    } else if (params.get('waffo_checkout') === 'cancelled') {
+    } else if (waffoCheckout === 'cancelled') {
       setPaymentNotice({
         type: 'error',
-        message: t('Payment was cancelled. No charges were made.'),
+        message: tRef.current('Payment was cancelled. No charges were made.'),
       });
-      const newUrl = window.location.pathname + (window.location.hash || '');
-      window.history.replaceState({}, '', newUrl);
     }
-  }, [t]);
+  }, []);
   useEffect(() => {
     if (verificationToken) window.history.replaceState(null, '', window.location.pathname + window.location.search);
   }, [verificationToken]);
@@ -502,7 +556,7 @@ export function App() {
         desc: 'View 360° photos locally for free, with no upload or signup. Generate panoramas from text or reference photos using AI credits.',
       },
       viewer: {
-        title: '360 Panorama Viewer — Free Panoramic Viewer Online, No Upload',
+        title: '360 Panorama Viewer — Free Online 360° Photo Viewer',
         desc: 'Free online 360° panorama viewer for DJI, Insta360, and Ricoh Theta equirectangular photos. WebGL Little Planet & VR mode — 100% private, no upload.',
       },
       cubemap: {
@@ -510,12 +564,12 @@ export function App() {
         desc: 'Convert a 2:1 panorama to six PNG cube faces online. Free local cubemap generator with sample panoramas, ZIP export and Unity skybox setup. No signup.',
       },
       globe: {
-        title: 'Map to Globe — Free Image to 3D Globe Maker (MapToGlobe, No Upload)',
+        title: 'Map to Globe — Free 3D Globe Maker (MapToGlobe, No Upload)',
         desc: 'Wrap 2D world maps, fantasy charts, and photos onto an interactive 3D globe. Free MapToGlobe alternative — no upload, no watermark, instant PNG export.',
       },
       pricing: {
-        title: 'Pricing — AI 360° Panorama Credits & Plans | 360 Panorama Viewer',
-        desc: 'Credit packs and subscriptions for AI 360° panorama generation: 25 credits for $4.99, 100 for $19.90, 1,000 for $129, Pro from $9.90/month, Studio from $29.99/month. Viewing and local conversion tools stay free.',
+        title: 'Pricing — AI 360° Panorama Credits | 360 Panorama Viewer',
+        desc: 'Credit packs from $4.99 up to 1,000 credits, and subscriptions from $9.90/month for AI 360° panorama generation. Viewing and local converters stay free.',
       },
       showcase: {
         title: '360 Panorama Showcase — Real 360° Photos & Skyboxes',
@@ -530,8 +584,8 @@ export function App() {
         desc: 'Generate 360° panoramas and skyboxes with AI. Export equirectangular images as Radiance .HDR for Blender; 8-bit sources retain their original dynamic range.',
       },
       'landing-skybox': {
-        title: 'AI Skybox Generator — 360° Skybox AI for Unity, Unreal & Blender',
-        desc: 'Generate seamless 360° equirectangular skyboxes and VR environments with AI. Instant 6-sided cubemap slicing and 2:1 export for Unity, Unreal Engine, and Blender.',
+        title: 'AI Skybox Generator — 360° Skyboxes for Unity & Unreal',
+        desc: 'Generate seamless 360° equirectangular skyboxes with AI. Instant 6-sided cubemap slicing and 2:1 export for Unity, Unreal Engine, and Blender.',
       },
       'landing-photo360': {
         title: 'Photo to 360 Converter — Free Equirectangular AI',
@@ -572,7 +626,7 @@ export function App() {
 
     const routeSeoMap: Record<string, { title: string; desc: string; slug: string }> = {
       '/minecraft-panorama-maker/': {
-        title: 'Minecraft Panorama Maker — Free Custom Title Screen Resource Pack',
+        title: 'Minecraft Panorama Maker — Free Title Screen Pack',
         desc: 'Convert any 360° panorama into a Minecraft title screen resource pack (panorama_0.png to 5.png). Free, client-side, instant ZIP export.',
         slug: 'minecraft-panorama-maker/',
       },
@@ -615,8 +669,16 @@ export function App() {
     const pageSchema = document.querySelector('script[type="application/ld+json"]');
     if (pageSchema) {
       const pageSlug = `${currentPath.replace(/\/+$/, '')}/`;
-      const routeSlug = activeTab === 'generator' ? '/' : canonicalRoutes[activeTab] ?? '';
-      const isInitialRoute = routeSlug === '/' ? pageSlug === '/' : pageSlug.startsWith(routeSlug + '/');
+      const expectedSlug = routeSeo
+        ? `/${routeSeo.slug}`
+        : isImageMakerPath
+          ? '/360-image-maker/'
+          : activeTab === 'generator'
+            ? '/'
+            : canonicalRoutes[activeTab]
+              ? `${canonicalRoutes[activeTab]}/`
+              : '';
+      const isInitialRoute = expectedSlug === '/' ? pageSlug === '/' : pageSlug === expectedSlug;
       if (!isInitialRoute) pageSchema.remove();
     }
 
@@ -700,15 +762,48 @@ export function App() {
       return;
     }
     if (googleToken) {
+      let savedIntent: {
+        pendingCheckout?: { plan: 'pro' | 'enterprise'; cycle: 'monthly' | 'yearly' } | null;
+        pendingPack?: { packId: string; gateway?: 'waffo' | 'paypal' } | null;
+        returnPath?: string;
+      } | null = null;
+      if (typeof sessionStorage !== 'undefined') {
+        try {
+          const raw = sessionStorage.getItem('panorama_pending_auth_intent');
+          if (raw) savedIntent = JSON.parse(raw);
+        } catch {}
+      }
       try { localStorage.setItem('panorama_server_user_token', googleToken); } catch {}
       fetchServerUser(googleToken).then((res) => {
         if (res.success && res.user) {
           handleAuthSuccess(res.user);
           setIsAuthModalOpen(false);
           track('auth_login_google_success');
+          if (
+            savedIntent?.returnPath &&
+            savedIntent.returnPath.startsWith('/') &&
+            !savedIntent.returnPath.startsWith('//') &&
+            savedIntent.returnPath !== window.location.pathname
+          ) {
+            navigateTo(getInitialTabFromLocation(savedIntent.returnPath), savedIntent.returnPath);
+          }
+          if (!String(res.user.id || '').startsWith('usr_guest')) {
+            if (savedIntent?.pendingPack) {
+              handleBuyPackDirect(savedIntent.pendingPack.packId, savedIntent.pendingPack.gateway);
+            } else if (savedIntent?.pendingCheckout) {
+              setCheckoutSelection(savedIntent.pendingCheckout);
+              setIsCheckoutModalOpen(true);
+            }
+          }
         }
       }).catch(() => {});
     }
+  }, []);
+
+  useEffect(() => {
+    const resetPackCheckout = () => { packCheckoutInFlightRef.current = false; };
+    window.addEventListener('pageshow', resetPackCheckout);
+    return () => window.removeEventListener('pageshow', resetPackCheckout);
   }, []);
 
   const navigateTo = (tab: ActiveTab, pushPath?: string) => {
@@ -747,6 +842,9 @@ export function App() {
     if (lang !== 'en') targetUrl.searchParams.set('lang', lang);
     const localizedPath = targetUrl.pathname + targetUrl.search + targetUrl.hash;
     if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== localizedPath) {
+      if (targetUrl.pathname !== window.location.pathname) {
+        document.querySelector('script[type="application/ld+json"]')?.remove();
+      }
       window.history.pushState(null, '', localizedPath);
     }
     if (typeof setCurrentPath === 'function') {
@@ -850,7 +948,7 @@ export function App() {
   }
 
   return (
-    <div className={`min-h-screen bg-[#040c1a] text-sky-100 flex flex-col relative overflow-hidden bg-grid-cyber selection:bg-cyan-500/30 selection:text-white ${activeTab !== 'admin' ? 'studio-shell' : ''}`}>
+    <div className={`min-h-screen bg-[#040c1a] text-sky-100 flex flex-col relative overflow-x-clip bg-grid-cyber selection:bg-cyan-500/30 selection:text-white ${activeTab !== 'admin' ? 'studio-shell' : ''}`}>
       {/* Dynamic Ambient Aurora Glows */}
       <div aria-hidden="true" className="studio-ambient fixed inset-0 pointer-events-none overflow-hidden z-0 will-change-transform">
         <div
@@ -1050,7 +1148,7 @@ export function App() {
                               Blender
                             </span>
                           </div>
-                          <div className="text-[10px] text-cyan-300/60">{t("32-bit IBL lighting environments")}</div>
+                          <div className="text-[10px] text-cyan-300/60">{t("Radiance .HDR environments")}</div>
                         </div>
                       </a>
 
@@ -1296,6 +1394,23 @@ export function App() {
         {t('Account created. Verify your email to receive starter credits.')}
       </> : t('You are signed in. Welcome back.')}</span><button type="button" aria-label={t("Dismiss account notice")} onClick={() => setAuthNotice('')} className="underline">{t("Dismiss")}</button></div>}
 
+      {!authNotice && !currentUser.id.startsWith('usr_guest') && currentUser.plan === 'free' && currentUser.emailVerified === false && (
+        <div role="status" className="mx-auto max-w-5xl w-full px-4 pt-4">
+          <div className="p-3 rounded-2xl border border-amber-400/35 bg-amber-950/35 text-sm text-amber-100 flex flex-wrap items-center justify-between gap-3">
+            <span>
+              {t("Verify your email to claim {credits} free starter credits and start generating.").replace("{credits}", () => String(billingConfig.freeMonthlyCredits))}
+            </span>
+            <button
+              type="button"
+              onClick={() => { setAuthNotice(''); setIsAuthModalOpen(true); }}
+              className="px-3 py-1 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 text-xs font-bold cursor-pointer"
+            >
+              {t("Verify or resend email")}
+            </button>
+          </div>
+        </div>
+      )}
+
       {paymentNotice && (
         <div role="status" className={`mx-auto max-w-5xl w-full px-4 pt-4 text-sm flex justify-between gap-3 ${paymentNotice.type === 'error' ? 'text-red-200 bg-red-950/40 border border-red-500/30' : paymentNotice.type === 'info' ? 'text-cyan-200 bg-cyan-950/40 border border-cyan-500/30' : 'text-emerald-200 bg-emerald-950/40 border border-emerald-500/30'} p-3 rounded-2xl`}>
           <span>{paymentNotice.message}</span>
@@ -1309,6 +1424,7 @@ export function App() {
         {(generatorVisited || activeTab === 'generator') && <div hidden={activeTab !== 'generator'}>
           <GeneratorTab
             isViewerHomepage={currentPath === '/'}
+            imageMakerMode={currentPath.replace(/\/$/, '') === '/360-image-maker'}
             currentUser={currentUser}
             billingConfig={billingConfig}
             onUserChange={user => {
@@ -1407,7 +1523,7 @@ export function App() {
               setGeneratorInputMode('text');
               navigateTo('generator', '/360-image-maker/');
             }}
-            onOpenCubemap={() => navigateTo('cubemap', '/#cubemap')}
+            onOpenCubemap={() => navigateTo('cubemap', '/cubemap-generator/')}
           />
         )}
         {activeTab === 'landing-skybox' && (
@@ -1418,7 +1534,7 @@ export function App() {
               setGeneratorInputMode('text');
               navigateTo('generator', '/360-image-maker/');
             }}
-            onOpenCubemap={() => navigateTo('cubemap', '/#cubemap')}
+            onOpenCubemap={() => navigateTo('cubemap', '/cubemap-generator/')}
           />
         )}
         {activeTab === 'landing-photo360' && (
@@ -1433,7 +1549,7 @@ export function App() {
                 }
               }, 100);
             }}
-            onOpenViewer={() => navigateTo('viewer', '/#viewer')}
+            onOpenViewer={() => navigateTo('viewer', '/360-panorama-viewer/')}
           />
         )}
         {activeTab === 'landing-cubemap' && (
@@ -1674,7 +1790,7 @@ export function App() {
               <h4 className="text-white font-bold text-xs uppercase tracking-wider">{t("Engine Formats")}</h4>
               <ul className="space-y-2 text-xs">
                 <li>
-                  <button type="button" onClick={() => navigateTo('cubemap', '/#cubemap')} className="hover:text-cyan-300 transition-colors cursor-pointer">
+                  <button type="button" onClick={() => navigateTo('cubemap', '/cubemap-generator/')} className="hover:text-cyan-300 transition-colors cursor-pointer">
                     {t("Unity Skybox Export (ZIP)")}
                   </button>
                 </li>
@@ -1724,6 +1840,9 @@ export function App() {
                     <span>{t("Developer Docs: Embed & API")}</span>
                     <span className="text-[9px] font-mono px-1 rounded bg-emerald-400/20 text-emerald-300">JSON</span>
                   </a>
+                </li>
+                <li>
+                  <a href="/skybox-ai-alternative/" className="hover:text-cyan-300 transition-colors">Skybox AI Alternative</a>
                 </li>
                 <li>
                   <a href="/terms/" className="hover:text-cyan-300 transition-colors">{t("Terms of Service")}</a>

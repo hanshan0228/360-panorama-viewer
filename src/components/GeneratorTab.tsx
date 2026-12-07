@@ -114,6 +114,7 @@ interface GeneratorTabProps {
   onWorksOpenChange: (open: boolean) => void;
   isActive: boolean;
   isViewerHomepage?: boolean;
+  imageMakerMode?: boolean;
   trialNotice?: string;
   currentUser?: ManagedUser;
   billingConfig?: SystemBillingConfig;
@@ -216,6 +217,7 @@ export function GeneratorTab({
   onWorksOpenChange,
   isActive,
   isViewerHomepage = false,
+  imageMakerMode = false,
   trialNotice,
   currentUser = DEFAULT_GUEST_USER,
   billingConfig = DEFAULT_BILLING_CONFIG,
@@ -320,14 +322,16 @@ export function GeneratorTab({
   }, [isActive, currentUser?.id, currentPanoramaUrl]);
 
   const handleSelectHistoryItem = async (item: { id: string; prompt: string; thumbnail: string | null; localUrl?: string }) => {
+    const token = typeof localStorage !== 'undefined' ? localStorage.getItem('panorama_server_user_token') : null;
     if (item.localUrl) {
-      onPanoramaChange(item.localUrl, currentUser?.id || null);
+      originalOwner.current = token;
+      setIsRolled180(false);
+      onPanoramaChange(item.localUrl, token);
       if (item.prompt) setPrompt(item.prompt);
       setIsPreviewActive(true);
       track('history_strip_select', { source: 'session' });
       return;
     }
-    const token = typeof localStorage !== 'undefined' ? localStorage.getItem('panorama_server_user_token') : null;
     if (!token || loadingQuickWorkId) return;
     setLoadingQuickWorkId(item.id);
     try {
@@ -343,7 +347,9 @@ export function GeneratorTab({
         setGenerationTiming(null);
         setWorkPrompt({ url: data.imageUrl, prompt: item.prompt });
         if (item.prompt) setPrompt(item.prompt);
-        onPanoramaChange(data.imageUrl, currentUser?.id || null);
+        originalOwner.current = token;
+        setIsRolled180(false);
+        onPanoramaChange(data.imageUrl, token);
         setIsPreviewActive(true);
         track('history_strip_select', { source: 'cloud' });
       }
@@ -360,6 +366,7 @@ export function GeneratorTab({
   const [isLoadingSample, setIsLoadingSample] = useState(false);
   const [feedbackNotice, setFeedbackNotice] = useState<string | null>(null);
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
+  const [upgradeFeature, setUpgradeFeature] = useState<string | null>(null);
   const upgradePromptTracked = useRef(false);
 
   useEffect(() => {
@@ -387,7 +394,7 @@ export function GeneratorTab({
             if (typeof draft.selectedStyle === 'string') setSelectedStyle(draft.selectedStyle);
             if (typeof draft.selectedViewpoint === 'string') setSelectedViewpoint(draft.selectedViewpoint);
             if (typeof draft.negativePrompt === 'string') setNegativePrompt(draft.negativePrompt);
-            if (draft.inputMode === 'text' || draft.inputMode === 'image') setInputMode(draft.inputMode);
+            if (draft.inputMode === 'text' || draft.inputMode === 'image') handleModeChange(draft.inputMode);
             if (Array.isArray(draft.referenceImages) && draft.referenceImages.length > 0) setReferenceImages(draft.referenceImages);
             setFeedbackNotice(t("Your generation draft has been restored."));
           }
@@ -645,7 +652,7 @@ export function GeneratorTab({
 
   const handleRemixScene = () => {
     if (!currentPanoramaUrl || isGenerating || currentPanoramaUrl === coastalCover) return;
-    setInputMode('image');
+    handleModeChange('image');
     setReferenceImages([{
       id: `remix-${Date.now()}`,
       name: 'current-panorama.png',
@@ -979,13 +986,30 @@ export function GeneratorTab({
     }
   };
 
-  const hasPaidExportAccess =
-    Boolean(currentUser && !currentUser.id.startsWith('usr_guest')) &&
-    (currentUser.plan !== 'free' || currentUser.creditsTotal > billingConfig.freeMonthlyCredits);
+  const hasPurchased = Boolean(
+    currentUser &&
+    !currentUser.id.startsWith('usr_guest') &&
+    (typeof currentUser.hasPurchased === 'boolean'
+      ? currentUser.hasPurchased
+      : currentUser.plan !== 'free' || currentUser.creditsTotal > billingConfig.freeMonthlyCredits)
+  );
+
+  const hasPaidExportAccess = Boolean(
+    currentUser &&
+    !currentUser.id.startsWith('usr_guest') &&
+    (currentUser.plan !== 'free' || hasPurchased)
+  );
+
+  useEffect(() => {
+    if (!hasPaidExportAccess && resolution === '4K') {
+      setResolution('2K');
+    }
+  }, [hasPaidExportAccess, resolution]);
 
   const requirePaidExport = (featureLabel: string): boolean => {
     if (hasPaidExportAccess) return false;
     setFeedbackNotice(t('{feature} requires a credit pack or paid plan.').replace('{feature}', () => featureLabel));
+    setUpgradeFeature(featureLabel);
     upgradePromptTracked.current = true;
     setIsUpgradeOpen(true);
     track('upgrade_prompt_viewed', { trigger: 'paid_export_gate', feature: featureLabel });
@@ -1103,6 +1127,7 @@ export function GeneratorTab({
   };
 
   const handleExportHdr = () => {
+    if (requirePaidExport('Radiance .HDR Export')) return;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
@@ -1118,7 +1143,7 @@ export function GeneratorTab({
         a.href = url;
         a.download = `360-environment-${selectedStyle}.hdr`;
         a.click();
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
         if (typeof track === 'function') track('panorama_download', { format: 'hdr', source: 'generated' });
       }
     };
@@ -1129,6 +1154,7 @@ export function GeneratorTab({
   };
 
   const handleDownloadVrJpg = () => {
+    if (requirePaidExport('VR PhotoSphere JPG')) return;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = async () => {
@@ -1144,7 +1170,7 @@ export function GeneratorTab({
         a.href = url;
         a.download = `360-vr-photosphere-${selectedStyle}-${canvas.width}x${canvas.height}-${Date.now()}.jpg`;
         a.click();
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
         if (typeof track === 'function') track('panorama_download', { format: 'vr_jpg', source: 'generated' });
       }
     };
@@ -1386,6 +1412,7 @@ export function GeneratorTab({
 
   const handleRestoreOriginal = () => {
     if (originalRawUrl) {
+      setIsRolled180(false);
       onPanoramaChange(originalRawUrl, originalOwner.current);
       setFeedbackNotice(t("Restored to original pre-enhancement panorama."));
       setTimeout(() => setFeedbackNotice(null), 3500);
@@ -1404,7 +1431,7 @@ export function GeneratorTab({
         <HeroPanorama textureUrl={coastalCover} />
         <div className="studio-hero-content">
           <span className="studio-coordinate">{t("AI 360° PANORAMA GENERATOR · FREE WEBGL VIEWER")}</span>
-          <h1 id="studio-hero-title">{isViewerHomepage ? <>{t("AI 360° Panorama")}<br /><em>{t("Generator & Viewer.")}</em></> : <>{t("AI 360° Panorama")}<br /><em>{t("Generator.")}</em></>}</h1>
+          <h1 id="studio-hero-title">{imageMakerMode ? <>{t("360° Image Maker")}<br /><em>{t("Generator.")}</em></> : isViewerHomepage ? <>{t("AI 360° Panorama")}<br /><em>{t("Generator & Viewer.")}</em></> : <>{t("AI 360° Panorama")}<br /><em>{t("Generator.")}</em></>}</h1>
           <p>{isViewerHomepage ? t("Create 360° panoramas with AI, or explore local panorama files in the free viewer.") : t("Describe a scene or add reference photos. Preview and export a 2:1 panorama.")}</p>
           <div className="studio-hero-actions">
             {isViewerHomepage && <a href="/360-panorama-viewer/" className="studio-primary-action" onClick={(event) => {
@@ -1434,6 +1461,36 @@ export function GeneratorTab({
       </div>
 
       {trialNotice && <p role="status" className="text-sm text-amber-200 mb-4">{trialNotice}</p>}
+
+      {!currentUser.id.startsWith('usr_guest') && currentUser.emailVerified !== false && (currentUser.apiCallsCount || 0) === 0 && currentUser.creditsBalance > 0 && !isGenerating && (
+        <div className="rounded-2xl border border-cyan-400/35 bg-gradient-to-r from-cyan-950/50 via-blue-950/35 to-slate-900/75 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs text-cyan-100 leading-relaxed flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-cyan-300 shrink-0" />
+            <span>
+              {t("You have {credits} free credits ready — pick a scene below to generate your first 360° panorama.").replace("{credits}", () => String(currentUser.creditsBalance))}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {QUICK_TRY_CHIPS.slice(0, 3).map((chip) => (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={() => {
+                  handleModeChange('text');
+                  setPrompt(chip.prompt);
+                  setResolution('1K');
+                  const input = document.getElementById('prompt-input');
+                  input?.focus({ preventScroll: true });
+                  input?.scrollIntoView({ block: 'center' });
+                }}
+                className="px-3 py-1.5 rounded-xl bg-cyan-400/15 hover:bg-cyan-400/25 border border-cyan-400/40 text-cyan-200 text-xs font-semibold cursor-pointer transition-colors"
+              >
+                {t(chip.label)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* =========================================================================
           STUDIO INTERACTIVE WORKBENCH (2 Columns: Controls & 360 Viewport)
@@ -1785,7 +1842,7 @@ export function GeneratorTab({
                 {(apiError.includes('Insufficient credit') || apiError.startsWith(t('Insufficient credits.'))) && (
                   <button
                     type="button"
-                    onClick={() => onNavigateTab('pricing')}
+                    onClick={() => (onChoosePack ? onChoosePack('pack-25') : onNavigateTab('pricing'))}
                     className="mt-2 px-3 py-1.5 bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-bold rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-md shadow-cyan-500/25"
                   >
                     <Zap className="w-3.5 h-3.5 fill-current" />
@@ -1811,19 +1868,33 @@ export function GeneratorTab({
                 { tier: '4K' as const, label: '4K', credits: billingConfig.creditCostPer4K },
               ]).map((item) => {
                 const isSelected = resolution === item.tier;
+                const isLocked4K = item.tier === '4K' && !hasPaidExportAccess;
                 return (
                   <button
                     key={item.tier}
                     type="button"
                     disabled={isGenerating}
-                    onClick={() => setResolution(item.tier)}
+                    onClick={() => {
+                      if (isLocked4K) {
+                        requirePaidExport('4K Ultra-HD Generation');
+                        return;
+                      }
+                      setResolution(item.tier);
+                    }}
                     className={`px-2.5 py-2 rounded-xl border text-xs font-semibold transition-all flex items-center justify-between cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                       isSelected
                         ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-sm shadow-cyan-500/20'
                         : 'bg-[#030e20]/70 border-cyan-500/20 text-cyan-200/75 hover:border-cyan-400/50 hover:text-white'
                     }`}
                   >
-                    <span className="font-bold">{item.label}</span>
+                    <span className="font-bold flex items-center gap-1">
+                      <span>{item.label}</span>
+                      {isLocked4K && (
+                        <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                          {'PRO'}
+                        </span>
+                      )}
+                    </span>
                     <span className="text-[10px] font-mono text-amber-300/90">
                       {item.credits} {t("cr")}
                     </span>
@@ -2214,6 +2285,25 @@ export function GeneratorTab({
               <button type="button" onClick={handleDownloadPng} className="ml-3 mt-2 underline">{t('Download current version')}</button>
             </div>
           )}
+          {currentPanoramaUrl && currentPanoramaUrl !== coastalCover && !hasPaidExportAccess && (
+            <div className="rounded-2xl border border-amber-400/35 bg-gradient-to-r from-amber-950/35 via-cyan-950/35 to-slate-900/80 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-xs text-amber-100 leading-relaxed">
+                {t("Unlock 4K ultra-HD, .HDR lighting, VR JPG & Game-Ready ZIP exports")}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  track('upgrade_prompt_viewed', { trigger: 'post_generation_banner' });
+                  if (onChoosePack) onChoosePack('pack-25');
+                  else onNavigateTab('pricing');
+                }}
+                className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-300 to-cyan-300 hover:from-amber-200 hover:to-cyan-200 text-slate-950 font-bold text-xs shrink-0 flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-amber-400/20"
+              >
+                <Zap className="w-3.5 h-3.5 fill-current" />
+                <span>{t("Unlock for $4.99 (25 credits)")}</span>
+              </button>
+            </div>
+          )}
           <div className="studio-export-actions grid grid-cols-2 gap-3">
             {currentPanoramaUrl && currentPanoramaUrl !== coastalCover && (
               <button
@@ -2282,7 +2372,7 @@ export function GeneratorTab({
                   <Download className="w-4 h-4" />
                 </div>
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-950/60 text-blue-300 font-bold border border-blue-500/20">
-                  VR JPG
+                  {hasPaidExportAccess ? 'VR JPG' : 'PRO'}
                 </span>
               </div>
               <div className="text-xs font-bold text-white">{t("Download VR JPG")}</div>
@@ -2299,7 +2389,7 @@ export function GeneratorTab({
                   <FileCode2 className="w-4 h-4" />
                 </div>
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-950/60 text-amber-300 font-bold border border-amber-500/20">
-                  .HDR
+                  {hasPaidExportAccess ? '.HDR' : 'PRO'}
                 </span>
               </div>
               <div className="text-xs font-bold text-white">{t("Export .HDR")}</div>
@@ -2471,15 +2561,16 @@ export function GeneratorTab({
 
       <UpgradePrompt
         isOpen={isUpgradeOpen}
-        onClose={() => setIsUpgradeOpen(false)}
+        onClose={() => { setIsUpgradeOpen(false); setUpgradeFeature(null); }}
         resultUrl={currentPanoramaUrl && currentPanoramaUrl !== coastalCover ? currentPanoramaUrl : null}
         costPer2K={billingConfig.creditCostPer2K}
         proPriceCents={Math.round(billingConfig.proMonthlyPriceUsd * 100)}
         proCredits={billingConfig.proMonthlyCredits}
-        hasPurchasedBefore={Boolean(currentUser && !currentUser.id.startsWith('usr_guest') && currentUser.creditsTotal > billingConfig.freeMonthlyCredits)}
+        hasPurchasedBefore={hasPurchased}
+        upgradeFeature={upgradeFeature}
         onBuyPack={() => onChoosePack?.('pack-25')}
         onSubscribe={() => onChoosePlan?.('pro', 'monthly')}
-        onSeePlans={() => { setIsUpgradeOpen(false); onNavigateTab('pricing'); }}
+        onSeePlans={() => { setIsUpgradeOpen(false); setUpgradeFeature(null); onNavigateTab('pricing'); }}
       />
 
     </div>

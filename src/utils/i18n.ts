@@ -85,8 +85,20 @@ export function withLanguageHref(href: string, lang: SupportedLang): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
+const translatorCache = new WeakMap<TranslationMessages, Partial<Record<SupportedLang, (text: string) => string>>>();
+
 export function useTranslation(messages: TranslationMessages): (text: string) => string {
   const [lang] = useLanguage();
-  // ponytail: untranslated messages retain their source English until a dictionary entry is added.
-  return text => Object.hasOwn(messages[lang], text) ? messages[lang][text] : text;
+  let perDict = translatorCache.get(messages);
+  if (!perDict) {
+    perDict = {};
+    translatorCache.set(messages, perDict);
+  }
+  let cached = perDict[lang];
+  if (!cached) {
+    // ponytail: untranslated messages retain their source English until a dictionary entry is added.
+    cached = text => Object.hasOwn(messages[lang], text) ? messages[lang][text] : text;
+    perDict[lang] = cached;
+  }
+  return cached;
 }

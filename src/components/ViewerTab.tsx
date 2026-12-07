@@ -99,9 +99,11 @@ export function ViewerTab({
 
   // Calculate metadata whenever panorama URL changes
   useEffect(() => {
+    let cancelled = false;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
+      if (cancelled) return;
       const w = img.width;
       const h = img.height;
       const ratio = (w / h).toFixed(2);
@@ -122,6 +124,7 @@ export function ViewerTab({
       }
     };
     img.src = currentPanoramaUrl;
+    return () => { cancelled = true; };
   }, [currentPanoramaUrl]);
 
   // Handle Ctrl+V clipboard paste
@@ -252,17 +255,23 @@ export function ViewerTab({
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => {
-        const enhancedCanvas = enhanceAndUpscalePanorama(img, {
-          scaleFactor: 2,
-          sharpness: 0.75,
-          contrastBoost: 1.1,
-        });
-        const dataUrl = enhancedCanvas.toDataURL('image/png');
-        onPanoramaChange(dataUrl);
-        setIsUpscaling(false);
-        setEnhanceSuccessMsg(t('4K super-resolution reconstruction complete ({width} × {height}px)!').replace('{width}', String(enhancedCanvas.width)).replace('{height}', String(enhancedCanvas.height)));
-        confetti({ particleCount: 35, spread: 55, origin: { y: 0.65 } });
-        setTimeout(() => setEnhanceSuccessMsg(null), 3500);
+        try {
+          const enhancedCanvas = enhanceAndUpscalePanorama(img, {
+            scaleFactor: 2,
+            sharpness: 0.75,
+            contrastBoost: 1.1,
+          });
+          const dataUrl = enhancedCanvas.toDataURL('image/png');
+          onPanoramaChange(dataUrl);
+          setEnhanceSuccessMsg(t('4K super-resolution reconstruction complete ({width} × {height}px)!').replace('{width}', String(enhancedCanvas.width)).replace('{height}', String(enhancedCanvas.height)));
+          confetti({ particleCount: 35, spread: 55, origin: { y: 0.65 } });
+          setTimeout(() => setEnhanceSuccessMsg(null), 3500);
+        } catch {
+          setEnhanceSuccessMsg('Upscaling failed: the image could not be processed. Try again.');
+          setTimeout(() => setEnhanceSuccessMsg(null), 4000);
+        } finally {
+          setIsUpscaling(false);
+        }
       };
       img.onerror = () => {
         setIsUpscaling(false);
@@ -283,30 +292,36 @@ export function ViewerTab({
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(img, 0, 0);
-          const repaired = repairPanoramaPoles(canvas, {
-            repairNadir: true,
-            repairZenith: true,
-            nadirRadiusRatio: 0.12,
-            zenithRadiusRatio: 0.08,
-            addLogoDisc,
-            discLabel: '360° VR PANORAMA',
-          });
-          onPanoramaChange(repaired.toDataURL('image/png'));
-          setEnhanceSuccessMsg(
-            addLogoDisc
-              ? 'Nadir tripod blindspot repaired and covered with 360° disc label!'
-              : 'Successfully healed nadir tripod blindspot and zenith glare!'
-          );
-          confetti({ particleCount: 35, spread: 55, origin: { y: 0.65 } });
-          setTimeout(() => setEnhanceSuccessMsg(null), 3500);
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0);
+            const repaired = repairPanoramaPoles(canvas, {
+              repairNadir: true,
+              repairZenith: true,
+              nadirRadiusRatio: 0.12,
+              zenithRadiusRatio: 0.08,
+              addLogoDisc,
+              discLabel: '360° VR PANORAMA',
+            });
+            onPanoramaChange(repaired.toDataURL('image/png'));
+            setEnhanceSuccessMsg(
+              addLogoDisc
+                ? 'Nadir tripod blindspot repaired and covered with 360° disc label!'
+                : 'Successfully healed nadir tripod blindspot and zenith glare!'
+            );
+            confetti({ particleCount: 35, spread: 55, origin: { y: 0.65 } });
+            setTimeout(() => setEnhanceSuccessMsg(null), 3500);
+          }
+        } catch {
+          setEnhanceSuccessMsg('Pole repair failed: the image could not be processed. Try again.');
+          setTimeout(() => setEnhanceSuccessMsg(null), 4000);
+        } finally {
+          setIsRepairingPoles(false);
         }
-        setIsRepairingPoles(false);
       };
       img.onerror = () => {
         setIsRepairingPoles(false);

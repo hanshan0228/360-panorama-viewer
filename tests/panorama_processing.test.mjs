@@ -341,3 +341,25 @@ test('share encoding failure and cancellation release the decoded original', asy
   await assert.rejects(cancelled.prepare(undefined, abort.signal));
   assert.equal(cancelled.state.encoded.length, 0);
 });
+
+test('healPanoramaSeam avoids black vertical bands on odd blend widths', () => {
+  const { healPanoramaSeam } = load('seamHealer.ts', { Float32Array });
+  const width = 500, height = 2;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = 180; data[i + 1] = 160; data[i + 2] = 140; data[i + 3] = 255;
+  }
+  const canvas = {
+    width,
+    height,
+    getContext: () => ({
+      getImageData: () => ({ data }),
+      putImageData: () => {},
+      drawImage: () => {},
+    }),
+  };
+  healPanoramaSeam(canvas, 125, () => canvas, false);
+  for (let x = 0; x < width; x++) {
+    assert.ok(data[x * 4] > 100, `pixel x=${x} corrupted to ${data[x * 4]}`);
+  }
+});
