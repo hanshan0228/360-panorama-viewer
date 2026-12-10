@@ -133,6 +133,14 @@ export interface ManagedUser {
   actualCostUsd?: number;
   emailVerified?: boolean;
   hasPurchased?: boolean;
+  referralCode?: string;
+  referralStats?: {
+    code: string;
+    invitedCount: number;
+    creditsEarned: number;
+    monthlyRemaining: number;
+    rewardPerInvite: number;
+  };
   worksCount?: number;
   sharesCount?: number;
   firstLanding?: string;

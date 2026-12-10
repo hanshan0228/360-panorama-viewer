@@ -19,12 +19,14 @@ interface PhotoToVideoModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentPanoramaUrl: string;
+  hasPaidAccess?: boolean;
 }
 
 export function PhotoToVideoModal({
   isOpen,
   onClose,
   currentPanoramaUrl,
+  hasPaidAccess = false,
 }: PhotoToVideoModalProps) {
   const t = useTranslation(advancedTranslations);
   const [aspectRatio, setAspectRatio] = useState<'16:9' | '9:16' | '1:1'>('16:9');
@@ -82,6 +84,7 @@ export function PhotoToVideoModal({
         height,
         rotationRounds: 1,
         tiltDeg: tilt ? 6 : 0,
+        watermark: hasPaidAccess ? undefined : '360panoramaviewer.com',
         onProgress: (pct) => setProgress(pct),
         signal: abortController.signal,
       };

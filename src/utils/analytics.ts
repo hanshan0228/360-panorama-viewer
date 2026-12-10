@@ -13,6 +13,7 @@ export interface AttributionData {
   lastLanding: string;
   lastReferrer: string;
   firstSeenAt: string;
+  referralCode?: string;
 }
 
 const ATTRIBUTION_KEY = 'panorama_attribution_v1';
@@ -89,6 +90,8 @@ export function captureAttribution(): AttributionData | undefined {
     const utmTerm = (params.get('utm_term') || '').slice(0, 128);
     const utmContent = (params.get('utm_content') || '').slice(0, 128);
     const clickId = (params.get('gclid') || params.get('fbclid') || params.get('msclkid') || params.get('ttclid') || '').slice(0, 256);
+    const rawRef = (params.get('ref') || '').trim().replace(/^usr_/, '');
+    const referralCode = /^[a-zA-Z0-9_-]{8,32}$/.test(rawRef) ? rawRef : '';
     const gaClientId = readGaClientId();
 
     let stored: Partial<AttributionData> = {};
@@ -109,6 +112,7 @@ export function captureAttribution(): AttributionData | undefined {
       lastLanding: hasCampaignSignal ? currentLanding : (stored.lastLanding || currentLanding),
       lastReferrer: currentReferrer || stored.lastReferrer || '',
       firstSeenAt: stored.firstSeenAt || new Date().toISOString(),
+      referralCode: referralCode || stored.referralCode || '',
     };
 
     localStorage.setItem(ATTRIBUTION_KEY, JSON.stringify(next));
@@ -120,6 +124,10 @@ export function captureAttribution(): AttributionData | undefined {
 
 export function getAttribution(): AttributionData | undefined {
   return captureAttribution();
+}
+
+export function getStoredReferralCode(): string {
+  return captureAttribution()?.referralCode || '';
 }
 
 /**

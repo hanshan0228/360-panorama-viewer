@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../utils/i18n';
 import { generatorMessages } from '../../utils/generatorTranslations';
-import { Sparkles, X, Zap } from 'lucide-react';
+import { Check, Copy, Gift, Sparkles, X, Zap } from 'lucide-react';
+import { track } from '../../utils/analytics';
 
 interface UpgradePromptProps {
   isOpen: boolean;
@@ -14,6 +15,9 @@ interface UpgradePromptProps {
   proCredits?: number;
   hasPurchasedBefore?: boolean;
   upgradeFeature?: string | null;
+  referralCode?: string;
+  referralInvitedCount?: number;
+  referralCreditsEarned?: number;
   onBuyPack: () => void;
   onSubscribe: () => void;
   onSeePlans: () => void;
@@ -33,12 +37,16 @@ export function UpgradePrompt({
   proCredits = 120,
   hasPurchasedBefore = false,
   upgradeFeature = null,
+  referralCode = '',
+  referralInvitedCount = 0,
+  referralCreditsEarned = 0,
   onBuyPack,
   onSubscribe,
   onSeePlans,
 }: UpgradePromptProps) {
   const t = useTranslation(generatorMessages);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [copiedInvite, setCopiedInvite] = useState(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -144,6 +152,40 @@ export function UpgradePrompt({
             {packCard(true)}
             {subCard(false)}
           </>
+        )}
+
+        {referralCode && !upgradeFeature && (
+          <div className="rounded-xl border border-emerald-400/30 bg-emerald-950/25 p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
+                <Gift className="w-3.5 h-3.5 shrink-0" />
+                <span>{t("Earn +3 free credits per friend")}</span>
+              </div>
+              {referralInvitedCount > 0 && (
+                <span className="text-[10px] font-mono text-emerald-200/80">
+                  {referralInvitedCount} invited · +{referralCreditsEarned} cr
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-emerald-100/75">
+              {t("Share your invite link. When a friend verifies their account, you both get +3 credits (up to 30/mo).")}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                const inviteUrl = `${window.location.origin}/?ref=${encodeURIComponent(referralCode)}`;
+                void navigator.clipboard?.writeText(inviteUrl).then(() => {
+                  setCopiedInvite(true);
+                  track('referral_link_copied', { source: 'upgrade_prompt' });
+                  setTimeout(() => setCopiedInvite(false), 2500);
+                }).catch(() => {});
+              }}
+              className="w-full py-2 px-3 rounded-lg border border-emerald-400/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              {copiedInvite ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedInvite ? t("Invite link copied!") : t("Copy invite link (+3 credits each)")}</span>
+            </button>
+          </div>
         )}
 
         <div className="flex items-center justify-between text-xs">

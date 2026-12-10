@@ -6,6 +6,7 @@ import { emailVerificationSchema, verificationConfig, checkVerificationChallenge
 import { marketingSchema, marketingSendsSchema, consentStatement, handleUnsubscribe, sendReminderBatch, sendWelcomeEmail, sendLifecycleBatch, sendAbandonedCheckoutBatch } from '../../server/marketing.mjs';
 import { handleWorksRequest, saveGeneratedWork, workSchema } from '../../server/works.mjs';
 import { handleShareRequest, shareSchema } from '../../server/shares.mjs';
+import { referralSchemaStatements, normalizeReferralCode, recordReferral, claimReferralReward, getReferralSummary } from '../../server/referrals.mjs';
 // Cloudflare Pages Functions - Edge Commercial Backend with D1 Persistence
 import { handlePayPalRequest, createD1PayPalLedger, paypalConfigured, paypalSchema, formatAdminBilling } from '../../server/paypal.mjs';
 import { handleWaffoRequest, createD1WaffoLedger, waffoConfigured, resolveWaffoMode, enforceWaffoPromptSafety } from '../../server/waffo.mjs';
@@ -341,6 +342,7 @@ async function initializeDb(db: D1Database): Promise<void> {
       );
     `),
     db.prepare('CREATE INDEX IF NOT EXISTS user_sessions_expiry ON user_sessions(expires_at)'),
+    ...referralSchemaStatements.map(sql => db.prepare(sql)),
   ]);
 
   const columns = await db.prepare('PRAGMA table_info(users)').all<{ name: string }>();
@@ -574,13 +576,13 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       authUrl.searchParams.set('state', state);
       authUrl.searchParams.set('prompt', 'select_account');
       const secureFlag = origin.startsWith('https://') ? '; Secure' : '';
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location: authUrl.toString(),
-          'Set-Cookie': `panorama_oauth_state=${nonce}; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag}`,
-        },
-      });
+      const refCode = normalizeReferralCode(new URL(request.url).searchParams.get('ref') || '');
+      const headers = new Headers({ Location: authUrl.toString() });
+      headers.append('Set-Cookie', `panorama_oauth_state=${nonce}; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag}`);
+      if (refCode) {
+        headers.append('Set-Cookie', `panorama_oauth_ref=${refCode}; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag}`);
+      }
+      return new Response(null, { status: 302, headers });
     }
     if (pathname === '/api/auth/google/callback' && request.method === 'GET') {
       const origin = new URL(request.url).origin;
@@ -601,6 +603,13 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         .map((c) => c.trim())
         .find((c) => c.startsWith('panorama_oauth_state='))
         ?.slice('panorama_oauth_state='.length);
+      const cookieRef = normalizeReferralCode(
+        cookieHeader
+          .split(';')
+          .map((c) => c.trim())
+          .find((c) => c.startsWith('panorama_oauth_ref='))
+          ?.slice('panorama_oauth_ref='.length) || ''
+      );
       const parts = state.split('.');
       if (!code || parts.length !== 3 || !cookieNonce || parts[0] !== cookieNonce) {
         return failRedirect('invalid_state');
@@ -731,6 +740,12 @@ export const onRequest: PagesFunction<Env> = async (context) => {
                expires_at = excluded.expires_at`
             ).bind(dayEnd, grantId, now),
           ]);
+          if (cookieRef) {
+            try {
+              const recorded = await recordReferral(env.DB, { inviteeId: userId, referralCode: cookieRef, now });
+              if (recorded) await claimReferralReward(env.DB, { inviteeId: userId, now });
+            } catch { /* Referral reward must never block Google sign-in. */ }
+          }
           user = { id: userId };
         }
 
@@ -740,13 +755,12 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           .bind(sessionToken, user.id, expiresAt)
           .run();
 
-        return new Response(null, {
-          status: 302,
-          headers: {
-            Location: `${origin}/#google-auth=${encodeURIComponent(sessionToken)}`,
-            'Set-Cookie': clearCookie,
-          },
+        const redirectHeaders = new Headers({
+          Location: `${origin}/#google-auth=${encodeURIComponent(sessionToken)}`,
         });
+        redirectHeaders.append('Set-Cookie', clearCookie);
+        redirectHeaders.append('Set-Cookie', `panorama_oauth_ref=; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=0${origin.startsWith('https://') ? '; Secure' : ''}`);
+        return new Response(null, { status: 302, headers: redirectHeaders });
       } catch {
         return failRedirect('oauth_failed');
       }
@@ -795,10 +809,18 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       });
       if (pathname === '/api/user/verify-email' && response.ok) {
         const result = await response.clone().json().catch(() => null) as { success?: boolean; userId?: string; creditsGranted?: number } | null;
-        if (result?.success && result.userId && (result.creditsGranted ?? 0) > 0) {
-          const welcome = sendWelcomeEmail({ db, env, userId: result.userId });
-          if (typeof context.waitUntil === 'function') context.waitUntil(welcome);
-          else void welcome.catch(() => {});
+        if (result?.success && result.userId) {
+          if ((result.creditsGranted ?? 0) > 0) {
+            const welcome = sendWelcomeEmail({ db, env, userId: result.userId });
+            if (typeof context.waitUntil === 'function') context.waitUntil(welcome);
+            else void welcome.catch(() => {});
+          }
+          try {
+            const referral = await claimReferralReward(db, { inviteeId: result.userId });
+            if (referral.rewarded) {
+              return jsonResponse({ ...result, referralBonus: referral.credits });
+            }
+          } catch { /* Referral bonus failure must not break verification. */ }
         }
       }
       return response;
@@ -970,6 +992,10 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             ),
         ]);
         recordRateHit(`register:${authIp}`);
+        const regRefCode = normalizeReferralCode(typeof body.referralCode === 'string' ? body.referralCode : attrStr('referralCode', 64));
+        if (regRefCode) {
+          try { await recordReferral(env.DB, { inviteeId: userId, referralCode: regRefCode }); } catch { /* Non-blocking. */ }
+        }
 
         user = {
           id: userId,
@@ -1042,6 +1068,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       if (!user) return jsonResponse({ success: false, error: 'User not found' }, 404);
       if (user.id.startsWith('usr_guest')) return jsonResponse({ error: 'Register and verify your email to continue.' }, 401);
 
+      const referralStats = await getReferralSummary(env.DB, user.id).catch(() => null);
       return jsonResponse({
         success: true,
         user: {
@@ -1055,6 +1082,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           status: user.status,
           emailVerified: Boolean((await createD1VerificationLedger(env.DB).state(user.id))?.verified_at),
           hasPurchased: await userHasPurchased(user),
+          referralCode: referralStats?.code || '',
+          referralStats: referralStats || undefined,
         },
       });
     }

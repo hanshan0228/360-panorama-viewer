@@ -357,6 +357,8 @@ export function App() {
         creditsTotal: u.creditsTotal ?? u.credits_total ?? 0,
         emailVerified: u.emailVerified === true,
         hasPurchased: typeof u.hasPurchased === 'boolean' ? u.hasPurchased : undefined,
+        referralCode: typeof u.referralCode === 'string' ? u.referralCode : undefined,
+        referralStats: u.referralStats && typeof u.referralStats === 'object' ? u.referralStats : undefined,
         status: u.status || 'active',
         joinedAt: u.createdAt || new Date().toISOString().split('T')[0],
         lastActiveAt: 'Just now',

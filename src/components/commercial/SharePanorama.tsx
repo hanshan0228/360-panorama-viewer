@@ -20,7 +20,13 @@ const getSubpath = () => {
   }
   return "";
 };
-const linkFor = (id: string, lang = "en") => `${typeof window !== "undefined" && window.location ? window.location.origin : ""}${getSubpath()}/s/${id}${lang === "en" ? "" : `?lang=${lang}`}`;
+const linkFor = (id: string, lang = "en", refCode = "") => {
+  const params = new URLSearchParams();
+  if (lang !== "en") params.set("lang", lang);
+  if (refCode) params.set("ref", refCode);
+  const qs = params.toString();
+  return `${typeof window !== "undefined" && window.location ? window.location.origin : ""}${getSubpath()}/s/${id}${qs ? `?${qs}` : ""}`;
+};
 const button = "rounded-xl border border-cyan-400/30 bg-cyan-400/10 px-4 py-2 text-sm text-cyan-100 hover:bg-cyan-400/20 disabled:opacity-40 disabled:cursor-wait";
 
 async function shareApi(token: string | null, path = "", init: RequestInit = {}, signal?: AbortSignal) {
@@ -95,7 +101,8 @@ export function SharePanoramaModal({
   const [embedShareId, setEmbedShareId] = useState<string | null>(null);
   const [newlyCreatedShareId, setNewlyCreatedShareId] = useState<string | null>(null);
   const [newlyCreatedUrl, setNewlyCreatedUrl] = useState<string | null>(null);
-  const currentShareUrl = newlyCreatedShareId ? linkFor(newlyCreatedShareId, lang) : newlyCreatedUrl;
+  const refCode = accountId && !accountId.startsWith("usr_guest") ? accountId.replace(/^usr_/, "") : "";
+  const currentShareUrl = newlyCreatedShareId ? linkFor(newlyCreatedShareId, lang, refCode) : newlyCreatedUrl;
   const token = localStorage.getItem("panorama_server_user_token");
 
   useEffect(() => {
@@ -143,9 +150,11 @@ export function SharePanoramaModal({
     const data = await shareApi(token, `?${query}`, { method: "POST", headers: { "Content-Type": blob.type }, body: blob }, signal);
     if (signal.aborted || localStorage.getItem("panorama_server_user_token") !== token) return;
     const newShare = data.share;
-    const shareUrl = linkFor(newShare.id, lang);
+    const shareUrl = linkFor(newShare.id, lang, refCode);
+    const bonus = Number(data.showcaseBonusCredits || 0);
+    if (bonus > 0) window.dispatchEvent(new CustomEvent("panorama-user-refresh"));
     void uploadShareThumbnail(newShare.id, blob, token || "").catch(() => {});
-    track('panorama_share_created', { listed, allowDownload });
+    track('panorama_share_created', { listed, allowDownload, showcaseBonusCredits: bonus });
     setShares(prev => [newShare, ...prev.filter(row => row.id !== newShare.id)]);
     setNewlyCreatedShareId(newShare.id);
     setNewlyCreatedUrl(shareUrl);
@@ -159,15 +168,25 @@ export function SharePanoramaModal({
         copied = false;
       }
     }
-    setNotice(copied
-      ? { width: prepared.width, height: prepared.height, compressed: prepared.compressed }
-      : 'Share link created! Copy the link above.');
+    if (bonus > 0) {
+      setNotice(`+${bonus} credit earned for publishing to Showcase! Link ${copied ? 'copied to clipboard.' : 'ready above.'}`);
+    } else {
+      setNotice(copied
+        ? { width: prepared.width, height: prepared.height, compressed: prepared.compressed }
+        : 'Share link created! Copy the link above.');
+    }
   });
 
   const update = (share: Share, body: Record<string, unknown>) => run(async signal => {
-    await shareApi(token, `/${share.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, signal);
-    if (!signal.aborted && localStorage.getItem("panorama_server_user_token") === token) setShares(prev => prev.map(row =>
-      row.id === share.id ? { ...row, ...(body.action === "revoke" ? { revoked: true } : body) } : row));
+    const res = await shareApi(token, `/${share.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, signal);
+    if (!signal.aborted && localStorage.getItem("panorama_server_user_token") === token) {
+      setShares(prev => prev.map(row =>
+        row.id === share.id ? { ...row, ...(body.action === "revoke" ? { revoked: true } : body) } : row));
+      if (Number(res?.showcaseBonusCredits || 0) > 0) {
+        window.dispatchEvent(new CustomEvent("panorama-user-refresh"));
+        setNotice(`+${res.showcaseBonusCredits} credit earned for publishing to Showcase!`);
+      }
+    }
   });
 
   if (!isOpen) return null;
@@ -222,6 +241,29 @@ export function SharePanoramaModal({
           <button type="button" className={button} onClick={() => setEmbedShareId(newlyCreatedShareId)}>{t("Embed code")}</button>
           <a className={`${button} shrink-0`} href={currentShareUrl ?? newlyCreatedUrl} target="_blank" rel="noopener noreferrer">{t("Open ↗")}</a>
         </div>
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+          <a
+            href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Explore my interactive 360° panorama: ${title.trim() || '360° scene'}`)}&url=${encodeURIComponent(currentShareUrl ?? newlyCreatedUrl ?? "")}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => track('share_social_click', { platform: 'x', share_id: newlyCreatedShareId })}
+            className="rounded-lg border border-cyan-400/30 bg-slate-950/70 px-3 py-1.5 text-cyan-200 hover:bg-cyan-400/15 transition-colors"
+          >
+            {t("Post on X")}
+          </a>
+          <a
+            href={`https://www.reddit.com/submit?url=${encodeURIComponent(currentShareUrl ?? newlyCreatedUrl ?? "")}&title=${encodeURIComponent(`${title.trim() || 'Interactive 360° panorama'} [360° Interactive]`)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => track('share_social_click', { platform: 'reddit', share_id: newlyCreatedShareId })}
+            className="rounded-lg border border-cyan-400/30 bg-slate-950/70 px-3 py-1.5 text-cyan-200 hover:bg-cyan-400/15 transition-colors"
+          >
+            {t("Share on Reddit")}
+          </a>
+          {refCode && (
+            <span className="text-[11px] text-teal-300/80 ml-auto">{t("Includes your invite link (+3 credits when a friend joins)")}</span>
+          )}
+        </div>
       </div>
     )}
 
@@ -254,7 +296,8 @@ export function SharePanoramaModal({
       <label className="mt-2 flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
         <input type="checkbox" checked={listed} onChange={event => setListed(event.target.checked)} className="mt-0.5 rounded" />
         <span>
-          {t("List publicly in the")} <a href={lang === 'en' ? '/showcase/' : `/showcase/?lang=${lang}`} target="_blank" rel="noopener noreferrer" className="text-cyan-300 underline hover:text-cyan-200">{t("360 Panorama Showcase")}</a>
+          {t("List publicly in the")} <a href={lang === 'en' ? '/showcase/' : `/showcase/?lang=${lang}`} target="_blank" rel="noopener noreferrer" className="text-cyan-300 underline hover:text-cyan-200">{t("360 Panorama Showcase")}</a>{' '}
+          <span className="inline-block ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">+1 credit/day</span>
           <span className="block text-[11px] text-slate-400">{t("Off by default. Public links are indexed by search engines and appear on the showcase page; you can unlist at any time.")}</span>
         </span>
       </label>
@@ -314,7 +357,7 @@ export function SharePanoramaModal({
             <span className="text-[11px] text-slate-400 shrink-0">{createdDate}</span>
           </div>
           <p className="mt-1 text-xs text-slate-400">{share.width} × {share.height}</p>
-          {!share.revoked && <><input aria-label={t("Share link for {title}").replace("{title}", () => String(share.title))} readOnly value={linkFor(share.id, lang)} onFocus={event => event.target.select()} className="my-2.5 w-full rounded-lg bg-slate-950 p-2 text-xs font-mono text-slate-300 border border-slate-800" /><div className="flex flex-wrap gap-2">
+          {!share.revoked && <><input aria-label={t("Share link for {title}").replace("{title}", () => String(share.title))} readOnly value={linkFor(share.id, lang, refCode)} onFocus={event => event.target.select()} className="my-2.5 w-full rounded-lg bg-slate-950 p-2 text-xs font-mono text-slate-300 border border-slate-800" /><div className="flex flex-wrap gap-2">
             {typeof navigator !== "undefined" && typeof navigator.share === "function" && (
               <button
                 type="button"
@@ -322,16 +365,16 @@ export function SharePanoramaModal({
                 onClick={() => {
                   void navigator.share({
                     title: share.title || t("Share your panorama"),
-                    url: linkFor(share.id, lang),
+                    url: linkFor(share.id, lang, refCode),
                   }).catch(() => {});
                 }}
               >
                 {t("Share")}
               </button>
             )}
-            <button type="button" className={button} onClick={() => { if (!navigator.clipboard?.writeText) { setError("Select and copy the link above."); return; } void navigator.clipboard.writeText(linkFor(share.id, lang)).then(() => setNotice("Link copied.")).catch(() => setError("Copy failed. Select and copy the link above.")); }}>{t("Copy link")}</button>
+            <button type="button" className={button} onClick={() => { if (!navigator.clipboard?.writeText) { setError("Select and copy the link above."); return; } void navigator.clipboard.writeText(linkFor(share.id, lang, refCode)).then(() => setNotice("Link copied.")).catch(() => setError("Copy failed. Select and copy the link above.")); }}>{t("Copy link")}</button>
             <button type="button" className={button} onClick={() => setEmbedShareId(share.id)}>{t("Embed code")}</button>
-            <a className={button} href={linkFor(share.id, lang)} target="_blank" rel="noopener noreferrer">{t("Open")}</a>
+            <a className={button} href={linkFor(share.id, lang, refCode)} target="_blank" rel="noopener noreferrer">{t("Open")}</a>
             <button type="button" disabled={busy} className={button} onClick={() => update(share, { allowDownload: !share.allowDownload })}>{share.allowDownload ? t("Hide download") : t("Allow download")}</button>
             <button type="button" disabled={busy} className={button} onClick={() => update(share, { listed: !share.listed })}>{share.listed ? t("Remove from showcase") : t("List in showcase")}</button>
             <button type="button" disabled={busy} className={button} onClick={() => update(share, { action: "revoke" })}>{t("Revoke link")}</button>
@@ -359,9 +402,17 @@ export function SharedPanorama({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const homeHref = `${getSubpath()}/${lang === "en" ? "" : `?lang=${lang}`}`;
-  const remixPrompt = share?.title ? encodeURIComponent(share.title) : "";
-  const remixHref = `${getSubpath()}/${lang === "en" ? (remixPrompt ? `?prompt=${remixPrompt}` : "") : `?lang=${lang}${remixPrompt ? `&prompt=${remixPrompt}` : ""}`}`;
+  const inboundRef = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("ref") || "" : "";
+  const buildTarget = (extra: Record<string, string> = {}) => {
+    const params = new URLSearchParams();
+    if (lang !== "en") params.set("lang", lang);
+    if (inboundRef) params.set("ref", inboundRef);
+    for (const [k, v] of Object.entries(extra)) if (v) params.set(k, v);
+    const qs = params.toString();
+    return `${getSubpath()}/${qs ? `?${qs}` : ""}`;
+  };
+  const homeHref = buildTarget();
+  const remixHref = buildTarget(share?.title ? { prompt: share.title } : {});
   useEffect(() => {
     const abort = new AbortController(); let localUrl = "";
     const signal = combineAbortSignals([abort.signal, AbortSignal.timeout(45000)]);

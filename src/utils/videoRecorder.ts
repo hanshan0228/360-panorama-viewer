@@ -7,8 +7,37 @@ export interface VideoRecordOptions {
   height: number;
   rotationRounds?: number;
   tiltDeg?: number;
+  watermark?: string;
   onProgress?: (percent: number) => void;
   signal?: AbortSignal;
+}
+
+export function drawCornerWatermark(ctx: CanvasRenderingContext2D, width: number, height: number, label: string) {
+  const text = label.trim();
+  if (!text) return;
+  const fontSize = Math.max(13, Math.round(Math.min(width, height) * 0.022));
+  const padX = Math.round(fontSize * 0.75);
+  const padY = Math.round(fontSize * 0.42);
+  const margin = Math.round(Math.min(width, height) * 0.026);
+  ctx.save();
+  ctx.font = `600 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+  const textWidth = ctx.measureText(text).width;
+  const boxW = textWidth + padX * 2;
+  const boxH = fontSize + padY * 2;
+  const x = width - boxW - margin;
+  const y = height - boxH - margin;
+  const radius = Math.round(boxH / 2);
+  ctx.fillStyle = 'rgba(4, 14, 34, 0.56)';
+  ctx.strokeStyle = 'rgba(34, 211, 238, 0.35)';
+  ctx.lineWidth = Math.max(1, Math.round(fontSize * 0.06));
+  ctx.beginPath();
+  ctx.roundRect(x, y, boxW, boxH, radius);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(240, 249, 255, 0.9)';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + padX, y + boxH / 2 + 0.5);
+  ctx.restore();
 }
 
 export async function renderPanoramaToVideoBlob(
@@ -16,7 +45,7 @@ export async function renderPanoramaToVideoBlob(
   options: VideoRecordOptions
 ): Promise<Blob> {
   const { durationSeconds = 8, fps = 30, width = 1920, height = 1080,
-    rotationRounds = 1, tiltDeg = 0, onProgress, signal } = options;
+    rotationRounds = 1, tiltDeg = 0, watermark, onProgress, signal } = options;
   if (![durationSeconds, fps, width, height].every(value => Number.isFinite(value) && value > 0)
     || !Number.isFinite(rotationRounds) || !Number.isFinite(tiltDeg)) {
     throw new Error('Invalid video recording options');
@@ -83,7 +112,15 @@ export async function renderPanoramaToVideoBlob(
           scene.add(new THREE.Mesh(geometry, material));
           const mimeType = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
             .find(type => MediaRecorder.isTypeSupported(type));
-          stream = canvas.captureStream(fps);
+          const compositeCanvas = watermark ? document.createElement('canvas') : null;
+          let compositeCtx: CanvasRenderingContext2D | null = null;
+          if (compositeCanvas) {
+            compositeCanvas.width = width;
+            compositeCanvas.height = height;
+            compositeCtx = compositeCanvas.getContext('2d');
+          }
+          const captureTarget = compositeCanvas && compositeCtx ? compositeCanvas : canvas;
+          stream = captureTarget.captureStream(fps);
           try {
             recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8_000_000 });
           } catch {
@@ -123,6 +160,10 @@ export async function renderPanoramaToVideoBlob(
               const phi = THREE.MathUtils.degToRad(tiltDeg * Math.sin(progress * Math.PI * 2));
               camera.rotation.set(phi, -theta, 0, 'YXZ');
               renderer!.render(scene, camera);
+              if (compositeCtx && watermark) {
+                compositeCtx.drawImage(canvas, 0, 0, width, height);
+                drawCornerWatermark(compositeCtx, width, height, watermark);
+              }
               onProgress?.(Math.round(progress * 100));
               currentFrame++;
             } catch (error) { fail(error); }

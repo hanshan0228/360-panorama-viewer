@@ -135,33 +135,44 @@ export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: Sho
         {shares.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {shares.slice(0, 24).map((share, index) => (
-              <a
+              <div
                 key={share.id}
-                href={localHref(`/s/${share.id}`)}
-                className="group rounded-2xl overflow-hidden border border-cyan-500/20 bg-[#030c1d]/80 hover:border-cyan-400/60 transition-colors"
+                className="group rounded-2xl overflow-hidden border border-cyan-500/20 bg-[#030c1d]/80 hover:border-cyan-400/60 transition-colors flex flex-col"
               >
-                <div className={`aspect-[2/1] overflow-hidden ${loadedThumbs[share.id] ? 'bg-[#020914]' : 'bg-gradient-to-br from-[#061833] via-[#082240] to-[#041225] animate-pulse'}`}>
-                  <img
-                    src={`/api/shares/${share.id}/thumbnail`}
-                    alt={t("{title} — 360° equirectangular panorama ({width}×{height})").replace("{title}", () => String(share.title)).replace("{width}", () => String(share.width)).replace("{height}", () => String(share.height))}
-                    width={share.width}
-                    height={share.height}
-                    loading={index < 6 ? 'eager' : 'lazy'}
-                    decoding="async"
-                    onLoad={() => setLoadedThumbs(prev => (prev[share.id] ? prev : { ...prev, [share.id]: true }))}
-                    onError={() => setLoadedThumbs(prev => (prev[share.id] ? prev : { ...prev, [share.id]: true }))}
-                    className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-500 ${loadedThumbs[share.id] ? 'opacity-100' : 'opacity-0'}`}
-                  />
+                <a href={localHref(`/s/${share.id}`)} className="block">
+                  <div className={`aspect-[2/1] overflow-hidden ${loadedThumbs[share.id] ? 'bg-[#020914]' : 'bg-gradient-to-br from-[#061833] via-[#082240] to-[#041225] animate-pulse'}`}>
+                    <img
+                      src={`/api/shares/${share.id}/thumbnail`}
+                      alt={t("{title} — 360° equirectangular panorama ({width}×{height})").replace("{title}", () => String(share.title)).replace("{width}", () => String(share.width)).replace("{height}", () => String(share.height))}
+                      width={share.width}
+                      height={share.height}
+                      loading={index < 6 ? 'eager' : 'lazy'}
+                      decoding="async"
+                      onLoad={() => setLoadedThumbs(prev => (prev[share.id] ? prev : { ...prev, [share.id]: true }))}
+                      onError={() => setLoadedThumbs(prev => (prev[share.id] ? prev : { ...prev, [share.id]: true }))}
+                      className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-500 ${loadedThumbs[share.id] ? 'opacity-100' : 'opacity-0'}`}
+                    />
+                  </div>
+                </a>
+                <div className="p-4 flex items-center justify-between gap-3">
+                  <a href={localHref(`/s/${share.id}`)} className="min-w-0 flex-1 space-y-1">
+                    <h3 className="text-sm font-bold text-white truncate group-hover:text-cyan-300 transition-colors">
+                      {share.title}
+                    </h3>
+                    <p className="text-xs text-cyan-300/60 font-mono">
+                      {share.width}×{share.height} {t("• 360° panorama")}
+                    </p>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => onOpenInStudio('', share.title, 'custom')}
+                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-400/15 hover:bg-cyan-400/25 border border-cyan-400/35 text-cyan-200 text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>{t("Remix")}</span>
+                  </button>
                 </div>
-                <div className="p-4 space-y-1">
-                  <h3 className="text-sm font-bold text-white truncate group-hover:text-cyan-300 transition-colors">
-                    {share.title}
-                  </h3>
-                  <p className="text-xs text-cyan-300/60 font-mono">
-                    {share.width}×{share.height} {t("• 360° panorama")}
-                  </p>
-                </div>
-              </a>
+              </div>
             ))}
           </div>
         ) : (

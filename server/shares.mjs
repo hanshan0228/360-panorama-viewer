@@ -125,6 +125,20 @@ export function inspectSharedImage(bytes, contentType) {
   throw new TypeError('Incomplete JPEG');
 }
 
+async function maybeGrantShowcaseReward(db, userId) {
+  try {
+    const ver = await db.prepare('SELECT verified_at FROM email_verifications WHERE user_id = ?').bind(userId).first();
+    if (!ver?.verified_at) return 0;
+    const allowed = await consumeLimit(db, 'showcase-reward:' + userId, 1, 86400000);
+    if (!allowed) return 0;
+    const res = await db.prepare("UPDATE users SET credits_balance = credits_balance + 1, credits_total = credits_total + 1 WHERE id = ? AND status = 'active'")
+      .bind(userId).run();
+    return res?.meta?.changes ? 1 : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export async function handleShareRequest({ request, db, storage }) {
   if (!db || !storage) return json({ error: 'Panorama sharing is not available on this server yet.' }, 503);
   const rawDb = db;
@@ -220,7 +234,8 @@ export async function handleShareRequest({ request, db, storage }) {
         try { await storage.delete(`panorama:${shareId}`); await db.prepare('DELETE FROM panorama_shares WHERE id = ?').bind(shareId).run(); } catch { /* Retain capacity for unconfirmed physical cleanup. */ }
         throw error;
       }
-      return json({ share: { id: shareId, title, width, height, allowDownload, listed, createdAt } }, 201);
+      const showcaseBonusCredits = listed ? await maybeGrantShowcaseReward(db, user.id) : 0;
+      return json({ share: { id: shareId, title, width, height, allowDownload, listed, createdAt }, showcaseBonusCredits }, 201);
     }
     if (id && media === 'thumbnail' && method === 'POST') {
       const row = await db.prepare('SELECT owner_id FROM panorama_shares WHERE id = ? AND revoked_at IS NULL AND ready = 1').bind(id).first();
@@ -239,7 +254,7 @@ export async function handleShareRequest({ request, db, storage }) {
       return json({ success: true });
     }
     if (id && !media && method === 'POST') {
-      const row = await db.prepare('SELECT owner_id FROM panorama_shares WHERE id = ? AND revoked_at IS NULL AND ready = 1').bind(id).first();
+      const row = await db.prepare('SELECT owner_id, listed FROM panorama_shares WHERE id = ? AND revoked_at IS NULL AND ready = 1').bind(id).first();
       if (!row || row.owner_id !== user.id) return json({ error: 'Share not found' }, 404);
       const body = JSON.parse(new TextDecoder().decode(await readLimited(request, 1024)));
       if (body.action === 'revoke') {
@@ -253,7 +268,8 @@ export async function handleShareRequest({ request, db, storage }) {
       if (typeof body.listed === 'boolean') updates.push(['listed', body.listed ? 1 : 0]);
       if (!updates.length) return json({ error: 'Specify download permission, showcase listing, or revoke the link.' }, 400);
       for (const [column, value] of updates) await db.prepare(`UPDATE panorama_shares SET ${column} = ? WHERE id = ? AND owner_id = ?`).bind(value, id, user.id).run();
-      return json({ success: true });
+      const showcaseBonusCredits = body.listed === true && !row.listed ? await maybeGrantShowcaseReward(db, user.id) : 0;
+      return json({ success: true, showcaseBonusCredits });
     }
     return json({ error: 'Method not allowed' }, 405);
   } catch (error) {

@@ -77,7 +77,7 @@ export function EmbedViewer({ textureUrl, autoRotate = false }: EmbedViewerProps
       {/* Discreet Branding & Viral Backlink Badge (Bottom Right) */}
       <div className="absolute bottom-3 right-3 z-30">
         <a
-          href={`https://360panoramaviewer.com${withLanguageHref('/', lang)}`}
+          href={`https://360panoramaviewer.com${withLanguageHref('/', lang)}${lang === 'en' ? '?' : '&'}utm_source=embed&utm_medium=badge`}
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center gap-2 px-3 py-1.5 bg-[#040e22]/85 hover:bg-[#040e22] text-white rounded-xl backdrop-blur-xl border border-cyan-400/30 shadow-[0_4px_20px_rgba(0,242,254,0.25)] text-xs font-semibold group transition-all"

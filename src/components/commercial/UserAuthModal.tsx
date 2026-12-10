@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { X, User, AlertCircle, LogOut, Coins } from 'lucide-react';
 import { authServerUser, paypalRequest, fetchAuthConfiguration, emailVerificationRequest, type AuthConfiguration, type PayPalConfig } from '../../utils/commercialApi';
 import { VerificationChallenge } from './VerificationChallenge';
-import { track } from '../../utils/analytics';
+import { track, getStoredReferralCode } from '../../utils/analytics';
 import type { ManagedUser } from '../../types/panorama';
 
 interface UserAuthModalProps {
@@ -249,7 +249,10 @@ export function UserAuthModal({ isOpen, onClose, onOpenWorks, currentUser, onAut
           <div className="space-y-3">
             <div className={isRegisterMode ? 'rounded-2xl border border-cyan-400/35 bg-cyan-950/30 p-3 space-y-2' : ''}>
               <a
-                href="/api/auth/google/start"
+                href={(() => {
+                  const ref = getStoredReferralCode();
+                  return ref ? `/api/auth/google/start?ref=${encodeURIComponent(ref)}` : '/api/auth/google/start';
+                })()}
                 onClick={() => {
                   track('auth_google_start', { mode: isRegisterMode ? 'register' : 'login' });
                   if (typeof sessionStorage !== 'undefined' && typeof window !== 'undefined') {

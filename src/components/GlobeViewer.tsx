@@ -3,14 +3,16 @@ import { landingMessages } from '../utils/landingTranslations';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RotateCw, Sun, Moon, Compass, Pause, Play, Maximize, Minimize, ZoomIn, ZoomOut, Download, Grid, Video, Square } from 'lucide-react';
+import { drawCornerWatermark } from '../utils/videoRecorder';
 
 interface GlobeViewerProps {
   textureUrl: string;
   bumpMapUrl?: string;
   className?: string;
+  showWatermark?: boolean;
 }
 
-export function GlobeViewer({ textureUrl, bumpMapUrl, className = '' }: GlobeViewerProps) {
+export function GlobeViewer({ textureUrl, bumpMapUrl, className = '', showWatermark = true }: GlobeViewerProps) {
   const t = useTranslation(landingMessages);
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -44,6 +46,7 @@ export function GlobeViewer({ textureUrl, bumpMapUrl, className = '' }: GlobeVie
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recordStreamRef = useRef<MediaStream | null>(null);
   const recordStopTimerRef = useRef<number | null>(null);
+  const recordFrameTimerRef = useRef<number | null>(null);
   const recordingSpinRef = useRef<{ active: boolean; startTime: number; durationMs: number; startY: number } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [webglError, setWebglError] = useState(false);
@@ -71,6 +74,10 @@ export function GlobeViewer({ textureUrl, bumpMapUrl, className = '' }: GlobeVie
     if (recordStopTimerRef.current !== null) {
       clearTimeout(recordStopTimerRef.current);
       recordStopTimerRef.current = null;
+    }
+    if (recordFrameTimerRef.current !== null) {
+      clearInterval(recordFrameTimerRef.current);
+      recordFrameTimerRef.current = null;
     }
     recordingSpinRef.current = null;
     if (recordStreamRef.current) {
@@ -382,7 +389,23 @@ export function GlobeViewer({ textureUrl, bumpMapUrl, className = '' }: GlobeVie
     const mimeType = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
       .find(type => MediaRecorder.isTypeSupported(type));
     try {
-      const stream = canvas.captureStream(30);
+      let captureTarget: HTMLCanvasElement & { captureStream?: (fps?: number) => MediaStream } = canvas;
+      if (showWatermark) {
+        const composite = document.createElement('canvas');
+        composite.width = canvas.width;
+        composite.height = canvas.height;
+        const ctx = composite.getContext('2d');
+        if (ctx) {
+          const drawFrame = () => {
+            ctx.drawImage(canvas, 0, 0, composite.width, composite.height);
+            drawCornerWatermark(ctx, composite.width, composite.height, '360panoramaviewer.com');
+          };
+          drawFrame();
+          recordFrameTimerRef.current = window.setInterval(drawFrame, 1000 / 30);
+          captureTarget = composite;
+        }
+      }
+      const stream = captureTarget.captureStream!(30);
       recordStreamRef.current = stream;
       let recorder: MediaRecorder;
       try {

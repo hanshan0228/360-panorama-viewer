@@ -2546,6 +2546,7 @@ export function GeneratorTab({
         isOpen={isVideoModalOpen}
         onClose={() => setIsVideoModalOpen(false)}
         currentPanoramaUrl={currentPanoramaUrl}
+        hasPaidAccess={hasPaidExportAccess}
       />
 
       <MyWorks isOpen={isWorksOpen} accountId={currentUser.id} onClose={() => onWorksOpenChange(false)} onOpen={async (original, share, signal, selectedPrompt) => {
@@ -2568,6 +2569,9 @@ export function GeneratorTab({
         proCredits={billingConfig.proMonthlyCredits}
         hasPurchasedBefore={hasPurchased}
         upgradeFeature={upgradeFeature}
+        referralCode={currentUser.referralCode || (!currentUser.id.startsWith('usr_guest') ? currentUser.id.replace(/^usr_/, '') : '')}
+        referralInvitedCount={currentUser.referralStats?.invitedCount ?? 0}
+        referralCreditsEarned={currentUser.referralStats?.creditsEarned ?? 0}
         onBuyPack={() => onChoosePack?.('pack-25')}
         onSubscribe={() => onChoosePlan?.('pro', 'monthly')}
         onSeePlans={() => { setIsUpgradeOpen(false); setUpgradeFeature(null); onNavigateTab('pricing'); }}
