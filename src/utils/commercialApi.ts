@@ -486,6 +486,75 @@ export async function adminFetchMarketingStats(): Promise<{
   return null;
 }
 
+export interface AdminGrowthConfig {
+  referralEnabled: boolean;
+  referralCreditsEach: number;
+  referralMonthlyCap: number;
+  showcaseRewardEnabled: boolean;
+  showcaseRewardCredits: number;
+}
+
+export interface AdminGrowthOverview {
+  config: AdminGrowthConfig;
+  stats: {
+    totalReferrals: number;
+    rewardedReferrals: number;
+    rewardedLast30d: number;
+    totalCreditsGranted: number;
+    publicShowcaseCount: number;
+  };
+  topInviters: Array<{
+    userId: string;
+    email: string | null;
+    name: string | null;
+    creditsBalance: number | null;
+    totalInvited: number;
+    rewardedCount: number;
+    creditsEarned: number;
+    lastInviteAt: number | null;
+  }>;
+  recentReferrals: Array<{
+    inviteeId: string;
+    inviterId: string;
+    status: string;
+    creditsEach: number;
+    createdAt: number;
+    rewardedAt: number | null;
+    inviterEmail: string | null;
+    inviteeEmail: string | null;
+  }>;
+}
+
+export async function adminFetchGrowthOverview(): Promise<AdminGrowthOverview | null> {
+  try {
+    const res = await fetch('/api/admin/growth', { headers: getAdminHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.success) return data as AdminGrowthOverview;
+    }
+  } catch {
+    // fallback
+  }
+  return null;
+}
+
+export async function adminSaveGrowthConfig(config: AdminGrowthConfig): Promise<AdminGrowthConfig | null> {
+  try {
+    const res = await fetch('/api/admin/growth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAdminHeaders() },
+      body: JSON.stringify({ config }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.success && data.config) return data.config as AdminGrowthConfig;
+    }
+  } catch {
+    // fallback
+  }
+  return null;
+}
+
 export async function adminTriggerMarketing(
   kind: 'abandoned-checkout' | 'lifecycle' | 'reminders'
 ): Promise<{ success: boolean; sent?: number; enabled?: boolean; error?: string }> {

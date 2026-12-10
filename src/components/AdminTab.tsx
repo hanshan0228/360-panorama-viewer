@@ -37,6 +37,7 @@ import {
   Shuffle,
   Mail,
   ExternalLink,
+  Gift,
 } from 'lucide-react';
 import type {
   ModelEndpointConfig,
@@ -92,6 +93,10 @@ import {
   adminUpdateCredentialsServer,
   adminFetchMarketingStats,
   adminTriggerMarketing,
+  adminFetchGrowthOverview,
+  adminSaveGrowthConfig,
+  type AdminGrowthConfig,
+  type AdminGrowthOverview,
   fetchPublicBillingConfig,
   adminFetchUserDetailServer,
   adminFetchWorksOverviewServer,
@@ -112,7 +117,7 @@ export function AdminTab() {
 
   // Active sub navigation
   const [activeSubSection, setActiveSubSection] = useState<
-    'models' | 'users' | 'activity' | 'subscriptions' | 'payments' | 'billing' | 'security'
+    'models' | 'users' | 'activity' | 'subscriptions' | 'payments' | 'billing' | 'growth' | 'security'
   >('models');
 
   // Current session user
@@ -171,6 +176,16 @@ export function AdminTab() {
     abandonedCheckoutSent: number;
   } | null>(null);
   const [marketingSending, setMarketingSending] = useState<string | null>(null);
+  const [growthOverview, setGrowthOverview] = useState<AdminGrowthOverview | null>(null);
+  const [growthConfig, setGrowthConfig] = useState<AdminGrowthConfig>({
+    referralEnabled: true,
+    referralCreditsEach: 3,
+    referralMonthlyCap: 10,
+    showcaseRewardEnabled: true,
+    showcaseRewardCredits: 1,
+  });
+  const [growthLoading, setGrowthLoading] = useState(false);
+  const [growthSaving, setGrowthSaving] = useState(false);
 
   const handleTriggerMarketing = async (kind: 'abandoned-checkout' | 'lifecycle' | 'reminders', label: string) => {
     if (!isServerMode) {
@@ -262,6 +277,22 @@ export function AdminTab() {
     adminFetchMarketingStats().then((stats) => {
       if (active && stats) setMarketingStats(stats);
     });
+    return () => { active = false; };
+  }, [isAuthenticated, isServerMode, activeSubSection]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !isServerMode || activeSubSection !== 'growth') return;
+    let active = true;
+    setGrowthLoading(true);
+    adminFetchGrowthOverview()
+      .then((overview) => {
+        if (!active || !overview) return;
+        setGrowthOverview(overview);
+        setGrowthConfig(overview.config);
+      })
+      .finally(() => {
+        if (active) setGrowthLoading(false);
+      });
     return () => { active = false; };
   }, [isAuthenticated, isServerMode, activeSubSection]);
 
@@ -1225,6 +1256,19 @@ export function AdminTab() {
             >
               <CreditCard className="w-3.5 h-3.5" />
               <span>定价规则</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveSubSection('growth')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                activeSubSection === 'growth'
+                  ? 'bg-gradient-to-r from-emerald-400 to-cyan-500 text-slate-950 shadow-md shadow-emerald-500/30'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Gift className="w-3.5 h-3.5" />
+              <span>裂变增长</span>
             </button>
 
             <button
@@ -3116,6 +3160,228 @@ export function AdminTab() {
           </div>
         </div>
         </>
+      )}
+
+      {/* ================= SECTION 5.5: Growth & Referral Management ================= */}
+      {activeSubSection === 'growth' && (
+        <div className="space-y-6 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
+              <div className="text-[11px] text-slate-400">总邀请记录</div>
+              <div className="mt-1 text-xl font-black text-white font-mono">{growthOverview?.stats.totalReferrals ?? 0}</div>
+            </div>
+            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
+              <div className="text-[11px] text-slate-400">已验证发奖</div>
+              <div className="mt-1 text-xl font-black text-emerald-300 font-mono">{growthOverview?.stats.rewardedReferrals ?? 0}</div>
+            </div>
+            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
+              <div className="text-[11px] text-slate-400">近 30 天发奖</div>
+              <div className="mt-1 text-xl font-black text-cyan-300 font-mono">{growthOverview?.stats.rewardedLast30d ?? 0}</div>
+            </div>
+            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
+              <div className="text-[11px] text-slate-400">累计发放邀请积分</div>
+              <div className="mt-1 text-xl font-black text-amber-300 font-mono">{growthOverview?.stats.totalCreditsGranted ?? 0}</div>
+            </div>
+            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
+              <div className="text-[11px] text-slate-400">公开广场作品</div>
+              <div className="mt-1 text-xl font-black text-teal-300 font-mono">{growthOverview?.stats.publicShowcaseCount ?? 0}</div>
+            </div>
+          </div>
+
+          <div className="bg-slate-900/60 backdrop-blur-xl border border-slate-800 p-6 rounded-2xl shadow-xl space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+              <div>
+                <h3 className="font-bold text-white text-sm">裂变激励开关与防刷风控</h3>
+                <p className="text-slate-400 text-[11px] mt-0.5">实时写入 D1 数据库，保存后立即生效，无需重新部署</p>
+              </div>
+              <button
+                type="button"
+                disabled={growthLoading}
+                onClick={() => {
+                  setGrowthLoading(true);
+                  adminFetchGrowthOverview()
+                    .then((overview) => {
+                      if (!overview) return;
+                      setGrowthOverview(overview);
+                      setGrowthConfig(overview.config);
+                    })
+                    .finally(() => setGrowthLoading(false));
+                }}
+                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {growthLoading ? '刷新中...' : '刷新数据'}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/50 p-4">
+                <label className="flex items-center justify-between cursor-pointer">
+                  <div>
+                    <div className="font-bold text-white">双边邀请返积分</div>
+                    <div className="text-[11px] text-slate-400">关闭后前端隐藏邀请卡片且停止发奖</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={growthConfig.referralEnabled}
+                    onChange={(e) => setGrowthConfig({ ...growthConfig, referralEnabled: e.target.checked })}
+                    className="w-4 h-4 accent-emerald-400"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label className="text-[11px] text-slate-400 block mb-1">每次双方各得积分</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={50}
+                      value={growthConfig.referralCreditsEach}
+                      onChange={(e) => setGrowthConfig({ ...growthConfig, referralCreditsEach: Math.max(0, Number(e.target.value) || 0) })}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-slate-400 block mb-1">单人 30 天上限（人数）</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={500}
+                      value={growthConfig.referralMonthlyCap}
+                      onChange={(e) => setGrowthConfig({ ...growthConfig, referralMonthlyCap: Math.max(0, Number(e.target.value) || 0) })}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/50 p-4">
+                <label className="flex items-center justify-between cursor-pointer">
+                  <div>
+                    <div className="font-bold text-white">广场每日首次公开投稿奖励</div>
+                    <div className="text-[11px] text-slate-400">已验证用户每 24 小时首次公开到 Showcase 奖励积分</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={growthConfig.showcaseRewardEnabled}
+                    onChange={(e) => setGrowthConfig({ ...growthConfig, showcaseRewardEnabled: e.target.checked })}
+                    className="w-4 h-4 accent-emerald-400"
+                  />
+                </label>
+                <div className="pt-1">
+                  <label className="text-[11px] text-slate-400 block mb-1">每日首次公开奖励积分</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={20}
+                    value={growthConfig.showcaseRewardCredits}
+                    onChange={(e) => setGrowthConfig({ ...growthConfig, showcaseRewardCredits: Math.max(0, Number(e.target.value) || 0) })}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                disabled={growthSaving}
+                onClick={async () => {
+                  setGrowthSaving(true);
+                  const saved = await adminSaveGrowthConfig(growthConfig);
+                  setGrowthSaving(false);
+                  if (saved) {
+                    setGrowthConfig(saved);
+                    setGrowthOverview(prev => prev ? { ...prev, config: saved } : prev);
+                    showToast('裂变激励配置已保存并立即生效');
+                  } else {
+                    alert('保存裂变配置失败，请检查管理员登录状态。');
+                  }
+                }}
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-500 hover:from-emerald-300 hover:to-cyan-400 text-slate-950 font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50 shadow-md shadow-emerald-500/20"
+              >
+                <Save className="w-4 h-4" />
+                <span>{growthSaving ? '保存中...' : '保存裂变配置'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-800 font-bold text-white flex items-center justify-between">
+                <span>Top 邀请人排行（防刷监控）</span>
+                <span className="text-[11px] text-slate-400 font-normal">前 15 名</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-950/60 text-slate-400 text-[11px]">
+                      <th className="px-4 py-2.5">邀请人</th>
+                      <th className="px-3 py-2.5 text-right">总邀/发奖</th>
+                      <th className="px-3 py-2.5 text-right">获赠积分</th>
+                      <th className="px-4 py-2.5 text-right">当前余额</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70">
+                    {(growthOverview?.topInviters?.length || 0) === 0 ? (
+                      <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">暂无邀请记录</td></tr>
+                    ) : growthOverview!.topInviters.map((item) => (
+                      <tr key={item.userId} className="hover:bg-slate-800/30">
+                        <td className="px-4 py-2.5">
+                          <div className="text-slate-100 font-medium truncate max-w-[180px]">{item.email || item.userId}</div>
+                          <div className="text-[10px] text-slate-500 font-mono">{item.userId}</div>
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono text-emerald-300">{item.totalInvited} / {item.rewardedCount}</td>
+                        <td className="px-3 py-2.5 text-right font-mono text-amber-300">+{item.creditsEarned}</td>
+                        <td className="px-4 py-2.5 text-right font-mono text-slate-300">{item.creditsBalance ?? '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-800 font-bold text-white flex items-center justify-between">
+                <span>最近邀请明细</span>
+                <span className="text-[11px] text-slate-400 font-normal">最近 30 条</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-950/60 text-slate-400 text-[11px]">
+                      <th className="px-4 py-2.5">邀请人 → 被邀请人</th>
+                      <th className="px-3 py-2.5">状态</th>
+                      <th className="px-4 py-2.5 text-right">时间</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70">
+                    {(growthOverview?.recentReferrals?.length || 0) === 0 ? (
+                      <tr><td colSpan={3} className="px-4 py-6 text-center text-slate-500">暂无邀请明细</td></tr>
+                    ) : growthOverview!.recentReferrals.map((r) => (
+                      <tr key={r.inviteeId} className="hover:bg-slate-800/30">
+                        <td className="px-4 py-2.5">
+                          <div className="text-slate-200 truncate max-w-[220px]">{r.inviterEmail || r.inviterId}</div>
+                          <div className="text-[10px] text-slate-400 truncate max-w-[220px]">→ {r.inviteeEmail || r.inviteeId}</div>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            r.status === 'rewarded'
+                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                              : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                          }`}>
+                            {r.status === 'rewarded' ? `已发 +${r.creditsEach}` : '待验证'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 text-right text-[11px] text-slate-400 font-mono">
+                          {new Date(r.rewardedAt || r.createdAt).toLocaleDateString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* ================= SECTION 6: Security & Admin Password Management ================= */}

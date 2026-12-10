@@ -6,7 +6,7 @@ import { emailVerificationSchema, verificationConfig, checkVerificationChallenge
 import { marketingSchema, marketingSendsSchema, consentStatement, handleUnsubscribe, sendReminderBatch, sendWelcomeEmail, sendLifecycleBatch, sendAbandonedCheckoutBatch } from '../../server/marketing.mjs';
 import { handleWorksRequest, saveGeneratedWork, workSchema } from '../../server/works.mjs';
 import { handleShareRequest, shareSchema } from '../../server/shares.mjs';
-import { referralSchemaStatements, normalizeReferralCode, recordReferral, claimReferralReward, getReferralSummary } from '../../server/referrals.mjs';
+import { referralSchemaStatements, normalizeReferralCode, recordReferral, claimReferralReward, getReferralSummary, getAdminGrowthOverview, saveGrowthConfig } from '../../server/referrals.mjs';
 // Cloudflare Pages Functions - Edge Commercial Backend with D1 Persistence
 import { handlePayPalRequest, createD1PayPalLedger, paypalConfigured, paypalSchema, formatAdminBilling } from '../../server/paypal.mjs';
 import { handleWaffoRequest, createD1WaffoLedger, waffoConfigured, resolveWaffoMode, enforceWaffoPromptSafety } from '../../server/waffo.mjs';
@@ -1660,6 +1660,20 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           ON CONFLICT(key) DO UPDATE SET value = excluded.value
         `).bind(JSON.stringify(body.config)).run();
         return jsonResponse({ success: true, config: body.config });
+      }
+
+      if (pathname === '/api/admin/growth' && request.method === 'GET') {
+        const overview = await getAdminGrowthOverview(env.DB);
+        return jsonResponse({ success: true, ...overview });
+      }
+
+      if (pathname === '/api/admin/growth' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as { config?: unknown };
+        if (!body.config || typeof body.config !== 'object') {
+          return jsonResponse({ success: false, error: 'Growth config required' }, 400);
+        }
+        const config = await saveGrowthConfig(env.DB, body.config);
+        return jsonResponse({ success: true, config });
       }
 
       // D1 Read: Full Model Endpoints & Routing Strategy for authenticated Admin Console

@@ -8,6 +8,8 @@ import {
   recordReferral,
   claimReferralReward,
   getReferralSummary,
+  loadGrowthConfig,
+  saveGrowthConfig,
 } from '../server/referrals.mjs';
 
 function createMockDb() {
@@ -16,72 +18,82 @@ function createMockDb() {
     ['usr_invitee1234', { id: 'usr_invitee1234', status: 'active', credits_balance: 3, credits_total: 3 }],
   ]);
   const referrals = new Map();
+  const adminConfig = new Map();
 
   const db = {
     users,
     referrals,
+    adminConfig,
     prepare(sql) {
-      return {
-        bind(...args) {
-          return {
-            async first() {
-              if (sql.includes("SELECT id FROM users WHERE id = ? AND status = 'active'")) {
-                const u = users.get(args[0]);
-                return u && u.status === 'active' ? { id: u.id } : null;
-              }
-              if (sql.includes("SELECT inviter_id FROM referrals WHERE invitee_id = ? AND status = 'pending'")) {
-                const r = referrals.get(args[0]);
-                return r && r.status === 'pending' ? { inviter_id: r.inviter_id } : null;
-              }
-              if (sql.includes('COALESCE(SUM(credits_each), 0) AS earned')) {
-                let cnt = 0; let earned = 0;
-                for (const r of referrals.values()) {
-                  if (r.inviter_id === args[0] && r.status === 'rewarded') { cnt++; earned += r.credits_each; }
-                }
-                return { cnt, earned };
-              }
-              if (sql.includes('AND rewarded_at > ?')) {
-                let cnt = 0;
-                for (const r of referrals.values()) {
-                  if (r.inviter_id === args[0] && r.status === 'rewarded' && r.rewarded_at > args[1]) cnt++;
-                }
-                return { cnt };
-              }
-              return null;
-            },
-            async run() {
-              if (sql.includes('INSERT OR IGNORE INTO referrals')) {
-                const [invitee_id, inviter_id, created_at] = args;
-                if (referrals.has(invitee_id)) return { meta: { changes: 0 } };
-                referrals.set(invitee_id, { invitee_id, inviter_id, status: 'pending', credits_each: 0, created_at, rewarded_at: null });
-                return { meta: { changes: 1 } };
-              }
-              if (sql.includes("UPDATE referrals\n     SET status = 'rewarded'")) {
-                const [credits_each, rewarded_at, invitee_id, inviter_id, since, cap] = args;
-                const row = referrals.get(invitee_id);
-                if (!row || row.status !== 'pending') return { meta: { changes: 0 } };
-                let monthlyCount = 0;
-                for (const r of referrals.values()) {
-                  if (r.inviter_id === inviter_id && r.status === 'rewarded' && r.rewarded_at > since) monthlyCount++;
-                }
-                if (monthlyCount >= cap) return { meta: { changes: 0 } };
-                row.status = 'rewarded';
-                row.credits_each = credits_each;
-                row.rewarded_at = rewarded_at;
-                return { meta: { changes: 1 } };
-              }
-              if (sql.includes('UPDATE users SET credits_balance = credits_balance + ?')) {
-                const [delta1, delta2, id] = args;
-                const u = users.get(id);
-                if (!u || u.status !== 'active') return { meta: { changes: 0 } };
-                u.credits_balance += delta1;
-                u.credits_total += delta2;
-                return { meta: { changes: 1 } };
-              }
-              return { meta: { changes: 0 } };
-            },
-          };
+      const makeHandlers = (args) => ({
+        async first() {
+          if (sql.includes("SELECT value FROM admin_config WHERE key = 'growth_config'")) {
+            const val = adminConfig.get('growth_config');
+            return val !== undefined ? { value: val } : null;
+          }
+          if (sql.includes("SELECT id FROM users WHERE id = ? AND status = 'active'")) {
+            const u = users.get(args[0]);
+            return u && u.status === 'active' ? { id: u.id } : null;
+          }
+          if (sql.includes("SELECT inviter_id FROM referrals WHERE invitee_id = ? AND status = 'pending'")) {
+            const r = referrals.get(args[0]);
+            return r && r.status === 'pending' ? { inviter_id: r.inviter_id } : null;
+          }
+          if (sql.includes('COALESCE(SUM(credits_each), 0) AS earned')) {
+            let cnt = 0; let earned = 0;
+            for (const r of referrals.values()) {
+              if (r.inviter_id === args[0] && r.status === 'rewarded') { cnt++; earned += r.credits_each; }
+            }
+            return { cnt, earned };
+          }
+          if (sql.includes('AND rewarded_at > ?')) {
+            let cnt = 0;
+            for (const r of referrals.values()) {
+              if (r.inviter_id === args[0] && r.status === 'rewarded' && r.rewarded_at > args[1]) cnt++;
+            }
+            return { cnt };
+          }
+          return null;
         },
+        async run() {
+          if (sql.includes("INSERT INTO admin_config (key, value) VALUES ('growth_config'")) {
+            adminConfig.set('growth_config', args[0]);
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes('INSERT OR IGNORE INTO referrals')) {
+            const [invitee_id, inviter_id, created_at] = args;
+            if (referrals.has(invitee_id)) return { meta: { changes: 0 } };
+            referrals.set(invitee_id, { invitee_id, inviter_id, status: 'pending', credits_each: 0, created_at, rewarded_at: null });
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes("UPDATE referrals\n     SET status = 'rewarded'")) {
+            const [credits_each, rewarded_at, invitee_id, inviter_id, since, cap] = args;
+            const row = referrals.get(invitee_id);
+            if (!row || row.status !== 'pending') return { meta: { changes: 0 } };
+            let monthlyCount = 0;
+            for (const r of referrals.values()) {
+              if (r.inviter_id === inviter_id && r.status === 'rewarded' && r.rewarded_at > since) monthlyCount++;
+            }
+            if (monthlyCount >= cap) return { meta: { changes: 0 } };
+            row.status = 'rewarded';
+            row.credits_each = credits_each;
+            row.rewarded_at = rewarded_at;
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes('UPDATE users SET credits_balance = credits_balance + ?')) {
+            const [delta1, delta2, id] = args;
+            const u = users.get(id);
+            if (!u || u.status !== 'active') return { meta: { changes: 0 } };
+            u.credits_balance += delta1;
+            u.credits_total += delta2;
+            return { meta: { changes: 1 } };
+          }
+          return { meta: { changes: 0 } };
+        },
+      });
+      return {
+        ...makeHandlers([]),
+        bind(...args) { return makeHandlers(args); },
       };
     },
     async batch(statements) {
@@ -141,4 +153,26 @@ test('claimReferralReward enforces monthly cap per inviter', async () => {
   await recordReferral(db, { inviteeId: 'usr_invitee1234', referralCode: 'inviter1234', now });
   const capped = await claimReferralReward(db, { inviteeId: 'usr_invitee1234', now });
   assert.equal(capped.rewarded, false);
+});
+
+test('dynamic growth config toggles and custom credit amounts take effect immediately', async () => {
+  const db = createMockDb();
+  const now = 1_700_000_000_000;
+
+  await saveGrowthConfig(db, { referralEnabled: false, referralCreditsEach: 5, referralMonthlyCap: 20, showcaseRewardEnabled: false, showcaseRewardCredits: 2 });
+  const loaded = await loadGrowthConfig(db);
+  assert.equal(loaded.referralEnabled, false);
+  assert.equal(loaded.referralCreditsEach, 5);
+  assert.equal(loaded.showcaseRewardEnabled, false);
+
+  await recordReferral(db, { inviteeId: 'usr_invitee1234', referralCode: 'inviter1234', now });
+  const disabledRes = await claimReferralReward(db, { inviteeId: 'usr_invitee1234', now });
+  assert.equal(disabledRes.rewarded, false);
+
+  await saveGrowthConfig(db, { referralEnabled: true, referralCreditsEach: 5, referralMonthlyCap: 20, showcaseRewardEnabled: true, showcaseRewardCredits: 2 });
+  const enabledRes = await claimReferralReward(db, { inviteeId: 'usr_invitee1234', now });
+  assert.equal(enabledRes.rewarded, true);
+  assert.equal(enabledRes.credits, 5);
+  assert.equal(db.users.get('usr_inviter1234').credits_balance, 8);
+  assert.equal(db.users.get('usr_invitee1234').credits_balance, 8);
 });

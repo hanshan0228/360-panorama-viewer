@@ -2569,9 +2569,12 @@ export function GeneratorTab({
         proCredits={billingConfig.proMonthlyCredits}
         hasPurchasedBefore={hasPurchased}
         upgradeFeature={upgradeFeature}
+        referralEnabled={currentUser.referralStats?.enabled ?? true}
         referralCode={currentUser.referralCode || (!currentUser.id.startsWith('usr_guest') ? currentUser.id.replace(/^usr_/, '') : '')}
         referralInvitedCount={currentUser.referralStats?.invitedCount ?? 0}
         referralCreditsEarned={currentUser.referralStats?.creditsEarned ?? 0}
+        referralRewardEach={currentUser.referralStats?.rewardPerInvite ?? 3}
+        referralMonthlyCap={currentUser.referralStats?.monthlyCap ?? 10}
         onBuyPack={() => onChoosePack?.('pack-25')}
         onSubscribe={() => onChoosePlan?.('pro', 'monthly')}
         onSeePlans={() => { setIsUpgradeOpen(false); setUpgradeFeature(null); onNavigateTab('pricing'); }}

@@ -135,10 +135,12 @@ export interface ManagedUser {
   hasPurchased?: boolean;
   referralCode?: string;
   referralStats?: {
+    enabled?: boolean;
     code: string;
     invitedCount: number;
     creditsEarned: number;
     monthlyRemaining: number;
+    monthlyCap?: number;
     rewardPerInvite: number;
   };
   worksCount?: number;

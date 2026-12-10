@@ -15,9 +15,12 @@ interface UpgradePromptProps {
   proCredits?: number;
   hasPurchasedBefore?: boolean;
   upgradeFeature?: string | null;
+  referralEnabled?: boolean;
   referralCode?: string;
   referralInvitedCount?: number;
   referralCreditsEarned?: number;
+  referralRewardEach?: number;
+  referralMonthlyCap?: number;
   onBuyPack: () => void;
   onSubscribe: () => void;
   onSeePlans: () => void;
@@ -37,9 +40,12 @@ export function UpgradePrompt({
   proCredits = 120,
   hasPurchasedBefore = false,
   upgradeFeature = null,
+  referralEnabled = true,
   referralCode = '',
   referralInvitedCount = 0,
   referralCreditsEarned = 0,
+  referralRewardEach = 3,
+  referralMonthlyCap = 10,
   onBuyPack,
   onSubscribe,
   onSeePlans,
@@ -154,12 +160,12 @@ export function UpgradePrompt({
           </>
         )}
 
-        {referralCode && !upgradeFeature && (
+        {referralEnabled && referralCode && referralRewardEach > 0 && !upgradeFeature && (
           <div className="rounded-xl border border-emerald-400/30 bg-emerald-950/25 p-3.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
                 <Gift className="w-3.5 h-3.5 shrink-0" />
-                <span>{t("Earn +3 free credits per friend")}</span>
+                <span>{t("Earn +{credits} free credits per friend").replace("{credits}", () => String(referralRewardEach))}</span>
               </div>
               {referralInvitedCount > 0 && (
                 <span className="text-[10px] font-mono text-emerald-200/80">
@@ -168,7 +174,9 @@ export function UpgradePrompt({
               )}
             </div>
             <p className="text-[11px] text-emerald-100/75">
-              {t("Share your invite link. When a friend verifies their account, you both get +3 credits (up to 30/mo).")}
+              {t("Share your invite link. When a friend verifies their account, you both get +{credits} credits (up to {cap}/mo).")
+                .replace("{credits}", () => String(referralRewardEach))
+                .replace("{cap}", () => String(referralRewardEach * referralMonthlyCap))}
             </p>
             <button
               type="button"
@@ -183,7 +191,7 @@ export function UpgradePrompt({
               className="w-full py-2 px-3 rounded-lg border border-emerald-400/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               {copiedInvite ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedInvite ? t("Invite link copied!") : t("Copy invite link (+3 credits each)")}</span>
+              <span>{copiedInvite ? t("Invite link copied!") : t("Copy invite link (+{credits} credits each)").replace("{credits}", () => String(referralRewardEach))}</span>
             </button>
           </div>
         )}

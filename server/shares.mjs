@@ -1,5 +1,6 @@
 import { SHARE_STORAGE_LIMIT, ensureByteAccounting } from './storageBudget.mjs';
 import { initRisk, consumeLimit, sourceKey, readJsonLimited } from './risk.mjs';
+import { loadGrowthConfig } from './referrals.mjs';
 const MAX_BYTES = 20 * 1024 * 1024;
 const MAX_THUMBNAIL_BODY = 32 * 1024;
 const initializedShareDbs = new WeakSet();
@@ -127,13 +128,16 @@ export function inspectSharedImage(bytes, contentType) {
 
 async function maybeGrantShowcaseReward(db, userId) {
   try {
+    const config = await loadGrowthConfig(db);
+    if (!config.showcaseRewardEnabled || config.showcaseRewardCredits <= 0) return 0;
     const ver = await db.prepare('SELECT verified_at FROM email_verifications WHERE user_id = ?').bind(userId).first();
     if (!ver?.verified_at) return 0;
     const allowed = await consumeLimit(db, 'showcase-reward:' + userId, 1, 86400000);
     if (!allowed) return 0;
-    const res = await db.prepare("UPDATE users SET credits_balance = credits_balance + 1, credits_total = credits_total + 1 WHERE id = ? AND status = 'active'")
-      .bind(userId).run();
-    return res?.meta?.changes ? 1 : 0;
+    const bonus = config.showcaseRewardCredits;
+    const res = await db.prepare("UPDATE users SET credits_balance = credits_balance + ?, credits_total = credits_total + ? WHERE id = ? AND status = 'active'")
+      .bind(bonus, bonus, userId).run();
+    return res?.meta?.changes ? bonus : 0;
   } catch {
     return 0;
   }
