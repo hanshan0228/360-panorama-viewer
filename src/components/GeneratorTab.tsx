@@ -1858,7 +1858,7 @@ export function GeneratorTab({
             <div className="flex items-center justify-between text-[11px] text-cyan-200/80 px-0.5">
               <span className="font-semibold">{t("Output Resolution")}</span>
               <span className="text-[10px] font-mono text-cyan-400/70">
-                {resolution === '1K' ? '1024×512' : resolution === '2K' ? '2048×1024+' : '3840×1920+'}
+                {resolution === '1K' ? '1408×704' : resolution === '2K' ? '2048×1024+' : '3840×1920+'}
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2">

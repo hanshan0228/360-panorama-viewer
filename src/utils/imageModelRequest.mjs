@@ -206,7 +206,7 @@ export function buildImageModelRequest(endpoint, { prompt, referenceImages = [],
     const cleanModel = model.replace(/^\/+/, '');
     const url = cleanPath ? `${base.origin}/${cleanPath}` : `${base.origin}/${cleanModel}`;
     const falSizes = {
-      '1K': { width: 1024, height: 512 },
+      '1K': { width: 1408, height: 704 },
       '2K': { width: 1408, height: 704 },
       '4K': { width: 1408, height: 704 },
     };

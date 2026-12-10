@@ -271,7 +271,7 @@ test('fal.ai routing uses Key auth, 2:1 image_size, optional references/loras, a
     model: 'fal-ai/flux/dev',
   }, { prompt: '360 panorama', resolution: '1K' });
   assert.equal(customPathReq.url, 'https://queue.fal.run/fal-ai/flux/dev');
-  assert.deepEqual(customPathReq.payload.image_size, { width: 1024, height: 512 });
+  assert.deepEqual(customPathReq.payload.image_size, { width: 1408, height: 704 });
 
   assert.throws(() => buildImageModelRequest({ baseUrl: 'https://fal.run', apiKey: '', model: 'fal-ai/flux/dev' }, { prompt: 'Test' }), /API Key/);
   const spoofed = buildImageModelRequest({ ...endpoint, baseUrl: 'https://fal.run.attacker.example' }, { prompt: 'Test' });
