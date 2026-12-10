@@ -1676,6 +1676,21 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         return jsonResponse({ success: true, config });
       }
 
+      if (pathname === '/api/admin/shares/feature' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as { shareId?: string; featured?: boolean };
+        const shareId = typeof body.shareId === 'string' ? body.shareId.trim() : '';
+        if (!/^[a-f0-9]{32}$/.test(shareId) || typeof body.featured !== 'boolean') {
+          return jsonResponse({ success: false, error: 'Valid shareId and featured boolean required' }, 400);
+        }
+        const cols = await env.DB.prepare('PRAGMA table_info(panorama_shares)').all<{ name: string }>();
+        if (!cols.results.some(c => c.name === 'featured')) {
+          try { await env.DB.prepare('ALTER TABLE panorama_shares ADD COLUMN featured INTEGER NOT NULL DEFAULT 0').run(); } catch {}
+        }
+        await env.DB.prepare('UPDATE panorama_shares SET featured = ? WHERE id = ?')
+          .bind(body.featured ? 1 : 0, shareId).run();
+        return jsonResponse({ success: true, shareId, featured: body.featured });
+      }
+
       // D1 Read: Full Model Endpoints & Routing Strategy for authenticated Admin Console
       if (pathname === '/api/admin/models' && request.method === 'GET') {
         const row = await env.DB.prepare('SELECT value FROM admin_config WHERE key = ?')

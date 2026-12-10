@@ -524,6 +524,16 @@ export interface AdminGrowthOverview {
     inviterEmail: string | null;
     inviteeEmail: string | null;
   }>;
+  publicShares?: Array<{
+    id: string;
+    title: string;
+    width: number;
+    height: number;
+    views: number;
+    featured: boolean;
+    createdAt: number;
+    ownerEmail: string | null;
+  }>;
 }
 
 export async function adminFetchGrowthOverview(): Promise<AdminGrowthOverview | null> {
@@ -554,6 +564,19 @@ export async function adminSaveGrowthConfig(config: AdminGrowthConfig): Promise<
     // fallback
   }
   return null;
+}
+
+export async function adminToggleShareFeatured(shareId: string, featured: boolean): Promise<boolean> {
+  try {
+    const res = await fetch('/api/admin/shares/feature', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAdminHeaders() },
+      body: JSON.stringify({ shareId, featured }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 export async function adminTriggerMarketing(

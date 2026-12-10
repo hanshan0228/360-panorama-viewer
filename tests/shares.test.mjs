@@ -49,7 +49,7 @@ test('showcase listing is opt-in, anonymous, and reversible', async t => {
   const feed = await f.call('?public=1', { token: null });
   assert.equal(feed.response.status, 200);
   assert.deepEqual(feed.data.shares.map(row => row.id), [publicShare.data.share.id]);
-  assert.deepEqual(Object.keys(feed.data.shares[0]).sort(), ['createdAt', 'height', 'id', 'title', 'width']);
+  assert.deepEqual(Object.keys(feed.data.shares[0]).sort(), ['createdAt', 'featured', 'height', 'id', 'title', 'views', 'width']);
 
   const mine = (await f.call('')).data.shares;
   assert.equal(mine.find(row => row.id === publicShare.data.share.id).listed, true);

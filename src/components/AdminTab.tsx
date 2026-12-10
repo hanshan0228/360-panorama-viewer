@@ -95,6 +95,7 @@ import {
   adminTriggerMarketing,
   adminFetchGrowthOverview,
   adminSaveGrowthConfig,
+  adminToggleShareFeatured,
   type AdminGrowthConfig,
   type AdminGrowthOverview,
   fetchPublicBillingConfig,
@@ -3385,6 +3386,86 @@ export function AdminTab() {
                   </tbody>
                 </table>
               </div>
+            </div>
+          </div>
+
+          {/* Public Showcase Featured & Moderation */}
+          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-800 font-bold text-white flex items-center justify-between">
+              <span>公开广场作品精选置顶与审核</span>
+              <span className="text-[11px] text-slate-400 font-normal">置顶作品优先展示在 /showcase/ 最前列</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-950/60 text-slate-400 text-[11px]">
+                    <th className="px-4 py-2.5">作品标题 / 作者</th>
+                    <th className="px-3 py-2.5 text-right">尺寸</th>
+                    <th className="px-3 py-2.5 text-right">浏览量</th>
+                    <th className="px-4 py-2.5 text-right">操作</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70">
+                  {(growthOverview?.publicShares?.length || 0) === 0 ? (
+                    <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-500">暂无公开广场作品</td></tr>
+                  ) : growthOverview!.publicShares!.map((s) => (
+                    <tr key={s.id} className="hover:bg-slate-800/30">
+                      <td className="px-4 py-2.5">
+                        <div className="flex items-center gap-2">
+                          {s.featured && <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black">★ 精选</span>}
+                          <a href={`/s/${s.id}`} target="_blank" rel="noopener noreferrer" className="text-cyan-200 hover:text-white font-medium truncate max-w-[260px]">
+                            {s.title}
+                          </a>
+                        </div>
+                        <div className="text-[10px] text-slate-500">{s.ownerEmail || s.id}</div>
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono text-slate-300">{s.width}×{s.height}</td>
+                      <td className="px-3 py-2.5 text-right font-mono text-cyan-300">{s.views}</td>
+                      <td className="px-4 py-2.5 text-right space-x-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const next = !s.featured;
+                            const ok = await adminToggleShareFeatured(s.id, next);
+                            if (ok) {
+                              setGrowthOverview(prev => prev ? {
+                                ...prev,
+                                publicShares: prev.publicShares?.map(item => item.id === s.id ? { ...item, featured: next } : item),
+                              } : prev);
+                              showToast(next ? '已设为广场精选置顶' : '已取消精选置顶');
+                            }
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                            s.featured
+                              ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40 hover:bg-amber-400/30'
+                              : 'bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700'
+                          }`}
+                        >
+                          {s.featured ? '取消置顶' : '置顶精选'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!confirm(`确认撤销并下架「${s.title}」吗？`)) return;
+                            const ok = await adminRevokeShareServer(s.id);
+                            if (ok) {
+                              setGrowthOverview(prev => prev ? {
+                                ...prev,
+                                stats: { ...prev.stats, publicShowcaseCount: Math.max(0, prev.stats.publicShowcaseCount - 1) },
+                                publicShares: prev.publicShares?.filter(item => item.id !== s.id),
+                              } : prev);
+                              showToast('已下架并撤销该分享');
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/35 hover:bg-rose-500/25 cursor-pointer"
+                        >
+                          下架
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>

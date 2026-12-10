@@ -60,3 +60,4 @@ Allow: /api/shares/*/thumbnail
 
 # Sitemap declaration
 Sitemap: https://360panoramaviewer.com/sitemap.xml
+Sitemap: https://360panoramaviewer.com/sitemap-showcase.xml

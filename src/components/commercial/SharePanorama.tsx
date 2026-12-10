@@ -8,7 +8,7 @@ import { EmbedModal } from "./EmbedModal";
 import { combineAbortSignals } from "../../utils/abortSignal";
 import { track } from "../../utils/analytics";
 
-type Share = { id: string; title: string; width: number; height: number; allowDownload: boolean; listed?: boolean; createdAt: number; revoked?: boolean };
+type Share = { id: string; title: string; width: number; height: number; allowDownload: boolean; listed?: boolean; views?: number; featured?: boolean; createdAt: number; revoked?: boolean };
 const getSubpath = () => {
   if (typeof window === "undefined" || !window.location || typeof window.location.pathname !== "string") return "";
   const pathname = window.location.pathname;
@@ -402,17 +402,23 @@ export function SharedPanorama({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [embedOpen, setEmbedOpen] = useState(false);
   const inboundRef = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("ref") || "" : "";
-  const buildTarget = (extra: Record<string, string> = {}) => {
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://360panoramaviewer.com";
+  const publicImageUrl = `${origin}/api/shares/${id}/image`;
+  const buildTarget = (basePath = "/", extra: Record<string, string> = {}) => {
     const params = new URLSearchParams();
     if (lang !== "en") params.set("lang", lang);
     if (inboundRef) params.set("ref", inboundRef);
     for (const [k, v] of Object.entries(extra)) if (v) params.set(k, v);
     const qs = params.toString();
-    return `${getSubpath()}/${qs ? `?${qs}` : ""}`;
+    return `${getSubpath()}${basePath}${qs ? `?${qs}` : ""}`;
   };
-  const homeHref = buildTarget();
-  const remixHref = buildTarget(share?.title ? { prompt: share.title } : {});
+  const homeHref = buildTarget("/");
+  const remixHref = buildTarget("/", share?.title ? { prompt: share.title } : {});
+  const globeHref = buildTarget("/photo-to-globe/", { pano: publicImageUrl });
+  const videoHref = buildTarget("/360-photo-to-video/", { pano: publicImageUrl });
+  const cubemapHref = buildTarget("/cubemap-generator/", { pano: publicImageUrl });
   useEffect(() => {
     const abort = new AbortController(); let localUrl = "";
     const signal = combineAbortSignals([abort.signal, AbortSignal.timeout(45000)]);
@@ -450,7 +456,7 @@ export function SharedPanorama({ id }: { id: string }) {
         </a>
       </div>
     )}
-    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-700 px-5 py-4"><div><a href={homeHref} className="text-xs font-semibold tracking-widest text-teal-300">{t("360 PANORAMA VIEWER")}</a><h1 className="mt-1 text-xl font-semibold">{share?.title || t("Shared panorama")}</h1></div><div className="flex flex-wrap gap-2">{share?.allowDownload && <a href={`/api/shares/${id}/download`} className={button} onClick={() => track('panorama_download', { format: 'shared', source: 'share_page' })}>{t("Download shared panorama")}</a>}<a href={remixHref} className="rounded-xl bg-gradient-to-r from-teal-300 to-cyan-300 px-4 py-2 text-sm font-bold text-slate-950 hover:from-teal-200 hover:to-cyan-200">{inboundRef ? t("Create mine (+3 Free Credits)") : t("Create my own panorama")}</a></div></header>
-    {error ? <div className="m-auto max-w-lg p-8 text-center"><p role="alert">{t(error)}</p><button type="button" className={`${button} mt-4`} onClick={() => setAttempt(value => value + 1)}>{t("Try again")}</button></div> : imageUrl ? <><p className="px-5 py-3 text-sm text-slate-300">{t("Drag to look around · Scroll or pinch to zoom · Use the viewer controls for fullscreen")}</p><SharedViewerBoundary key={imageUrl} imageUrl={imageUrl} translate={t}><SphereViewer textureUrl={imageUrl} initialAutoRotate={false} className="min-h-[65vh] flex-1" /></SharedViewerBoundary><footer className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-800 px-5 py-4 bg-slate-950/60"><p className="text-xs text-slate-400">{share?.width} × {share?.height} {t("· Full 2:1 panorama")}</p><div className="flex flex-wrap items-center gap-3"><span className="text-sm text-slate-200">{t("Generate your own 360° panorama with AI or convert any photo")}</span><a href={remixHref} onClick={() => track('share_page_cta_click', { share_id: id, action: 'remix' })} className="rounded-xl bg-cyan-300 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-cyan-200">{t("Remix this 360° →")}</a></div></footer></> : <p role="status" className="m-auto p-8">{t("Loading the full panorama…")}</p>}
+    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-700 px-5 py-4"><div><a href={homeHref} className="text-xs font-semibold tracking-widest text-teal-300">{t("360 PANORAMA VIEWER")}</a><h1 className="mt-1 text-xl font-semibold">{share?.title || t("Shared panorama")}</h1></div><div className="flex flex-wrap gap-2"><button type="button" className={button} onClick={() => { track('share_page_cta_click', { share_id: id, action: 'embed' }); setEmbedOpen(true); }}>{t("Embed 360°")}</button>{share?.allowDownload && <a href={`/api/shares/${id}/download`} className={button} onClick={() => track('panorama_download', { format: 'shared', source: 'share_page' })}>{t("Download shared panorama")}</a>}<a href={remixHref} className="rounded-xl bg-gradient-to-r from-teal-300 to-cyan-300 px-4 py-2 text-sm font-bold text-slate-950 hover:from-teal-200 hover:to-cyan-200">{inboundRef ? t("Create mine (+3 Free Credits)") : t("Create my own panorama")}</a></div></header>
+    {error ? <div className="m-auto max-w-lg p-8 text-center"><p role="alert">{t(error)}</p><button type="button" className={`${button} mt-4`} onClick={() => setAttempt(value => value + 1)}>{t("Try again")}</button></div> : imageUrl ? <><p className="px-5 py-3 text-sm text-slate-300">{t("Drag to look around · Scroll or pinch to zoom · Use the viewer controls for fullscreen")}</p><SharedViewerBoundary key={imageUrl} imageUrl={imageUrl} translate={t}><SphereViewer textureUrl={imageUrl} initialAutoRotate={false} className="min-h-[65vh] flex-1" /></SharedViewerBoundary><footer className="border-t border-slate-800 px-5 py-4 bg-slate-950/75 space-y-3"><div className="flex flex-wrap items-center justify-between gap-4"><p className="text-xs text-slate-400">{share?.width} × {share?.height} {t("· Full 2:1 panorama")}{typeof share?.views === "number" && share.views > 0 ? ` · ${share.views.toLocaleString()} views` : ""}</p><div className="flex flex-wrap items-center gap-2.5"><span className="text-sm text-slate-200">{t("Generate your own 360° panorama with AI or convert any photo")}</span><a href={remixHref} onClick={() => track('share_page_cta_click', { share_id: id, action: 'remix' })} className="rounded-xl bg-cyan-300 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-cyan-200">{t("Remix this 360° →")}</a></div></div><div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/80 text-xs"><span className="text-slate-400 mr-1">{t("Try this panorama in:")}</span><a href={globeHref} onClick={() => track('share_page_cta_click', { share_id: id, action: 'tool_globe' })} className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 px-3 py-1.5 text-cyan-200 font-semibold transition-colors">{t("Wrap on 3D Globe")}</a><a href={videoHref} onClick={() => track('share_page_cta_click', { share_id: id, action: 'tool_video' })} className="rounded-lg border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 px-3 py-1.5 text-purple-200 font-semibold transition-colors">{t("Make 360° Video")}</a><a href={cubemapHref} onClick={() => track('share_page_cta_click', { share_id: id, action: 'tool_cubemap' })} className="rounded-lg border border-teal-500/30 bg-teal-500/10 hover:bg-teal-500/20 px-3 py-1.5 text-teal-200 font-semibold transition-colors">{t("Slice to Cubemap")}</a><button type="button" onClick={() => { track('share_page_cta_click', { share_id: id, action: 'embed_footer' }); setEmbedOpen(true); }} className="rounded-lg border border-slate-600 bg-slate-900 hover:bg-slate-800 px-3 py-1.5 text-slate-200 font-semibold transition-colors cursor-pointer">{t("Copy Embed Code")}</button></div></footer><EmbedModal isOpen={embedOpen} onClose={() => setEmbedOpen(false)} currentPanoramaUrl={publicImageUrl} /></> : <p role="status" className="m-auto p-8">{t("Loading the full panorama…")}</p>}
   </main>;
 }

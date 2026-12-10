@@ -25,7 +25,21 @@ interface PublicShare {
   title: string;
   width: number;
   height: number;
+  views?: number;
+  featured?: boolean;
   createdAt: number;
+}
+
+type ShowcaseCategory = 'all' | 'featured' | 'nature' | 'scifi' | 'interior' | 'fantasy' | 'skybox';
+
+function classifyShareCategory(title: string): ShowcaseCategory {
+  const s = title.toLowerCase();
+  if (/cyber|sci-?fi|neon|space|planet|mars|futur|robot|station|galaxy/.test(s)) return 'scifi';
+  if (/interior|room|living|kitchen|studio|office|lobby|cafe|hotel|bedroom|house|modern/.test(s)) return 'interior';
+  if (/fantasy|castle|dragon|magic|medieval|dungeon|elf|minecraft|voxel|world|globe/.test(s)) return 'fantasy';
+  if (/skybox|hdri|cloud|sky|sunset|sunrise|overcast|studio lighting/.test(s)) return 'skybox';
+  if (/mountain|forest|lake|ocean|beach|nature|valley|river|snow|desert|aurora|coast/.test(s)) return 'nature';
+  return 'all';
 }
 
 export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: ShowcasePageProps) {
@@ -35,6 +49,8 @@ export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: Sho
   const [shares, setShares] = useState<PublicShare[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadedThumbs, setLoadedThumbs] = useState<Record<string, boolean>>({});
+  const [categoryFilter, setCategoryFilter] = useState<ShowcaseCategory>('all');
+  const [sortBy, setSortBy] = useState<'featured' | 'views'>('featured');
   const [activeFaq, setActiveFaq] = useState<number | null>(0);
 
   useEffect(() => {
@@ -132,14 +148,70 @@ export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: Sho
         </div>
 
         {/* ponytail: full-resolution images share the image-transfer safety limit, so cap the grid and let the browser lazy-load it. Move to a thumbnail endpoint if the showcase grows. */}
-        {shares.length > 0 ? (
+        {shares.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {([
+                ['all', 'All'],
+                ['featured', '★ Featured'],
+                ['nature', 'Nature'],
+                ['scifi', 'Sci-Fi'],
+                ['interior', 'Interior'],
+                ['fantasy', 'Fantasy & Globe'],
+                ['skybox', 'Skybox / HDRI'],
+              ] as Array<[ShowcaseCategory, string]>).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setCategoryFilter(key)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                    categoryFilter === key
+                      ? 'bg-cyan-400 text-slate-950 font-bold'
+                      : 'bg-slate-900/70 border border-cyan-500/25 text-cyan-200/80 hover:text-white hover:border-cyan-400/50'
+                  }`}
+                >
+                  {t(label)}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setSortBy('featured')}
+                className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${sortBy === 'featured' ? 'bg-cyan-400/20 text-cyan-200 border border-cyan-400/40 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+              >
+                {t("Featured & New")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSortBy('views')}
+                className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${sortBy === 'views' ? 'bg-cyan-400/20 text-cyan-200 border border-cyan-400/40 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+              >
+                {t("Most Viewed")}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {shares.length > 0 ? (() => {
+          const filtered = shares
+            .filter((share) => {
+              if (categoryFilter === 'all') return true;
+              if (categoryFilter === 'featured') return Boolean(share.featured);
+              return classifyShareCategory(share.title) === categoryFilter;
+            })
+            .sort((a, b) => {
+              if (sortBy === 'views') return (b.views || 0) - (a.views || 0) || b.createdAt - a.createdAt;
+              return Number(Boolean(b.featured)) - Number(Boolean(a.featured)) || b.createdAt - a.createdAt;
+            });
+          return filtered.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {shares.slice(0, 24).map((share, index) => (
+            {filtered.slice(0, 24).map((share, index) => (
               <div
                 key={share.id}
                 className="group rounded-2xl overflow-hidden border border-cyan-500/20 bg-[#030c1d]/80 hover:border-cyan-400/60 transition-colors flex flex-col"
               >
-                <a href={localHref(`/s/${share.id}`)} className="block">
+                <a href={localHref(`/s/${share.id}`)} className="block relative">
                   <div className={`aspect-[2/1] overflow-hidden ${loadedThumbs[share.id] ? 'bg-[#020914]' : 'bg-gradient-to-br from-[#061833] via-[#082240] to-[#041225] animate-pulse'}`}>
                     <img
                       src={`/api/shares/${share.id}/thumbnail`}
@@ -153,14 +225,25 @@ export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: Sho
                       className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-500 ${loadedThumbs[share.id] ? 'opacity-100' : 'opacity-0'}`}
                     />
                   </div>
+                  {share.featured && (
+                    <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black shadow">
+                      ★ {t("Featured")}
+                    </span>
+                  )}
                 </a>
                 <div className="p-4 flex items-center justify-between gap-3">
                   <a href={localHref(`/s/${share.id}`)} className="min-w-0 flex-1 space-y-1">
                     <h3 className="text-sm font-bold text-white truncate group-hover:text-cyan-300 transition-colors">
                       {share.title}
                     </h3>
-                    <p className="text-xs text-cyan-300/60 font-mono">
-                      {share.width}×{share.height} {t("• 360° panorama")}
+                    <p className="text-xs text-cyan-300/60 font-mono flex items-center gap-2">
+                      <span>{share.width}×{share.height}</span>
+                      {typeof share.views === 'number' && share.views > 0 && (
+                        <span className="inline-flex items-center gap-1 text-cyan-200/75">
+                          <Eye className="w-3 h-3" />
+                          {share.views.toLocaleString()}
+                        </span>
+                      )}
                     </p>
                   </a>
                   <button
@@ -175,7 +258,12 @@ export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: Sho
               </div>
             ))}
           </div>
-        ) : (
+          ) : (
+            <div className="rounded-2xl border border-cyan-500/20 bg-[#030c1d]/70 p-6 text-sm text-cyan-200/70">
+              {t("No panoramas match this category yet. Switch back to All or publish the first one!")}
+            </div>
+          );
+        })() : (
           <div className="rounded-2xl border border-cyan-500/20 bg-[#030c1d]/70 p-6 text-sm text-cyan-200/70">
             {loaded
               ? t("No public panoramas yet. Open the Studio, share a panorama, and tick \"List publicly in the 360 Panorama Showcase\" to be the first one here.")

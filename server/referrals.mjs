@@ -251,7 +251,7 @@ export async function getAdminGrowthOverview(db, now = Date.now()) {
     try { return (await db.prepare(sql).bind(...args).all())?.results || []; } catch { return []; }
   };
 
-  const [totals, monthly, listedShares, topInviters, recentReferrals] = await Promise.all([
+  const [totals, monthly, listedShares, topInviters, recentReferrals, publicShares] = await Promise.all([
     safeFirst(`SELECT
       COUNT(*) AS total,
       SUM(CASE WHEN status = 'rewarded' THEN 1 ELSE 0 END) AS rewarded,
@@ -282,6 +282,15 @@ export async function getAdminGrowthOverview(db, now = Date.now()) {
        ORDER BY r.created_at DESC
        LIMIT 30`
     ),
+    safeAll(
+      `SELECT s.id, s.title, s.width, s.height, s.created_at AS createdAt,
+        COALESCE(s.views, 0) AS views, COALESCE(s.featured, 0) AS featured, u.email AS ownerEmail
+       FROM panorama_shares s
+       LEFT JOIN users u ON u.id = s.owner_id
+       WHERE s.listed = 1 AND s.ready = 1 AND s.revoked_at IS NULL
+       ORDER BY featured DESC, s.created_at DESC
+       LIMIT 30`
+    ),
   ]);
 
   return {
@@ -296,5 +305,6 @@ export async function getAdminGrowthOverview(db, now = Date.now()) {
     },
     topInviters,
     recentReferrals,
+    publicShares: publicShares.map(s => ({ ...s, views: Number(s.views || 0), featured: Boolean(s.featured) })),
   };
 }

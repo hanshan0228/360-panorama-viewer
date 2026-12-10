@@ -25,6 +25,8 @@ export async function ensureShareColumns(db) {
     ['listed', 'ALTER TABLE panorama_shares ADD COLUMN listed INTEGER NOT NULL DEFAULT 0'],
     ['thumbnail', 'ALTER TABLE panorama_shares ADD COLUMN thumbnail TEXT'],
     ['content_hash', 'ALTER TABLE panorama_shares ADD COLUMN content_hash TEXT'],
+    ['views', 'ALTER TABLE panorama_shares ADD COLUMN views INTEGER NOT NULL DEFAULT 0'],
+    ['featured', 'ALTER TABLE panorama_shares ADD COLUMN featured INTEGER NOT NULL DEFAULT 0'],
   ]) {
     if (columns.results.some(column => column.name === name)) continue;
     try { await db.prepare(ddl).run(); }
@@ -174,12 +176,19 @@ export async function handleShareRequest({ request, db, storage }) {
   const method = request.method;
   if (id && (method === 'GET' || method === 'HEAD')) {
     const selectCols = media === 'thumbnail'
-      ? 'id, title, width, height, allow_download, listed, created_at, thumbnail'
-      : 'id, title, width, height, allow_download, listed, created_at';
+      ? 'id, title, width, height, allow_download, listed, views, featured, created_at, thumbnail'
+      : 'id, title, width, height, allow_download, listed, views, featured, created_at';
     const row = await db.prepare(`SELECT ${selectCols} FROM panorama_shares WHERE id = ? AND revoked_at IS NULL AND ready = 1`).bind(id).first();
     if (!row) return json({ error: 'This panorama link is unavailable or has been revoked.' }, 404);
     if (!media) {
-      const sharePayload = { share: { id: row.id, title: row.title, width: row.width, height: row.height, allowDownload: !!row.allow_download, listed: !!row.listed, createdAt: row.created_at } };
+      let views = Number(row.views || 0);
+      if (method === 'GET') {
+        try {
+          await db.prepare('UPDATE panorama_shares SET views = views + 1 WHERE id = ?').bind(id).run();
+          views += 1;
+        } catch { /* Non-fatal view increment. */ }
+      }
+      const sharePayload = { share: { id: row.id, title: row.title, width: row.width, height: row.height, allowDownload: !!row.allow_download, listed: !!row.listed, views, featured: !!row.featured, createdAt: row.created_at } };
       return method === 'HEAD'
         ? new Response(null, { status: 200, headers: { ...headers, 'Content-Type': 'application/json' } })
         : json(sharePayload);
@@ -218,8 +227,8 @@ export async function handleShareRequest({ request, db, storage }) {
   // Anonymous showcase feed: only shares whose owner opted into public listing.
   if (!id && method === 'GET' && url.searchParams.get('public') === '1') {
     if (!await consumeLimit(db, 'share-listing:' + await sourceKey(request), 60, 3600000)) return json({ error: 'Too many showcase requests. Please try again later.' }, 429);
-    const rows = await db.prepare('SELECT id, title, width, height, created_at FROM panorama_shares WHERE listed = 1 AND ready = 1 AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 200').all();
-    return json({ shares: rows.results.map(row => ({ id: row.id, title: row.title, width: row.width, height: row.height, createdAt: row.created_at })) });
+    const rows = await db.prepare('SELECT id, title, width, height, views, featured, created_at FROM panorama_shares WHERE listed = 1 AND ready = 1 AND revoked_at IS NULL ORDER BY featured DESC, created_at DESC LIMIT 200').all();
+    return json({ shares: rows.results.map(row => ({ id: row.id, title: row.title, width: row.width, height: row.height, views: Number(row.views || 0), featured: !!row.featured, createdAt: row.created_at })) });
   }
   const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   const user = token ? await db.prepare(`SELECT u.id, u.status FROM user_sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ?`).bind(token, Date.now()).first() : null;
