@@ -499,6 +499,7 @@ export interface AdminGrowthOverview {
   stats: {
     totalReferrals: number;
     rewardedReferrals: number;
+    blockedReferrals?: number;
     rewardedLast30d: number;
     totalCreditsGranted: number;
     publicShowcaseCount: number;

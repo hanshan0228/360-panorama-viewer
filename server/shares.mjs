@@ -1,6 +1,6 @@
 import { SHARE_STORAGE_LIMIT, ensureByteAccounting } from './storageBudget.mjs';
 import { initRisk, consumeLimit, sourceKey, readJsonLimited } from './risk.mjs';
-import { loadGrowthConfig } from './referrals.mjs';
+import { loadGrowthConfig, isDisposableEmail, SHOWCASE_GLOBAL_DAILY_CREDITS_CAP } from './referrals.mjs';
 const MAX_BYTES = 20 * 1024 * 1024;
 const MAX_THUMBNAIL_BODY = 32 * 1024;
 const initializedShareDbs = new WeakSet();
@@ -24,6 +24,7 @@ export async function ensureShareColumns(db) {
   for (const [name, ddl] of [
     ['listed', 'ALTER TABLE panorama_shares ADD COLUMN listed INTEGER NOT NULL DEFAULT 0'],
     ['thumbnail', 'ALTER TABLE panorama_shares ADD COLUMN thumbnail TEXT'],
+    ['content_hash', 'ALTER TABLE panorama_shares ADD COLUMN content_hash TEXT'],
   ]) {
     if (columns.results.some(column => column.name === name)) continue;
     try { await db.prepare(ddl).run(); }
@@ -126,15 +127,32 @@ export function inspectSharedImage(bytes, contentType) {
   throw new TypeError('Incomplete JPEG');
 }
 
-async function maybeGrantShowcaseReward(db, userId) {
+async function sha256Hex(bytes) {
+  const buf = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function maybeGrantShowcaseReward(db, { userId, source = '', contentHash = '' }) {
   try {
     const config = await loadGrowthConfig(db);
     if (!config.showcaseRewardEnabled || config.showcaseRewardCredits <= 0) return 0;
+    const uRow = await db.prepare('SELECT email FROM users WHERE id = ?').bind(userId).first().catch(() => null);
+    if (isDisposableEmail(uRow?.email || '')) return 0;
     const ver = await db.prepare('SELECT verified_at FROM email_verifications WHERE user_id = ?').bind(userId).first();
     if (!ver?.verified_at) return 0;
-    const allowed = await consumeLimit(db, 'showcase-reward:' + userId, 1, 86400000);
-    if (!allowed) return 0;
     const bonus = config.showcaseRewardCredits;
+    if (contentHash) {
+      const hashOk = await consumeLimit(db, 'showcase-hash:' + contentHash, 1, 365 * 86400000);
+      if (!hashOk) return 0;
+    }
+    if (source) {
+      const sourceOk = await consumeLimit(db, 'showcase-source:' + source, 1, 86400000);
+      if (!sourceOk) return 0;
+    }
+    const userOk = await consumeLimit(db, 'showcase-reward:' + userId, 1, 86400000);
+    if (!userOk) return 0;
+    const globalOk = await consumeLimit(db, 'showcase-global', SHOWCASE_GLOBAL_DAILY_CREDITS_CAP, 86400000, bonus);
+    if (!globalOk) return 0;
     const res = await db.prepare("UPDATE users SET credits_balance = credits_balance + ?, credits_total = credits_total + ? WHERE id = ? AND status = 'active'")
       .bind(bonus, bonus, userId).run();
     return res?.meta?.changes ? bonus : 0;
@@ -219,16 +237,17 @@ export async function handleShareRequest({ request, db, storage }) {
       if (!title || title.length > 100) return json({ error: 'Use a title between 1 and 100 characters.' }, 400);
       const bytes = await readLimited(request, MAX_BYTES);
       const { width, height } = inspectSharedImage(bytes, contentType);
+      const contentHash = await sha256Hex(bytes);
       const shareId = crypto.randomUUID().replaceAll('-', '');
       const createdAt = Date.now(), allowDownload = url.searchParams.get('allowDownload') !== '0';
       const listed = url.searchParams.get('listed') === '1';
-      const reserved = await db.prepare(`INSERT INTO panorama_shares (id, owner_id, title, width, height, size, allow_download, listed, created_at, stored_bytes)
-        SELECT ?,?,?,?,?,?,?,?,?,? WHERE
+      const reserved = await db.prepare(`INSERT INTO panorama_shares (id, owner_id, title, width, height, size, allow_download, listed, created_at, stored_bytes, content_hash)
+        SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE
         (SELECT COALESCE(SUM(stored_bytes),0) FROM panorama_shares) + ? <= ? AND
         (SELECT COALESCE(SUM(stored_bytes),0) FROM panorama_shares WHERE owner_id = ?) + ? <= 104857600 AND
         (SELECT COUNT(*) FROM panorama_shares WHERE owner_id = ? AND revoked_at IS NULL) < 10 AND
         (SELECT COUNT(*) FROM panorama_shares WHERE owner_id = ? AND created_at > ?) < 5`)
-        .bind(shareId, user.id, title, width, height, bytes.length, allowDownload ? 1 : 0, listed ? 1 : 0, createdAt, bytes.length, bytes.length, SHARE_STORAGE_LIMIT, user.id, bytes.length, user.id, user.id, createdAt - 86400000).run();
+        .bind(shareId, user.id, title, width, height, bytes.length, allowDownload ? 1 : 0, listed ? 1 : 0, createdAt, bytes.length, contentHash, bytes.length, SHARE_STORAGE_LIMIT, user.id, bytes.length, user.id, user.id, createdAt - 86400000).run();
       if (!reserved.meta.changes) return json({ error: 'Sharing limit reached: personal or site storage capacity, 10 active links, or 5 new links per day.' }, 429);
       try {
         await storage.put(`panorama:${shareId}`, bytes, { metadata: { contentType } });
@@ -238,7 +257,9 @@ export async function handleShareRequest({ request, db, storage }) {
         try { await storage.delete(`panorama:${shareId}`); await db.prepare('DELETE FROM panorama_shares WHERE id = ?').bind(shareId).run(); } catch { /* Retain capacity for unconfirmed physical cleanup. */ }
         throw error;
       }
-      const showcaseBonusCredits = listed ? await maybeGrantShowcaseReward(db, user.id) : 0;
+      const showcaseBonusCredits = listed
+        ? await maybeGrantShowcaseReward(db, { userId: user.id, source: await sourceKey(request), contentHash })
+        : 0;
       return json({ share: { id: shareId, title, width, height, allowDownload, listed, createdAt }, showcaseBonusCredits }, 201);
     }
     if (id && media === 'thumbnail' && method === 'POST') {
@@ -258,7 +279,7 @@ export async function handleShareRequest({ request, db, storage }) {
       return json({ success: true });
     }
     if (id && !media && method === 'POST') {
-      const row = await db.prepare('SELECT owner_id, listed FROM panorama_shares WHERE id = ? AND revoked_at IS NULL AND ready = 1').bind(id).first();
+      const row = await db.prepare('SELECT owner_id, listed, content_hash FROM panorama_shares WHERE id = ? AND revoked_at IS NULL AND ready = 1').bind(id).first();
       if (!row || row.owner_id !== user.id) return json({ error: 'Share not found' }, 404);
       const body = JSON.parse(new TextDecoder().decode(await readLimited(request, 1024)));
       if (body.action === 'revoke') {
@@ -272,7 +293,9 @@ export async function handleShareRequest({ request, db, storage }) {
       if (typeof body.listed === 'boolean') updates.push(['listed', body.listed ? 1 : 0]);
       if (!updates.length) return json({ error: 'Specify download permission, showcase listing, or revoke the link.' }, 400);
       for (const [column, value] of updates) await db.prepare(`UPDATE panorama_shares SET ${column} = ? WHERE id = ? AND owner_id = ?`).bind(value, id, user.id).run();
-      const showcaseBonusCredits = body.listed === true && !row.listed ? await maybeGrantShowcaseReward(db, user.id) : 0;
+      const showcaseBonusCredits = body.listed === true && !row.listed
+        ? await maybeGrantShowcaseReward(db, { userId: user.id, source: await sourceKey(request), contentHash: row.content_hash || '' })
+        : 0;
       return json({ success: true, showcaseBonusCredits });
     }
     return json({ error: 'Method not allowed' }, 405);

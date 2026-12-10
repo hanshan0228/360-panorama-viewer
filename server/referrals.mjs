@@ -1,5 +1,11 @@
+import { consumeLimit } from './risk.mjs';
+
 export const REFERRAL_CREDITS_EACH = 3;
 export const REFERRAL_MONTHLY_CAP = 10;
+export const REFERRAL_GLOBAL_DAILY_CREDITS_CAP = 150;
+export const REFERRAL_SOURCE_DAILY_CAP = 2;
+export const SHOWCASE_GLOBAL_DAILY_CREDITS_CAP = 50;
+
 export const DEFAULT_GROWTH_CONFIG = {
   referralEnabled: true,
   referralCreditsEach: REFERRAL_CREDITS_EACH,
@@ -8,6 +14,44 @@ export const DEFAULT_GROWTH_CONFIG = {
   showcaseRewardCredits: 1,
 };
 const THIRTY_DAYS_MS = 30 * 86400000;
+
+const DISPOSABLE_EMAIL_DOMAINS = new Set([
+  'mailinator.com', 'guerrillamail.com', 'guerrillamail.org', 'guerrillamail.net',
+  'guerrillamail.biz', 'guerrillamailblock.com', 'sharklasers.com', 'grr.la',
+  '10minutemail.com', '10minutemail.net', 'tempmail.com', 'temp-mail.org',
+  'temp-mail.io', 'yopmail.com', 'yopmail.fr', 'yopmail.net', 'throwawaymail.com',
+  'trashmail.com', 'trashmail.net', 'maildrop.cc', 'getnada.com', 'nada.email',
+  'dispostable.com', 'fakeinbox.com', 'mintemail.com', 'mohmal.com',
+  'emailondeck.com', 'burnermail.io', 'mailnesia.com', 'tempail.com',
+  'tempr.email', 'dropmail.me', 'harakirimail.com', 'getairmail.com',
+  'incognitomail.org', 'mailcatch.com', 'spamgourmet.com', 'mytemp.email',
+  'tempmailo.com', 'moakt.com', 'moakt.ws', 'linshi-email.com', 'bccto.me',
+  'chacuo.net', '027168.com', 'tmpmail.org', 'tmpmail.net', 'emailfake.com',
+  'crazymailing.com', 'mail7.io', 'inboxbear.com', 'tempinbox.com',
+]);
+
+export function canonicalEmail(email) {
+  if (typeof email !== 'string') return '';
+  const trimmed = email.trim().toLowerCase();
+  const at = trimmed.lastIndexOf('@');
+  if (at <= 0 || at === trimmed.length - 1) return '';
+  let local = trimmed.slice(0, at);
+  let domain = trimmed.slice(at + 1);
+  if (domain === 'googlemail.com') domain = 'gmail.com';
+  const plus = local.indexOf('+');
+  if (plus !== -1) local = local.slice(0, plus);
+  if (domain === 'gmail.com') local = local.replace(/\./g, '');
+  return local ? `${local}@${domain}` : '';
+}
+
+export function isDisposableEmail(email) {
+  if (typeof email !== 'string') return false;
+  const trimmed = email.trim().toLowerCase();
+  const at = trimmed.lastIndexOf('@');
+  if (at <= 0 || at === trimmed.length - 1) return false;
+  const domain = trimmed.slice(at + 1);
+  return DISPOSABLE_EMAIL_DOMAINS.has(domain);
+}
 
 export const referralSchemaStatements = [
   `CREATE TABLE IF NOT EXISTS referrals (
@@ -85,7 +129,14 @@ export async function recordReferral(db, { inviteeId, referralCode, now = Date.n
   return Boolean(res?.meta?.changes);
 }
 
-export async function claimReferralReward(db, { inviteeId, now = Date.now() }) {
+async function markReferralBlocked(db, inviteeId) {
+  try {
+    await db.prepare("UPDATE referrals SET status = 'blocked' WHERE invitee_id = ? AND status = 'pending'")
+      .bind(inviteeId).run();
+  } catch { /* non-fatal */ }
+}
+
+export async function claimReferralReward(db, { inviteeId, source = '', now = Date.now() }) {
   if (!db || !inviteeId || inviteeId.startsWith('usr_guest')) return { rewarded: false, credits: 0 };
   const config = await loadGrowthConfig(db);
   if (!config.referralEnabled || config.referralCreditsEach <= 0 || config.referralMonthlyCap <= 0) {
@@ -95,6 +146,48 @@ export async function claimReferralReward(db, { inviteeId, now = Date.now() }) {
     "SELECT inviter_id FROM referrals WHERE invitee_id = ? AND status = 'pending'"
   ).bind(inviteeId).first();
   if (!row?.inviter_id || row.inviter_id === inviteeId) return { rewarded: false, credits: 0 };
+
+  // Anti-abuse 1 & 2: block disposable emails, Gmail/+alias self-referrals, and same-IP alt accounts
+  const [inviterUser, inviteeUser, inviterVer, inviteeVer] = await Promise.all([
+    db.prepare('SELECT email, status FROM users WHERE id = ?').bind(row.inviter_id).first(),
+    db.prepare('SELECT email, status FROM users WHERE id = ?').bind(inviteeId).first(),
+    db.prepare('SELECT source FROM email_verifications WHERE user_id = ?').bind(row.inviter_id).first().catch(() => null),
+    db.prepare('SELECT source FROM email_verifications WHERE user_id = ?').bind(inviteeId).first().catch(() => null),
+  ]);
+  if (!inviterUser || inviterUser.status !== 'active' || !inviteeUser || inviteeUser.status !== 'active') {
+    await markReferralBlocked(db, inviteeId);
+    return { rewarded: false, credits: 0, blocked: 'inactive_account' };
+  }
+  if (isDisposableEmail(inviterUser.email) || isDisposableEmail(inviteeUser.email)) {
+    await markReferralBlocked(db, inviteeId);
+    return { rewarded: false, credits: 0, blocked: 'disposable_email' };
+  }
+  const inviterCanon = canonicalEmail(inviterUser.email);
+  const inviteeCanon = canonicalEmail(inviteeUser.email);
+  if (inviterCanon && inviteeCanon && inviterCanon === inviteeCanon) {
+    await markReferralBlocked(db, inviteeId);
+    return { rewarded: false, credits: 0, blocked: 'alias_self_referral' };
+  }
+  const inviterSource = inviterVer?.source || '';
+  const inviteeSource = source || inviteeVer?.source || '';
+  if (inviterSource && inviteeSource && inviterSource === inviteeSource) {
+    await markReferralBlocked(db, inviteeId);
+    return { rewarded: false, credits: 0, blocked: 'same_source' };
+  }
+
+  // Anti-abuse 3: per-source daily cap & global daily credit circuit breaker
+  if (inviteeSource) {
+    const sourceOk = await consumeLimit(db, `referral-source:${inviteeSource}`, REFERRAL_SOURCE_DAILY_CAP, 86400000);
+    if (!sourceOk) {
+      await markReferralBlocked(db, inviteeId);
+      return { rewarded: false, credits: 0, blocked: 'source_daily_cap' };
+    }
+  }
+  const totalGrant = config.referralCreditsEach * 2;
+  const globalOk = await consumeLimit(db, 'referral-global', REFERRAL_GLOBAL_DAILY_CREDITS_CAP, 86400000, totalGrant);
+  if (!globalOk) {
+    return { rewarded: false, credits: 0, blocked: 'global_daily_cap' };
+  }
 
   const since = now - THIRTY_DAYS_MS;
   const claim = await db.prepare(
@@ -162,6 +255,7 @@ export async function getAdminGrowthOverview(db, now = Date.now()) {
     safeFirst(`SELECT
       COUNT(*) AS total,
       SUM(CASE WHEN status = 'rewarded' THEN 1 ELSE 0 END) AS rewarded,
+      SUM(CASE WHEN status = 'blocked' THEN 1 ELSE 0 END) AS blocked,
       COALESCE(SUM(CASE WHEN status = 'rewarded' THEN credits_each * 2 ELSE 0 END), 0) AS total_credits_granted
       FROM referrals`),
     safeFirst("SELECT COUNT(*) AS cnt FROM referrals WHERE status = 'rewarded' AND rewarded_at > ?", since),
@@ -195,6 +289,7 @@ export async function getAdminGrowthOverview(db, now = Date.now()) {
     stats: {
       totalReferrals: Number(totals?.total || 0),
       rewardedReferrals: Number(totals?.rewarded || 0),
+      blockedReferrals: Number(totals?.blocked || 0),
       rewardedLast30d: Number(monthly?.cnt || 0),
       totalCreditsGranted: Number(totals?.total_credits_granted || 0),
       publicShowcaseCount: Number(listedShares?.cnt || 0),

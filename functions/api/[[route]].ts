@@ -743,7 +743,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           if (cookieRef) {
             try {
               const recorded = await recordReferral(env.DB, { inviteeId: userId, referralCode: cookieRef, now });
-              if (recorded) await claimReferralReward(env.DB, { inviteeId: userId, now });
+              if (recorded) await claimReferralReward(env.DB, { inviteeId: userId, source, now });
             } catch { /* Referral reward must never block Google sign-in. */ }
           }
           user = { id: userId };
@@ -816,7 +816,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             else void welcome.catch(() => {});
           }
           try {
-            const referral = await claimReferralReward(db, { inviteeId: result.userId });
+            const referral = await claimReferralReward(db, { inviteeId: result.userId, source: await sourceKey(request) });
             if (referral.rewarded) {
               return jsonResponse({ ...result, referralBonus: referral.credits });
             }

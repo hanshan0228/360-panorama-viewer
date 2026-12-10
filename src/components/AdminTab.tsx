@@ -3165,7 +3165,7 @@ export function AdminTab() {
       {/* ================= SECTION 5.5: Growth & Referral Management ================= */}
       {activeSubSection === 'growth' && (
         <div className="space-y-6 text-xs">
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
             <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
               <div className="text-[11px] text-slate-400">总邀请记录</div>
               <div className="mt-1 text-xl font-black text-white font-mono">{growthOverview?.stats.totalReferrals ?? 0}</div>
@@ -3173,6 +3173,10 @@ export function AdminTab() {
             <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
               <div className="text-[11px] text-slate-400">已验证发奖</div>
               <div className="mt-1 text-xl font-black text-emerald-300 font-mono">{growthOverview?.stats.rewardedReferrals ?? 0}</div>
+            </div>
+            <div className="bg-slate-900/60 border border-rose-500/30 rounded-2xl p-4">
+              <div className="text-[11px] text-rose-300/80">风控拦截</div>
+              <div className="mt-1 text-xl font-black text-rose-400 font-mono">{growthOverview?.stats.blockedReferrals ?? 0}</div>
             </div>
             <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4">
               <div className="text-[11px] text-slate-400">近 30 天发奖</div>
@@ -3366,9 +3370,11 @@ export function AdminTab() {
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             r.status === 'rewarded'
                               ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                              : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                              : r.status === 'blocked'
+                                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                                : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
                           }`}>
-                            {r.status === 'rewarded' ? `已发 +${r.creditsEach}` : '待验证'}
+                            {r.status === 'rewarded' ? `已发 +${r.creditsEach}` : r.status === 'blocked' ? '风控拦截' : '待验证'}
                           </span>
                         </td>
                         <td className="px-4 py-2.5 text-right text-[11px] text-slate-400 font-mono">
