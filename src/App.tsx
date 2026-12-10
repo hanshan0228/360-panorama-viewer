@@ -23,12 +23,14 @@ import {
   Camera,
   Film,
   Pickaxe,
+  Gift,
 } from 'lucide-react';
 import type { ActiveTab, StylePresetId, ManagedUser } from './types/panorama';
 import { MetadataInjectorModal } from './components/commercial/MetadataInjectorModal';
 import { CheckoutModal } from './components/commercial/CheckoutModal';
 import { UserAuthModal } from './components/commercial/UserAuthModal';
-import { track, trackPurchaseOnce, setAnalyticsUserId, trackPostHogPageView } from './utils/analytics';
+import { EarnCreditsModal } from './components/commercial/EarnCreditsModal';
+import { track, trackPurchaseOnce, setAnalyticsUserId, trackPostHogPageView, getStoredReferralCode } from './utils/analytics';
 import {
   getCurrentUser,
   DEFAULT_GUEST_USER,
@@ -160,6 +162,8 @@ export function App() {
   const [viewerSession, setViewerSession] = useState(0);
   const [billingConfig, setBillingConfig] = useState(getStoredBillingConfig);
   const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(() => new URLSearchParams(window.location.search).has('paypal'));
+  const [isEarnModalOpen, setIsEarnModalOpen] = useState(false);
+  const [inboundReferralCode] = useState(() => getStoredReferralCode());
   const [verificationToken, setVerificationToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('verify-email') || '');
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(() => Boolean(new URLSearchParams(window.location.hash.slice(1)).get('verify-email')));
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -424,7 +428,9 @@ export function App() {
       setAuthModalNotice(custom?.detail?.notice || '');
       setIsAuthModalOpen(true);
     };
+    const handleOpenEarn = () => setIsEarnModalOpen(true);
     window.addEventListener('panorama-open-auth', handleOpenAuth);
+    window.addEventListener('panorama-open-earn', handleOpenEarn);
     return () => {
       active = false;
       window.removeEventListener('panorama-payment-updated', refreshPaymentUser);
@@ -433,6 +439,7 @@ export function App() {
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener('focus', refreshUser);
       window.removeEventListener('panorama-open-auth', handleOpenAuth);
+      window.removeEventListener('panorama-open-earn', handleOpenEarn);
     };
   }, [activeTab]);
 
@@ -1379,6 +1386,26 @@ export function App() {
               </span>
             </button></>}
 
+            {(currentUser.referralStats?.enabled ?? true) && (
+              <button
+                type="button"
+                onClick={() => {
+                  track('earn_credits_button_click', { location: 'header' });
+                  setIsEarnModalOpen(true);
+                }}
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 text-xs font-extrabold shadow-[0_0_18px_rgba(16,185,129,0.25)] hover:shadow-[0_0_24px_rgba(16,185,129,0.45)] transition-all cursor-pointer shrink-0"
+                title={t("Invite friends for free credits")}
+              >
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                </span>
+                <Gift className="w-3.5 h-3.5 text-emerald-300" />
+                <span className="hidden md:inline">+{currentUser.referralStats?.rewardPerInvite ?? 3} {t("Free Credits")}</span>
+                <span className="md:hidden">+{currentUser.referralStats?.rewardPerInvite ?? 3}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => currentUser.plan === 'free' ? navigateTo('pricing') : handleChoosePlan(currentUser.plan, 'monthly')}
@@ -1391,6 +1418,29 @@ export function App() {
           </div>
         </div>
       </header>
+
+      {currentUser.id.startsWith('usr_guest') && inboundReferralCode && (
+        <div role="status" className="mx-auto max-w-6xl w-full px-4 pt-3">
+          <div className="px-4 py-2.5 rounded-2xl border border-emerald-400/45 bg-gradient-to-r from-emerald-950/75 via-teal-950/70 to-cyan-950/75 text-xs sm:text-sm text-emerald-100 flex flex-wrap items-center justify-between gap-3 shadow-lg shadow-emerald-950/40">
+            <span className="flex items-center gap-2 font-semibold">
+              <Gift className="w-4 h-4 text-emerald-300 shrink-0" />
+              <span>{t("Your friend gifted you +3 bonus AI credits! Create a free account & verify your email to claim them.")}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                track('referral_banner_claim_click', { ref: inboundReferralCode });
+                setAuthMode('register');
+                setAuthModalNotice('');
+                setIsAuthModalOpen(true);
+              }}
+              className="shrink-0 px-3.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-xs cursor-pointer transition-all shadow-md"
+            >
+              {t("Claim +3 Free Credits →")}
+            </button>
+          </div>
+        </div>
+      )}
 
       {authNotice && <div role="status" className="mx-auto max-w-5xl w-full px-4 pt-4 text-sm text-cyan-100 flex justify-between gap-3"><span>{authNotice === 'register' ? <>
         {t('Account created. Verify your email to receive starter credits.')}
@@ -1920,6 +1970,22 @@ export function App() {
         initialPlan={checkoutSelection.plan}
         initialCycle={checkoutSelection.cycle}
         onSignIn={() => handleChoosePlan(checkoutSelection.plan, checkoutSelection.cycle)}
+      />
+
+      {/* Global Earn Free Credits (Referral + Showcase) Modal */}
+      <EarnCreditsModal
+        isOpen={isEarnModalOpen}
+        onClose={() => setIsEarnModalOpen(false)}
+        currentUser={currentUser}
+        onOpenAuth={() => {
+          setAuthMode('register');
+          setAuthModalNotice('');
+          setIsAuthModalOpen(true);
+        }}
+        onOpenStudioShare={() => {
+          navigateTo('generator', '/360-image-maker/');
+          setTimeout(() => window.dispatchEvent(new CustomEvent('panorama-open-share')), 120);
+        }}
       />
 
       {/* Global User Authentication (Sign In / Register / Profile) Modal */}

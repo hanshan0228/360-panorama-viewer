@@ -436,7 +436,21 @@ export function SharedPanorama({ id }: { id: string }) {
     if (pageTitle) document.title = pageTitle;
   }, [pageTitle]);
   return <main className="flex min-h-screen flex-col bg-[#040c1a] text-slate-100">
-    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-700 px-5 py-4"><div><a href={homeHref} className="text-xs font-semibold tracking-widest text-teal-300">{t("360 PANORAMA VIEWER")}</a><h1 className="mt-1 text-xl font-semibold">{share?.title || t("Shared panorama")}</h1></div><div className="flex flex-wrap gap-2">{share?.allowDownload && <a href={`/api/shares/${id}/download`} className={button} onClick={() => track('panorama_download', { format: 'shared', source: 'share_page' })}>{t("Download shared panorama")}</a>}<a href={homeHref} className={button}>{t("Create my own panorama")}</a></div></header>
+    {inboundRef && (
+      <div className="bg-gradient-to-r from-emerald-500/20 via-teal-500/20 to-cyan-500/20 border-b border-emerald-400/35 px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+        <span className="font-semibold text-emerald-200">
+          {t("🎁 Your friend invited you — remix this 360° panorama & claim +3 bonus AI credits!")}
+        </span>
+        <a
+          href={remixHref}
+          onClick={() => track('share_page_cta_click', { share_id: id, action: 'top_referral_banner' })}
+          className="shrink-0 rounded-xl bg-emerald-400 hover:bg-emerald-300 px-3.5 py-1.5 text-xs font-extrabold text-slate-950 transition-colors"
+        >
+          {t("Remix & Claim +3 Free →")}
+        </a>
+      </div>
+    )}
+    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-700 px-5 py-4"><div><a href={homeHref} className="text-xs font-semibold tracking-widest text-teal-300">{t("360 PANORAMA VIEWER")}</a><h1 className="mt-1 text-xl font-semibold">{share?.title || t("Shared panorama")}</h1></div><div className="flex flex-wrap gap-2">{share?.allowDownload && <a href={`/api/shares/${id}/download`} className={button} onClick={() => track('panorama_download', { format: 'shared', source: 'share_page' })}>{t("Download shared panorama")}</a>}<a href={remixHref} className="rounded-xl bg-gradient-to-r from-teal-300 to-cyan-300 px-4 py-2 text-sm font-bold text-slate-950 hover:from-teal-200 hover:to-cyan-200">{inboundRef ? t("Create mine (+3 Free Credits)") : t("Create my own panorama")}</a></div></header>
     {error ? <div className="m-auto max-w-lg p-8 text-center"><p role="alert">{t(error)}</p><button type="button" className={`${button} mt-4`} onClick={() => setAttempt(value => value + 1)}>{t("Try again")}</button></div> : imageUrl ? <><p className="px-5 py-3 text-sm text-slate-300">{t("Drag to look around · Scroll or pinch to zoom · Use the viewer controls for fullscreen")}</p><SharedViewerBoundary key={imageUrl} imageUrl={imageUrl} translate={t}><SphereViewer textureUrl={imageUrl} initialAutoRotate={false} className="min-h-[65vh] flex-1" /></SharedViewerBoundary><footer className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-800 px-5 py-4 bg-slate-950/60"><p className="text-xs text-slate-400">{share?.width} × {share?.height} {t("· Full 2:1 panorama")}</p><div className="flex flex-wrap items-center gap-3"><span className="text-sm text-slate-200">{t("Generate your own 360° panorama with AI or convert any photo")}</span><a href={remixHref} onClick={() => track('share_page_cta_click', { share_id: id, action: 'remix' })} className="rounded-xl bg-cyan-300 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-cyan-200">{t("Remix this 360° →")}</a></div></footer></> : <p role="status" className="m-auto p-8">{t("Loading the full panorama…")}</p>}
   </main>;
 }

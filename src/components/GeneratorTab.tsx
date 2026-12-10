@@ -30,6 +30,8 @@ import {
   RotateCw,
   Archive,
   Layers,
+  Gift,
+  Share2,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { ActiveTab, StylePreset, StylePresetId, ResolutionTier, ManagedUser, SystemBillingConfig } from '../types/panorama';
@@ -1005,6 +1007,12 @@ export function GeneratorTab({
       setResolution('2K');
     }
   }, [hasPaidExportAccess, resolution]);
+
+  useEffect(() => {
+    const openShare = () => setIsShareOpen(true);
+    window.addEventListener('panorama-open-share', openShare);
+    return () => window.removeEventListener('panorama-open-share', openShare);
+  }, []);
 
   const requirePaidExport = (featureLabel: string): boolean => {
     if (hasPaidExportAccess) return false;
@@ -2032,7 +2040,10 @@ export function GeneratorTab({
                   </button>
                 )}
                 <button type="button" onClick={() => onWorksOpenChange(true)} className="rounded-xl border border-cyan-400/40 px-3 py-2 text-sm text-cyan-200">{t("My works")}</button>
-                <button type="button" disabled={isGenerating} onClick={() => setIsShareOpen(true)} className="rounded-xl border border-teal-400/40 bg-teal-400/10 px-3 py-2 text-sm font-semibold text-teal-200">{t("Share panorama")}</button>
+                <button type="button" disabled={isGenerating} onClick={() => setIsShareOpen(true)} className="rounded-xl border border-teal-400/50 bg-teal-400/15 hover:bg-teal-400/25 px-3 py-2 text-sm font-semibold text-teal-100 inline-flex items-center gap-1.5 cursor-pointer transition-colors">
+                  <span>{t("Share panorama")}</span>
+                  <span className="px-1.5 py-0.5 text-[10px] font-black rounded-full bg-emerald-400 text-slate-950">+1 cr</span>
+                </button>
                 {/* Restore Original Button */}
                 {originalRawUrl && originalRawUrl !== currentPanoramaUrl && (
                   <button
@@ -2272,6 +2283,50 @@ export function GeneratorTab({
               </div>
             )}
           </div>
+
+          {/* Post-generation Viral Share & Referral Growth Bar */}
+          {(currentUser.referralStats?.enabled ?? true) && !isGenerating && (
+            <div className="rounded-2xl border border-emerald-400/40 bg-gradient-to-r from-emerald-950/60 via-[#04212e] to-cyan-950/60 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_0_25px_rgba(16,185,129,0.12)]">
+              <div className="flex items-start sm:items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-emerald-400/20 border border-emerald-400/40 text-emerald-300 shrink-0">
+                  <Gift className="w-4 h-4" />
+                </div>
+                <div className="space-y-0.5">
+                  <div className="text-xs sm:text-sm font-extrabold text-white">
+                    {t("Want more free credits? Share & earn up to +{max} cr/mo").replace("{max}", () => String((currentUser.referralStats?.rewardPerInvite ?? 3) * (currentUser.referralStats?.monthlyCap ?? 10)))}
+                  </div>
+                  <p className="text-[11px] text-emerald-100/80">
+                    {t("Publish to Showcase (+1 cr/day) or invite a friend (+{credits} cr each when they verify).")
+                      .replace("{credits}", () => String(currentUser.referralStats?.rewardPerInvite ?? 3))}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    track('post_gen_growth_click', { action: 'share_showcase' });
+                    setIsShareOpen(true);
+                  }}
+                  className="px-3 py-2 rounded-xl border border-teal-400/50 bg-teal-400/15 hover:bg-teal-400/25 text-teal-100 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>{t("Share (+1 cr)")}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    track('post_gen_growth_click', { action: 'open_earn_modal' });
+                    window.dispatchEvent(new CustomEvent('panorama-open-earn'));
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-md shadow-emerald-500/25 transition-all active:scale-95"
+                >
+                  <Gift className="w-3.5 h-3.5" />
+                  <span>{t("Invite Friends (+{credits} cr)").replace("{credits}", () => String(currentUser.referralStats?.rewardPerInvite ?? 3))}</span>
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Multi-Format Export Action Bar */}
           {saveStatus && saveStatus.url === originalRawUrl && (
