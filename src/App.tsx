@@ -24,6 +24,7 @@ import {
   Film,
   Pickaxe,
   Gift,
+  Images,
 } from 'lucide-react';
 import type { ActiveTab, StylePresetId, ManagedUser } from './types/panorama';
 import { MetadataInjectorModal } from './components/commercial/MetadataInjectorModal';
@@ -1369,16 +1370,17 @@ export function App() {
             </a>
 
             <a
-              href={withLanguage("/cubemap-generator/")}
-              onClick={(event) => handleRouteLink(event, 'landing-cubemap', '/cubemap-generator/')}
+              href={withLanguage("/showcase/")}
+              aria-current={activeTab === 'showcase' ? 'page' : undefined}
+              onClick={(event) => handleRouteLink(event, 'showcase', '/showcase/')}
               className={`studio-secondary-nav px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all shrink-0 cursor-pointer ${
-                activeTab === 'landing-cubemap' || activeTab === 'cubemap'
+                activeTab === 'showcase'
                   ? 'bg-gradient-to-r from-cyan-400 to-blue-600 text-slate-950 shadow-md shadow-cyan-500/35 font-extrabold'
                   : 'text-cyan-200/70 hover:text-white hover:bg-cyan-500/10'
               }`}
             >
-              <Box className="w-3.5 h-3.5 text-cyan-300" />
-              <span>{t("Cubemap")}</span>
+              <Images className="w-3.5 h-3.5 text-cyan-300" />
+              <span>{t("Showcase")}</span>
             </a>
 
             <a
