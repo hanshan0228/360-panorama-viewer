@@ -163,6 +163,7 @@ export function App() {
   const [billingConfig, setBillingConfig] = useState(getStoredBillingConfig);
   const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(() => new URLSearchParams(window.location.search).has('paypal'));
   const [isEarnModalOpen, setIsEarnModalOpen] = useState(false);
+  const [dismissedPromoBar, setDismissedPromoBar] = useState(false);
   const [inboundReferralCode] = useState(() => getStoredReferralCode());
   const [verificationToken, setVerificationToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('verify-email') || '');
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(() => Boolean(new URLSearchParams(window.location.hash.slice(1)).get('verify-email')));
@@ -978,6 +979,58 @@ export function App() {
         }}>{t("Skip to workspace")}</a>
       )}
       {/* Top Navigation Bar */}
+      {(currentUser.referralStats?.enabled ?? true) && !dismissedPromoBar && (
+        <div className="relative z-50 bg-gradient-to-r from-emerald-950 via-[#052936] to-cyan-950 border-b border-emerald-400/35 px-4 py-2 text-xs text-emerald-100">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 pr-6 text-center">
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+              </span>
+              <Gift className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              {currentUser.id.startsWith('usr_guest') && inboundReferralCode ? (
+                <span>
+                  {t("Your friend gifted you +{credits} bonus AI credits! Create a free account & verify your email to claim.")
+                    .replace("{credits}", () => String(currentUser.referralStats?.rewardPerInvite ?? 3))}
+                </span>
+              ) : (
+                <span>
+                  {t("Free Credits: Invite a friend for +{credits} credits each · Publish to Showcase for +1 credit/day")
+                    .replace("{credits}", () => String(currentUser.referralStats?.rewardPerInvite ?? 3))}
+                </span>
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (currentUser.id.startsWith('usr_guest') && inboundReferralCode) {
+                  track('referral_banner_claim_click', { ref: inboundReferralCode });
+                  setAuthMode('register');
+                  setAuthModalNotice('');
+                  setIsAuthModalOpen(true);
+                } else {
+                  track('earn_credits_button_click', { location: 'top_announcement_bar' });
+                  setIsEarnModalOpen(true);
+                }
+              }}
+              className="px-3 py-1 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-[11px] cursor-pointer transition-all shadow-sm shrink-0"
+            >
+              {currentUser.id.startsWith('usr_guest') && inboundReferralCode
+                ? t("Claim +{credits} Free →").replace("{credits}", () => String(currentUser.referralStats?.rewardPerInvite ?? 3))
+                : t("Get Free Credits →")}
+            </button>
+          </div>
+          <button
+            type="button"
+            aria-label={t("Dismiss")}
+            onClick={() => setDismissedPromoBar(true)}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-emerald-300/70 hover:text-white cursor-pointer text-sm leading-none"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       <header className="sticky top-0 z-50 bg-[#040e22]/90 backdrop-blur-2xl border-b border-cyan-500/20 shadow-[0_4px_35px_rgba(0,242,254,0.12)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 relative z-10">
           {/* Logo & Brand */}
@@ -1386,26 +1439,6 @@ export function App() {
               </span>
             </button></>}
 
-            {(currentUser.referralStats?.enabled ?? true) && (
-              <button
-                type="button"
-                onClick={() => {
-                  track('earn_credits_button_click', { location: 'header' });
-                  setIsEarnModalOpen(true);
-                }}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 text-xs font-extrabold shadow-[0_0_18px_rgba(16,185,129,0.25)] hover:shadow-[0_0_24px_rgba(16,185,129,0.45)] transition-all cursor-pointer shrink-0"
-                title={t("Invite friends for free credits")}
-              >
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
-                </span>
-                <Gift className="w-3.5 h-3.5 text-emerald-300" />
-                <span className="hidden md:inline">+{currentUser.referralStats?.rewardPerInvite ?? 3} {t("Free Credits")}</span>
-                <span className="md:hidden">+{currentUser.referralStats?.rewardPerInvite ?? 3}</span>
-              </button>
-            )}
-
             <button
               type="button"
               onClick={() => currentUser.plan === 'free' ? navigateTo('pricing') : handleChoosePlan(currentUser.plan, 'monthly')}
@@ -1418,29 +1451,6 @@ export function App() {
           </div>
         </div>
       </header>
-
-      {currentUser.id.startsWith('usr_guest') && inboundReferralCode && (
-        <div role="status" className="mx-auto max-w-6xl w-full px-4 pt-3">
-          <div className="px-4 py-2.5 rounded-2xl border border-emerald-400/45 bg-gradient-to-r from-emerald-950/75 via-teal-950/70 to-cyan-950/75 text-xs sm:text-sm text-emerald-100 flex flex-wrap items-center justify-between gap-3 shadow-lg shadow-emerald-950/40">
-            <span className="flex items-center gap-2 font-semibold">
-              <Gift className="w-4 h-4 text-emerald-300 shrink-0" />
-              <span>{t("Your friend gifted you +3 bonus AI credits! Create a free account & verify your email to claim them.")}</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                track('referral_banner_claim_click', { ref: inboundReferralCode });
-                setAuthMode('register');
-                setAuthModalNotice('');
-                setIsAuthModalOpen(true);
-              }}
-              className="shrink-0 px-3.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-xs cursor-pointer transition-all shadow-md"
-            >
-              {t("Claim +3 Free Credits →")}
-            </button>
-          </div>
-        </div>
-      )}
 
       {authNotice && <div role="status" className="mx-auto max-w-5xl w-full px-4 pt-4 text-sm text-cyan-100 flex justify-between gap-3"><span>{authNotice === 'register' ? <>
         {t('Account created. Verify your email to receive starter credits.')}
