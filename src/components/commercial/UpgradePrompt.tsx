@@ -122,9 +122,9 @@ export function UpgradePrompt({
       ref={dialogRef}
       aria-labelledby="upgrade-title"
       onCancel={event => { event.preventDefault(); onClose(); }}
-      className="app-dialog m-auto p-0 w-[calc(100%-2rem)] max-w-md bg-[#030d1d] border border-cyan-500/30 rounded-3xl text-sky-100 backdrop:bg-slate-950/80 backdrop:backdrop-blur-md"
+      className="app-dialog m-auto p-0 w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain bg-[#030d1d] border border-cyan-500/30 rounded-3xl text-sky-100 backdrop:bg-slate-950/80 backdrop:backdrop-blur-md"
     >
-      <div className="p-6 space-y-5">
+      <div className="p-4 sm:p-6 space-y-4 sm:space-y-5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <Sparkles className="w-6 h-6 text-cyan-300 mb-3" />

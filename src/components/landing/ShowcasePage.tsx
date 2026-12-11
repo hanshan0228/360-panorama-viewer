@@ -149,8 +149,8 @@ export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: Sho
 
         {/* ponytail: full-resolution images share the image-transfer safety limit, so cap the grid and let the browser lazy-load it. Move to a thumbnail endpoint if the showcase grows. */}
         {shares.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+            <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto scrollbar-none pb-1 sm:pb-0 -mx-1 px-1">
               {([
                 ['all', 'All'],
                 ['featured', '★ Featured'],
@@ -164,7 +164,7 @@ export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: Sho
                   key={key}
                   type="button"
                   onClick={() => setCategoryFilter(key)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     categoryFilter === key
                       ? 'bg-cyan-400 text-slate-950 font-bold'
                       : 'bg-slate-900/70 border border-cyan-500/25 text-cyan-200/80 hover:text-white hover:border-cyan-400/50'
@@ -174,7 +174,7 @@ export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: Sho
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-1.5 text-xs">
+            <div className="flex items-center gap-1.5 text-xs shrink-0">
               <button
                 type="button"
                 onClick={() => setSortBy('featured')}

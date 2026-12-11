@@ -279,8 +279,9 @@
   .studio-shell .studio-account-actions > button:first-of-type svg { display: none; }
   .studio-shell .studio-account-actions > button:last-child svg { display: none; }
   /* ponytail: reuse Tools for secondary mobile destinations; signup stays in the account dialog. */
-  .studio-shell > header nav { order: 3; width: 100%; justify-content: space-around; flex-wrap: nowrap; border-radius: .75rem; padding: .125rem; }
-  .studio-shell > header nav > a, .studio-shell > header nav > div > button { min-height: 36px; font-size: .78rem; padding-inline: .65rem; }
+  .studio-shell > header nav { order: 3; width: 100%; justify-content: space-around; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; border-radius: .75rem; padding: .125rem; }
+  .studio-shell > header nav::-webkit-scrollbar { display: none; }
+  .studio-shell > header nav > a, .studio-shell > header nav > div > button { min-height: 36px; font-size: .75rem; padding-inline: .5rem; white-space: nowrap; }
   .studio-shell > header nav .studio-secondary-nav { display: none; }
   .studio-shell > header nav > a > span + span { display: none; }
   /* ponytail: reserve 10rem for the two-row header; if it grows taller, measure its height instead. */

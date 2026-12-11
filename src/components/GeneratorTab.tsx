@@ -2301,16 +2301,16 @@ export function GeneratorTab({
                   </p>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
                 <button
                   type="button"
                   onClick={() => {
                     track('post_gen_growth_click', { action: 'share_showcase' });
                     setIsShareOpen(true);
                   }}
-                  className="px-3 py-2 rounded-xl border border-teal-400/50 bg-teal-400/15 hover:bg-teal-400/25 text-teal-100 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+                  className="px-3 py-2.5 sm:py-2 rounded-xl border border-teal-400/50 bg-teal-400/15 hover:bg-teal-400/25 text-teal-100 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
-                  <Share2 className="w-3.5 h-3.5" />
+                  <Share2 className="w-3.5 h-3.5 shrink-0" />
                   <span>{t("Share (+1 cr)")}</span>
                 </button>
                 <button
@@ -2319,10 +2319,10 @@ export function GeneratorTab({
                     track('post_gen_growth_click', { action: 'open_earn_modal' });
                     window.dispatchEvent(new CustomEvent('panorama-open-earn'));
                   }}
-                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-md shadow-emerald-500/25 transition-all active:scale-95"
+                  className="px-3.5 py-2.5 sm:py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-emerald-500/25 transition-all active:scale-95"
                 >
-                  <Gift className="w-3.5 h-3.5" />
-                  <span>{t("Invite Friends (+{credits} cr)").replace("{credits}", () => String(currentUser.referralStats?.rewardPerInvite ?? 3))}</span>
+                  <Gift className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t("Invite (+{credits} cr)").replace("{credits}", () => String(currentUser.referralStats?.rewardPerInvite ?? 3))}</span>
                 </button>
               </div>
             </div>

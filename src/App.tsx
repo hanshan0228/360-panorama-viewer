@@ -981,24 +981,36 @@ export function App() {
       )}
       {/* Top Navigation Bar */}
       {(currentUser.referralStats?.enabled ?? true) && !dismissedPromoBar && (
-        <div className="relative z-50 bg-gradient-to-r from-emerald-950 via-[#052936] to-cyan-950 border-b border-emerald-400/35 px-4 py-2 text-xs text-emerald-100">
-          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 pr-6 text-center">
-            <span className="inline-flex items-center gap-1.5 font-semibold">
+        <div className="relative z-50 bg-gradient-to-r from-emerald-950 via-[#052936] to-cyan-950 border-b border-emerald-400/35 px-3 sm:px-4 py-1.5 sm:py-2 text-xs text-emerald-100">
+          <div className="max-w-7xl mx-auto flex items-center justify-center gap-2 sm:gap-3 pr-7 text-center">
+            <span className="inline-flex items-center gap-1.5 font-semibold min-w-0">
               <span className="relative flex h-2 w-2 shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
               </span>
-              <Gift className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              <Gift className="w-3.5 h-3.5 text-emerald-300 shrink-0 hidden sm:inline" />
               {currentUser.id.startsWith('usr_guest') && inboundReferralCode ? (
-                <span>
-                  {t("Your friend gifted you +{credits} bonus AI credits! Create a free account & verify your email to claim.")
-                    .replace("{credits}", () => String(currentUser.referralStats?.rewardPerInvite ?? 3))}
-                </span>
+                <>
+                  <span className="sm:hidden truncate">
+                    {t("Friend gift: +{credits} free AI credits")
+                      .replace("{credits}", () => String(currentUser.referralStats?.rewardPerInvite ?? 3))}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {t("Your friend gifted you +{credits} bonus AI credits! Create a free account & verify your email to claim.")
+                      .replace("{credits}", () => String(currentUser.referralStats?.rewardPerInvite ?? 3))}
+                  </span>
+                </>
               ) : (
-                <span>
-                  {t("Free Credits: Invite a friend for +{credits} credits each · Publish to Showcase for +1 credit/day")
-                    .replace("{credits}", () => String(currentUser.referralStats?.rewardPerInvite ?? 3))}
-                </span>
+                <>
+                  <span className="sm:hidden truncate">
+                    {t("+{credits} free credits per friend")
+                      .replace("{credits}", () => String(currentUser.referralStats?.rewardPerInvite ?? 3))}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {t("Free Credits: Invite a friend for +{credits} credits each · Publish to Showcase for +1 credit/day")
+                      .replace("{credits}", () => String(currentUser.referralStats?.rewardPerInvite ?? 3))}
+                  </span>
+                </>
               )}
             </span>
             <button
@@ -1014,18 +1026,18 @@ export function App() {
                   setIsEarnModalOpen(true);
                 }
               }}
-              className="px-3 py-1 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-[11px] cursor-pointer transition-all shadow-sm shrink-0"
+              className="px-2.5 sm:px-3 py-1 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-[11px] cursor-pointer transition-all shadow-sm shrink-0 whitespace-nowrap"
             >
               {currentUser.id.startsWith('usr_guest') && inboundReferralCode
-                ? t("Claim +{credits} Free →").replace("{credits}", () => String(currentUser.referralStats?.rewardPerInvite ?? 3))
-                : t("Get Free Credits →")}
+                ? t("Claim +{credits} →").replace("{credits}", () => String(currentUser.referralStats?.rewardPerInvite ?? 3))
+                : <><span className="sm:hidden">{t("Earn →")}</span><span className="hidden sm:inline">{t("Get Free Credits →")}</span></>}
             </button>
           </div>
           <button
             type="button"
             aria-label={t("Dismiss")}
             onClick={() => setDismissedPromoBar(true)}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-emerald-300/70 hover:text-white cursor-pointer text-sm leading-none"
+            className="absolute right-1.5 sm:right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-emerald-300/70 hover:text-white cursor-pointer text-sm leading-none"
           >
             ×
           </button>
@@ -1373,7 +1385,7 @@ export function App() {
               href={withLanguage("/showcase/")}
               aria-current={activeTab === 'showcase' ? 'page' : undefined}
               onClick={(event) => handleRouteLink(event, 'showcase', '/showcase/')}
-              className={`studio-secondary-nav px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all shrink-0 cursor-pointer ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all shrink-0 cursor-pointer ${
                 activeTab === 'showcase'
                   ? 'bg-gradient-to-r from-cyan-400 to-blue-600 text-slate-950 shadow-md shadow-cyan-500/35 font-extrabold'
                   : 'text-cyan-200/70 hover:text-white hover:bg-cyan-500/10'

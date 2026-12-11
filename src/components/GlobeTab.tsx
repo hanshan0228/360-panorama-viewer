@@ -159,7 +159,7 @@ export function GlobeTab({ fantasyMode = false, currentPanoramaUrl, onNavigateTa
           </div>
         )}
 
-        <div className="h-[520px] w-full bg-[#05070e] relative">
+        <div className="h-[340px] sm:h-[460px] lg:h-[520px] w-full bg-[#05070e] relative">
           <GlobeViewer textureUrl={activeGlobeTexture} bumpMapUrl={bumpMapUrl} className="w-full h-full" />
         </div>
       </div>
