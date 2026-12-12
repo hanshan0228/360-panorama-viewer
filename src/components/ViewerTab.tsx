@@ -593,29 +593,29 @@ export function ViewerTab({
               </button>
             )}
 
+            <button
+              type="button"
+              disabled={isUpscaling}
+              onClick={handleUpscaleEnhance}
+              className="px-3.5 py-1.5 bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 rounded-xl cursor-pointer flex items-center gap-1.5 font-extrabold transition-all shadow-md shadow-cyan-400/25 disabled:opacity-60 active:scale-95"
+              title={t("Upscale to 4K clarity using unsharp masking & super-resolution")}
+            >
+              {isUpscaling ? (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-slate-950" />
+                  <span>{t("Enhancing to 4K...")}</span>
+                </>
+              ) : (
+                <>
+                  <Zap className="w-3.5 h-3.5 text-slate-950 fill-current" />
+                  <span>{t("4K Upscale")}</span>
+                </>
+              )}
+            </button>
+
             <details className="studio-viewer-more">
               <summary>{t("Enhance & embed")}</summary>
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={isUpscaling}
-                  onClick={handleUpscaleEnhance}
-                  className="px-3.5 py-1.5 bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 rounded-xl cursor-pointer flex items-center gap-1.5 font-extrabold transition-all shadow-md shadow-cyan-400/25 disabled:opacity-60 active:scale-95"
-                  title={t("Upscale to 4K clarity using unsharp masking & super-resolution")}
-                >
-                  {isUpscaling ? (
-                    <>
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-slate-950" />
-                      <span>{t("Enhancing to 4K...")}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Zap className="w-3.5 h-3.5 text-slate-950 fill-current" />
-                      <span>{t("4K Upscale")}</span>
-                    </>
-                  )}
-                </button>
-
                 <button
                   type="button"
                   onClick={handleHealSeam}
