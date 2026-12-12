@@ -586,12 +586,12 @@ export function ViewerTab({
       >
         {/* Top Control Strip */}
         <div className="studio-viewer-toolbar px-5 py-3.5 bg-[#030e20]/90 border-b border-cyan-500/20 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 w-full sm:w-auto">
             <span className="font-bold text-white flex items-center gap-2 tracking-wide">
               <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_8px_#00F2FE]" />{' '}{t("Interactive 360° Viewport")}</span>
-            <div className="hidden sm:flex items-center gap-2 text-cyan-300/70 font-mono text-[11px]">
+            <div className="flex items-center gap-1.5 sm:gap-2 text-cyan-300/70 font-mono text-[10px] sm:text-[11px]">
               <span className="px-2 py-0.5 bg-cyan-950/60 rounded-md border border-cyan-500/20">{imageMetadata.width} × {imageMetadata.height}px</span>
-              <span>•</span>
+              <span className="hidden sm:inline">•</span>
               <span className={`px-2 py-0.5 rounded-md border ${
                 imageMetadata.is2to1
                   ? 'bg-teal-500/15 border-teal-400/30 text-teal-300 font-bold'
@@ -612,7 +612,7 @@ export function ViewerTab({
               <button
                 type="button"
                 onClick={handleRestoreOriginal}
-                className="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 rounded-xl cursor-pointer flex items-center gap-1.5 font-bold transition-colors shadow-sm"
+                className="flex-1 sm:flex-none justify-center min-h-[44px] sm:min-h-0 px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 rounded-xl cursor-pointer flex items-center gap-1.5 font-bold transition-colors shadow-sm"
                 title={t("Revert changes and restore original uploaded image")}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -624,7 +624,7 @@ export function ViewerTab({
               type="button"
               disabled={isUpscaling}
               onClick={handleUpscaleEnhance}
-              className="px-3.5 py-1.5 bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 rounded-xl cursor-pointer flex items-center gap-1.5 font-extrabold transition-all shadow-md shadow-cyan-400/25 disabled:opacity-60 active:scale-95"
+              className="flex-1 sm:flex-none justify-center min-h-[44px] sm:min-h-0 px-3.5 py-1.5 bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 rounded-xl cursor-pointer flex items-center gap-1.5 font-extrabold transition-all shadow-md shadow-cyan-400/25 disabled:opacity-60 active:scale-95"
               title={t("Upscale to 4K clarity using unsharp masking & super-resolution")}
             >
               {isUpscaling ? (
@@ -704,7 +704,7 @@ export function ViewerTab({
                 </button>
               </div>
             </details>
-            <button type="button" onClick={() => setShareAccountId(getCurrentUser().id)} className="px-3.5 py-1.5 bg-teal-500/15 hover:bg-teal-500/25 border border-teal-400/40 text-teal-300 rounded-xl cursor-pointer font-bold">
+            <button type="button" onClick={() => setShareAccountId(getCurrentUser().id)} className="flex-1 sm:flex-none justify-center min-h-[44px] sm:min-h-0 px-3.5 py-1.5 bg-teal-500/15 hover:bg-teal-500/25 border border-teal-400/40 text-teal-300 rounded-xl cursor-pointer font-bold flex items-center">
               {shareText('Share your panorama')}
             </button>
           </div>
@@ -731,86 +731,88 @@ export function ViewerTab({
         </div>
 
         {/* Rich Local Export & Convert Toolbar */}
-        <div className="px-5 py-3.5 bg-[#030e20]/95 border-t border-cyan-500/20 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300/80 mr-1">
+        <div className="px-3.5 sm:px-5 py-3.5 bg-[#030e20]/95 border-t border-cyan-500/20 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 text-xs">
+          <div className="w-full sm:w-auto flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300/80 sm:mr-1">
               {t("Download & Export")}
             </span>
-            <button
-              type="button"
-              onClick={handleDownloadFullPng}
-              className="px-3.5 py-1.5 bg-cyan-400 hover:bg-cyan-300 text-slate-950 rounded-xl font-extrabold flex items-center gap-1.5 transition-all shadow-md shadow-cyan-400/20 cursor-pointer active:scale-95"
-              title={t("Download the complete 2:1 equirectangular panorama PNG (includes any enhancements)")}
-            >
-              <Download className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>{t("Download 2:1 PNG")}</span>
-            </button>
-            <button
-              type="button"
-              disabled={isExportingVrJpg}
-              onClick={handleDownloadVrJpg}
-              className="px-3 py-1.5 bg-blue-500/15 hover:bg-blue-500/25 border border-blue-400/40 text-blue-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
-              title={t("Download JPEG with embedded Google PhotoSphere GPano XMP tags for Facebook & VR")}
-            >
-              <Compass className="w-3.5 h-3.5 text-blue-300" />
-              <span>{isExportingVrJpg ? t("Exporting JPG...") : t("VR / Facebook JPG")}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsVideoModalOpen(true)}
-              className="px-3.5 py-1.5 bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/45 text-purple-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
-              title={t("Record a smooth rotating 360° MP4 or WebM video clip locally")}
-            >
-              <Video className="w-3.5 h-3.5 text-purple-300" />
-              <span>{t("Export 360° Video")}</span>
-            </button>
-            <button
-              type="button"
-              disabled={isExportingHdr}
-              onClick={handleExportHdr}
-              className="px-3 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
-              title={isSignedIn ? t("Export Radiance .HDR container for Blender, Unity, and Unreal Engine") : t("Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP")}
-            >
-              {isSignedIn ? <Sun className="w-3.5 h-3.5 text-amber-300" /> : <Lock className="w-3.5 h-3.5 text-amber-300" />}
-              <span>{isExportingHdr ? t("Exporting .HDR...") : t("Export .HDR")}</span>
-            </button>
-            <button
-              type="button"
-              disabled={isExportingDepth}
-              onClick={handleDownloadDepthMap}
-              className="px-3 py-1.5 bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-500/25 text-cyan-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
-              title={isSignedIn ? t("Generate and download a grayscale depth map PNG locally") : t("Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP")}
-            >
-              {isSignedIn ? <Layers className="w-3.5 h-3.5 text-cyan-300" /> : <Lock className="w-3.5 h-3.5 text-cyan-300" />}
-              <span>{isExportingDepth ? t("Exporting Depth...") : t("Depth Map PNG")}</span>
-            </button>
-            <button
-              type="button"
-              disabled={isPackagingZip}
-              onClick={handleDownloadGamePack}
-              className="px-3 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
-              title={isSignedIn ? t("Download ZIP with 2:1 PNG, .HDR, Depth Map, and 6 Cubemap faces") : t("Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP")}
-            >
-              {isSignedIn ? <Package className="w-3.5 h-3.5 text-emerald-300" /> : <Lock className="w-3.5 h-3.5 text-emerald-300" />}
-              <span>{isPackagingZip ? t("Packaging ZIP...") : t("Game Pack (ZIP)")}</span>
-            </button>
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleDownloadFullPng}
+                className="min-h-[42px] sm:min-h-0 justify-center px-3 sm:px-3.5 py-1.5 bg-cyan-400 hover:bg-cyan-300 text-slate-950 rounded-xl font-extrabold flex items-center gap-1.5 transition-all shadow-md shadow-cyan-400/20 cursor-pointer active:scale-95"
+                title={t("Download the complete 2:1 equirectangular panorama PNG (includes any enhancements)")}
+              >
+                <Download className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
+                <span className="truncate">{t("Download 2:1 PNG")}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsVideoModalOpen(true)}
+                className="min-h-[42px] sm:min-h-0 justify-center px-3 sm:px-3.5 py-1.5 bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/45 text-purple-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                title={t("Record a smooth rotating 360° MP4 or WebM video clip locally")}
+              >
+                <Video className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+                <span className="truncate">{t("Export 360° Video")}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isExportingVrJpg}
+                onClick={handleDownloadVrJpg}
+                className="min-h-[42px] sm:min-h-0 justify-center px-3 py-1.5 bg-blue-500/15 hover:bg-blue-500/25 border border-blue-400/40 text-blue-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
+                title={t("Download JPEG with embedded Google PhotoSphere GPano XMP tags for Facebook & VR")}
+              >
+                <Compass className="w-3.5 h-3.5 text-blue-300 shrink-0" />
+                <span className="truncate">{isExportingVrJpg ? t("Exporting JPG...") : t("VR / Facebook JPG")}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isExportingHdr}
+                onClick={handleExportHdr}
+                className="min-h-[42px] sm:min-h-0 justify-center px-3 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
+                title={isSignedIn ? t("Export Radiance .HDR container for Blender, Unity, and Unreal Engine") : t("Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP")}
+              >
+                {isSignedIn ? <Sun className="w-3.5 h-3.5 text-amber-300 shrink-0" /> : <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
+                <span className="truncate">{isExportingHdr ? t("Exporting .HDR...") : t("Export .HDR")}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isExportingDepth}
+                onClick={handleDownloadDepthMap}
+                className="min-h-[42px] sm:min-h-0 justify-center px-3 py-1.5 bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-500/25 text-cyan-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
+                title={isSignedIn ? t("Generate and download a grayscale depth map PNG locally") : t("Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP")}
+              >
+                {isSignedIn ? <Layers className="w-3.5 h-3.5 text-cyan-300 shrink-0" /> : <Lock className="w-3.5 h-3.5 text-cyan-300 shrink-0" />}
+                <span className="truncate">{isExportingDepth ? t("Exporting Depth...") : t("Depth Map PNG")}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isPackagingZip}
+                onClick={handleDownloadGamePack}
+                className="min-h-[42px] sm:min-h-0 justify-center px-3 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
+                title={isSignedIn ? t("Download ZIP with 2:1 PNG, .HDR, Depth Map, and 6 Cubemap faces") : t("Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP")}
+              >
+                {isSignedIn ? <Package className="w-3.5 h-3.5 text-emerald-300 shrink-0" /> : <Lock className="w-3.5 h-3.5 text-emerald-300 shrink-0" />}
+                <span className="truncate">{isPackagingZip ? t("Packaging ZIP...") : t("Game Pack (ZIP)")}</span>
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto pt-1 sm:pt-0 border-t sm:border-t-0 border-cyan-500/15">
             <button
               type="button"
               onClick={() => onNavigateTab('landing-cubemap')}
-              className="px-2.5 py-1.5 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-600/50 text-slate-200 rounded-xl font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="min-h-[40px] sm:min-h-0 justify-center px-2.5 py-1.5 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-600/50 text-slate-200 rounded-xl font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Box className="w-3.5 h-3.5 text-cyan-400" />
-              <span>{t("Slice to Cubemap")}</span>
+              <Box className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span className="truncate">{t("Slice to Cubemap")}</span>
             </button>
             <button
               type="button"
               onClick={() => onNavigateTab('globe')}
-              className="px-2.5 py-1.5 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-600/50 text-slate-200 rounded-xl font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="min-h-[40px] sm:min-h-0 justify-center px-2.5 py-1.5 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-600/50 text-slate-200 rounded-xl font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Globe2 className="w-3.5 h-3.5 text-teal-400" />
-              <span>{t("Open in 3D Globe")}</span>
+              <Globe2 className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+              <span className="truncate">{t("Open in 3D Globe")}</span>
             </button>
           </div>
         </div>

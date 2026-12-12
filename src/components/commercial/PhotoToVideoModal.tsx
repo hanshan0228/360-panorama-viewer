@@ -127,8 +127,8 @@ export function PhotoToVideoModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-2xl bg-[#040e22] border border-cyan-400/40 rounded-3xl p-6 sm:p-8 shadow-[0_0_60px_rgba(0,242,254,0.15)] text-sky-100 space-y-6">
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200">
+      <div className="relative w-full max-w-2xl max-h-[92dvh] overflow-y-auto my-auto bg-[#040e22] border border-cyan-400/40 rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-[0_0_60px_rgba(0,242,254,0.15)] text-sky-100 space-y-4 sm:space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-cyan-500/20">
           <div className="flex items-center gap-3">
@@ -328,7 +328,7 @@ export function PhotoToVideoModal({
           )}
 
           {videoDownloadUrl && !isRecording && (
-            <div className="p-3 rounded-2xl bg-teal-950/40 border border-teal-500/30 flex items-center justify-between gap-4">
+            <div className="p-3 rounded-2xl bg-teal-950/40 border border-teal-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
               <div className="flex items-center gap-2 text-xs text-teal-300 font-semibold">
                 <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0" />
                 <span>{t("360° Rotation Video Render Complete!")}</span>
@@ -336,7 +336,7 @@ export function PhotoToVideoModal({
               <button
                 type="button"
                 onClick={handleDownload}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-teal-400 to-cyan-400 text-slate-950 shadow-md hover:scale-105 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+                className="w-full sm:w-auto justify-center min-h-[44px] sm:min-h-0 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-teal-400 to-cyan-400 text-slate-950 shadow-md hover:scale-105 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>{t("Download Video")}</span>
