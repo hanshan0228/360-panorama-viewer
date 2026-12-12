@@ -393,7 +393,9 @@ export const toolMessages: TranslationMessages = {
     "Depth map export failed: could not process the current panorama.": "深度图导出失败：无法处理当前全景图。",
     "Packaging PNG, .HDR, Depth Map, and 6 Cubemap faces...": "正在打包 PNG、.HDR、深度图与 6 面立方体贴图…",
     "Game-Ready ZIP pack downloaded!": "游戏素材 ZIP 包已下载！",
-    "ZIP export failed: could not package the current panorama.": "ZIP 导出失败：无法打包当前全景图。"
+    "ZIP export failed: could not package the current panorama.": "ZIP 导出失败：无法打包当前全景图。",
+    "Create a free account to unlock .HDR, Depth Map, and Game Pack (ZIP) exports — plus receive free starter AI credits.": "免费注册账号即可解锁 .HDR、深度图与游戏素材包 (ZIP) 导出，并附赠 AI 体验积分。",
+    "Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP": "免费登录后即可使用 — 解锁 .HDR、深度图与游戏素材包 ZIP"
   },
   "es": {
     "New accounts get free starter credits after email verification — no subscription required.": "Las cuentas nuevas reciben créditos iniciales gratis tras verificar su correo, sin suscripción.",
@@ -786,7 +788,9 @@ export const toolMessages: TranslationMessages = {
     "Depth map export failed: could not process the current panorama.": "Error al exportar el mapa de profundidad.",
     "Packaging PNG, .HDR, Depth Map, and 6 Cubemap faces...": "Empaquetando PNG, .HDR, mapa de profundidad y 6 caras cubemap…",
     "Game-Ready ZIP pack downloaded!": "¡Pack ZIP descargado!",
-    "ZIP export failed: could not package the current panorama.": "Error al empaquetar el archivo ZIP."
+    "ZIP export failed: could not package the current panorama.": "Error al empaquetar el archivo ZIP.",
+    "Create a free account to unlock .HDR, Depth Map, and Game Pack (ZIP) exports — plus receive free starter AI credits.": "Crea una cuenta gratis para desbloquear .HDR, Mapa de profundidad y Pack 3D (ZIP), además de créditos iniciales de IA.",
+    "Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP": "Registro gratuito requerido — desbloquea .HDR, Mapa de profundidad y Pack ZIP"
   },
   "de": {
     "New accounts get free starter credits after email verification — no subscription required.": "Neue Konten erhalten nach der E-Mail-Bestätigung kostenlose Start-Credits – ganz ohne Abo.",
@@ -1179,7 +1183,9 @@ export const toolMessages: TranslationMessages = {
     "Depth map export failed: could not process the current panorama.": "Tiefenkarten-Export fehlgeschlagen.",
     "Packaging PNG, .HDR, Depth Map, and 6 Cubemap faces...": "Packe PNG, .HDR, Tiefenkarte und 6 Cubemap-Flächen…",
     "Game-Ready ZIP pack downloaded!": "Game-Ready-ZIP heruntergeladen!",
-    "ZIP export failed: could not package the current panorama.": "ZIP-Export fehlgeschlagen."
+    "ZIP export failed: could not package the current panorama.": "ZIP-Export fehlgeschlagen.",
+    "Create a free account to unlock .HDR, Depth Map, and Game Pack (ZIP) exports — plus receive free starter AI credits.": "Erstelle ein kostenloses Konto, um .HDR-, Tiefenkarten- und Game-Pack-ZIP-Exporte freizuschalten – inklusive kostenloser KI-Startguthaben.",
+    "Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP": "Kostenlose Anmeldung erforderlich – .HDR, Tiefenkarte & Game-Pack-ZIP freischalten"
   },
   "ja": {
     "New accounts get free starter credits after email verification — no subscription required.": "新規アカウントはメール認証後に無料お試しクレジットを受け取れます（定期購入不要）。",
@@ -1572,6 +1578,8 @@ export const toolMessages: TranslationMessages = {
     "Depth map export failed: could not process the current panorama.": "深度マップの書き出しに失敗しました。",
     "Packaging PNG, .HDR, Depth Map, and 6 Cubemap faces...": "PNG・.HDR・深度マップ・6面キューブマップをパッケージ中…",
     "Game-Ready ZIP pack downloaded!": "ゲーム素材 ZIP パックをダウンロードしました！",
-    "ZIP export failed: could not package the current panorama.": "ZIP パックの書き出しに失敗しました。"
+    "ZIP export failed: could not package the current panorama.": "ZIP パックの書き出しに失敗しました。",
+    "Create a free account to unlock .HDR, Depth Map, and Game Pack (ZIP) exports — plus receive free starter AI credits.": "無料アカウント登録で .HDR・深度マップ・ゲーム素材パック (ZIP) の書き出しを解放（無料 AI 体験クレジット付き）。",
+    "Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP": "無料登録で利用可能 — .HDR・深度マップ・ゲーム素材パック ZIP を解放"
   }
 };

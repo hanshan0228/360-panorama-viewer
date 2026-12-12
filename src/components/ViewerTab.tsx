@@ -31,6 +31,7 @@ import {
   Package,
   Compass,
   Sun,
+  Lock,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { SphereViewer } from './SphereViewer';
@@ -86,6 +87,32 @@ export function ViewerTab({
   const [isExportingDepth, setIsExportingDepth] = useState(false);
   const [isPackagingZip, setIsPackagingZip] = useState(false);
   const [shareAccountId, setShareAccountId] = useState<string | null>(null);
+  const [isSignedIn, setIsSignedIn] = useState(() => !getCurrentUser().id.startsWith('usr_guest'));
+
+  useEffect(() => {
+    const syncAuth = () => setIsSignedIn(!getCurrentUser().id.startsWith('usr_guest'));
+    window.addEventListener('panorama-session-changed', syncAuth);
+    window.addEventListener('panorama-user-refresh', syncAuth);
+    window.addEventListener('storage', syncAuth);
+    return () => {
+      window.removeEventListener('panorama-session-changed', syncAuth);
+      window.removeEventListener('panorama-user-refresh', syncAuth);
+      window.removeEventListener('storage', syncAuth);
+    };
+  }, []);
+
+  const requireFreeAccount = (feature: string): boolean => {
+    const signedIn = !getCurrentUser().id.startsWith('usr_guest');
+    if (signedIn) return false;
+    window.dispatchEvent(new CustomEvent('panorama-open-auth', {
+      detail: {
+        mode: 'register',
+        notice: t('Create a free account to unlock .HDR, Depth Map, and Game Pack (ZIP) exports — plus receive free starter AI credits.'),
+      },
+    }));
+    track('auth_gate_triggered', { feature, source: 'viewer' });
+    return true;
+  };
 
   // Interactive Scene Hotspots Tour state
   const [hotspots, setHotspots] = useState<PanoramaHotspot[]>([
@@ -408,7 +435,7 @@ export function ViewerTab({
   };
 
   const handleExportHdr = async () => {
-    if (isExportingHdr) return;
+    if (isExportingHdr || requireFreeAccount('hdr')) return;
     setIsExportingHdr(true);
     try {
       const canvas = await loadCurrentPanoramaCanvas();
@@ -424,7 +451,7 @@ export function ViewerTab({
   };
 
   const handleDownloadDepthMap = async () => {
-    if (isExportingDepth) return;
+    if (isExportingDepth || requireFreeAccount('depth_map')) return;
     setIsExportingDepth(true);
     try {
       const [{ exportCanvasToDepthPngBlob }, canvas] = await Promise.all([
@@ -443,7 +470,7 @@ export function ViewerTab({
   };
 
   const handleDownloadGamePack = async () => {
-    if (isPackagingZip) return;
+    if (isPackagingZip || requireFreeAccount('game_pack_zip')) return;
     setIsPackagingZip(true);
     setEnhanceSuccessMsg('Packaging PNG, .HDR, Depth Map, and 6 Cubemap faces...');
     try {
@@ -742,9 +769,9 @@ export function ViewerTab({
               disabled={isExportingHdr}
               onClick={handleExportHdr}
               className="px-3 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
-              title={t("Export Radiance .HDR container for Blender, Unity, and Unreal Engine")}
+              title={isSignedIn ? t("Export Radiance .HDR container for Blender, Unity, and Unreal Engine") : t("Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP")}
             >
-              <Sun className="w-3.5 h-3.5 text-amber-300" />
+              {isSignedIn ? <Sun className="w-3.5 h-3.5 text-amber-300" /> : <Lock className="w-3.5 h-3.5 text-amber-300" />}
               <span>{isExportingHdr ? t("Exporting .HDR...") : t("Export .HDR")}</span>
             </button>
             <button
@@ -752,9 +779,9 @@ export function ViewerTab({
               disabled={isExportingDepth}
               onClick={handleDownloadDepthMap}
               className="px-3 py-1.5 bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-500/25 text-cyan-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
-              title={t("Generate and download a grayscale depth map PNG locally")}
+              title={isSignedIn ? t("Generate and download a grayscale depth map PNG locally") : t("Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP")}
             >
-              <Layers className="w-3.5 h-3.5 text-cyan-300" />
+              {isSignedIn ? <Layers className="w-3.5 h-3.5 text-cyan-300" /> : <Lock className="w-3.5 h-3.5 text-cyan-300" />}
               <span>{isExportingDepth ? t("Exporting Depth...") : t("Depth Map PNG")}</span>
             </button>
             <button
@@ -762,9 +789,9 @@ export function ViewerTab({
               disabled={isPackagingZip}
               onClick={handleDownloadGamePack}
               className="px-3 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
-              title={t("Download ZIP with 2:1 PNG, .HDR, Depth Map, and 6 Cubemap faces")}
+              title={isSignedIn ? t("Download ZIP with 2:1 PNG, .HDR, Depth Map, and 6 Cubemap faces") : t("Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP")}
             >
-              <Package className="w-3.5 h-3.5 text-emerald-300" />
+              {isSignedIn ? <Package className="w-3.5 h-3.5 text-emerald-300" /> : <Lock className="w-3.5 h-3.5 text-emerald-300" />}
               <span>{isPackagingZip ? t("Packaging ZIP...") : t("Game Pack (ZIP)")}</span>
             </button>
           </div>
