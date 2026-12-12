@@ -41,13 +41,14 @@ export function drawCornerWatermark(ctx: CanvasRenderingContext2D, width: number
   ctx.restore();
 }
 
-function computeTargetBitrate(width: number, height: number, customBitrate?: number): number {
+function computeTargetBitrate(width: number, height: number, fps: number, customBitrate?: number): number {
   if (Number.isFinite(customBitrate) && (customBitrate as number) > 0) {
     return customBitrate as number;
   }
   const pixels = width * height;
-  if (pixels >= 3840 * 2160 * 0.8) return 45_000_000;
-  return Math.min(45_000_000, Math.max(18_000_000, Math.round((pixels / (1920 * 1080)) * 22_000_000)));
+  const fpsFactor = fps >= 50 ? 1.25 : 1;
+  if (pixels >= 3840 * 2160 * 0.8) return Math.round(45_000_000 * fpsFactor);
+  return Math.min(55_000_000, Math.max(18_000_000, Math.round((pixels / (1920 * 1080)) * 22_000_000 * fpsFactor)));
 }
 
 async function pickWebCodecsAvcConfig(
@@ -57,14 +58,15 @@ async function pickWebCodecsAvcConfig(
   bitrate: number
 ): Promise<VideoEncoderConfig | null> {
   if (typeof VideoEncoder !== 'function' || typeof VideoFrame !== 'function') return null;
-  // Prefer High Profile Level 5.2 (4K) / 5.0 / 4.2 (1080p) with quality-priority offline encoding
+  // Prefer High Profile Level 5.2 (4K60) / 5.1 / 5.0 / 4.2 (1080p60) with hardware acceleration first
   const codecs = width * height > 1920 * 1080
-    ? ['avc1.640034', 'avc1.640033', 'avc1.640032', 'avc1.4d0033', 'avc1.420033']
+    ? ['avc1.640034', 'avc1.640033', 'avc1.640032', 'avc1.4d0034', 'avc1.4d0033', 'avc1.420033']
     : ['avc1.640032', 'avc1.64002a', 'avc1.640028', 'avc1.4d002a', 'avc1.420028'];
 
   for (const codec of codecs) {
     const candidates: VideoEncoderConfig[] = [
-      { codec, width, height, bitrate, framerate: fps, latencyMode: 'quality', bitrateMode: 'variable', avc: { format: 'avc' } },
+      { codec, width, height, bitrate, framerate: fps, hardwareAcceleration: 'prefer-hardware', latencyMode: 'quality', bitrateMode: 'variable', avc: { format: 'avc' } },
+      { codec, width, height, bitrate, framerate: fps, hardwareAcceleration: 'prefer-hardware', latencyMode: 'quality', avc: { format: 'avc' } },
       { codec, width, height, bitrate, framerate: fps, latencyMode: 'quality', avc: { format: 'avc' } },
       { codec, width, height, bitrate, framerate: fps, avc: { format: 'avc' } },
     ];
@@ -196,10 +198,13 @@ async function renderWithWebCodecsMp4(
         frame.close();
       }
 
-      // Backpressure guard + yield so browser UI progress bar stays responsive
-      if (encoder.encodeQueueSize > 6 || i % 4 === 0) {
-        await new Promise((r) => setTimeout(r, 0));
+      // Wait for encoder queue backpressure and yield every frame so UI never freezes
+      while (encoder.encodeQueueSize >= 4) {
+        if (signal?.aborted) throw new DOMException('Video recording aborted', 'AbortError');
+        if (encoderError) throw encoderError;
+        await new Promise((r) => setTimeout(r, 8));
       }
+      await new Promise((r) => setTimeout(r, 0));
       onProgress?.(Math.min(99, Math.round(((i + 1) / totalFrames) * 95)));
     }
 
@@ -234,7 +239,7 @@ export async function renderPanoramaToVideoBlob(
   // Ensure even dimensions for H.264 / MP4 compatibility
   const safeWidth = width % 2 === 0 ? width : width + 1;
   const safeHeight = height % 2 === 0 ? height : height + 1;
-  const targetBitrate = computeTargetBitrate(safeWidth, safeHeight, videoBitsPerSecond);
+  const targetBitrate = computeTargetBitrate(safeWidth, safeHeight, fps, videoBitsPerSecond);
 
   // Fast, crisp offline H.264 MP4 encoding via WebCodecs when supported
   const webCodecsConfig = await pickWebCodecsAvcConfig(safeWidth, safeHeight, fps, targetBitrate);

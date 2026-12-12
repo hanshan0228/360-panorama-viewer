@@ -31,13 +31,14 @@ export function PhotoToVideoModal({
   const t = useTranslation(advancedTranslations);
   const [aspectRatio, setAspectRatio] = useState<'16:9' | '9:16' | '1:1'>('16:9');
   const [resolution, setResolution] = useState<'1080p' | '4k'>('1080p');
-  const [duration, setDuration] = useState<number>(8);
+  const [fps, setFps] = useState<30 | 60>(60);
+  const [duration, setDuration] = useState<number>(12);
   const [tilt, setTilt] = useState<boolean>(true);
   const [isRecording, setIsRecording] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
-  const [videoResult, setVideoResult] = useState<{ source: string; aspectRatio: string; resolution: string; duration: number; tilt: boolean; url: string; type: string } | null>(null);
+  const [videoResult, setVideoResult] = useState<{ source: string; aspectRatio: string; resolution: string; fps: number; duration: number; tilt: boolean; url: string; type: string } | null>(null);
   const videoDownloadUrl = videoResult?.source === currentPanoramaUrl && videoResult.aspectRatio === aspectRatio &&
-    videoResult.resolution === resolution && videoResult.duration === duration && videoResult.tilt === tilt ? videoResult.url : null;
+    videoResult.resolution === resolution && videoResult.fps === fps && videoResult.duration === duration && videoResult.tilt === tilt ? videoResult.url : null;
   const renderVersionRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -81,7 +82,7 @@ export function PhotoToVideoModal({
     try {
       const options: VideoRecordOptions = {
         durationSeconds: duration,
-        fps: 30,
+        fps,
         width,
         height,
         rotationRounds: 1,
@@ -95,7 +96,7 @@ export function PhotoToVideoModal({
       const blob = await renderPanoramaToVideoBlob(currentPanoramaUrl, options);
       if (renderVersionRef.current !== renderVersion || abortController.signal.aborted) return;
       const url = URL.createObjectURL(blob);
-      setVideoResult({ source: currentPanoramaUrl, aspectRatio, resolution, duration, tilt, url, type: blob.type || '' });
+      setVideoResult({ source: currentPanoramaUrl, aspectRatio, resolution, fps, duration, tilt, url, type: blob.type || '' });
 
       confetti({
         particleCount: 50,
@@ -247,7 +248,7 @@ export function PhotoToVideoModal({
                 <span className="font-mono text-cyan-400">{t('{seconds} seconds').replace('{seconds}', String(duration))}</span>
               </label>
               <div className="grid grid-cols-3 gap-2">
-                {[6, 8, 12].map((sec) => (
+                {[8, 12, 16].map((sec) => (
                   <button
                     key={sec}
                     type="button"
@@ -261,6 +262,36 @@ export function PhotoToVideoModal({
                     {t('{seconds}s Loop').replace('{seconds}', String(sec))}
                   </button>
                 ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-cyan-300 block">
+                {t("Frame Rate")}
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFps(60)}
+                  className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                    fps === 60
+                      ? 'border-cyan-400 bg-cyan-500/20 text-white font-bold'
+                      : 'border-cyan-500/20 bg-[#030d1c] text-cyan-200/70 hover:bg-cyan-500/10'
+                  }`}
+                >
+                  {t("60 fps (Smooth)")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFps(30)}
+                  className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                    fps === 30
+                      ? 'border-cyan-400 bg-cyan-500/20 text-white font-bold'
+                      : 'border-cyan-500/20 bg-[#030d1c] text-cyan-200/70 hover:bg-cyan-500/10'
+                  }`}
+                >
+                  {t("30 fps")}
+                </button>
               </div>
             </div>
 
