@@ -79,7 +79,7 @@
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>
-<header class="topbar"><div class="wrap"><a class="brand" href="/">360 Panorama Viewer</a><nav aria-label="Main navigation"><a href="/360-panorama-viewer/">360 Viewer</a><a href="/hdri-viewer/">HDRI Viewer</a><a href="/cubemap-generator/">Cubemap</a><a href="/360-metadata-injector/">Metadata</a><a href="/blog/">Guides</a></nav></div></header>
+<header class="topbar"><div class="wrap"><a class="brand" href="/">360 Panorama Viewer</a><nav aria-label="Main navigation"><a href="/360-panorama-viewer/">360 Viewer</a><a href="/photo-to-globe/">Map to Globe</a><a href="/hdri-viewer/">HDRI Viewer</a><a href="/cubemap-generator/">Cubemap</a><a href="/360-metadata-injector/">Metadata</a><a href="/blog/">Guides</a></nav></div></header>
 <main id="main-content" class="wrap">
 <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/blog/">Guides</a> / <span aria-current="page">Equirectangular Projection Explained: 2:1, Poles and Seams</span></nav>
 <article>
@@ -188,10 +188,10 @@ pitch = 90 - 180 * v</code></pre>
 <h2>A reliable conversion workflow</h2>
 <ol><li>Keep the original file and confirm whether it covers a full sphere.</li><li>Inspect its horizon, poles and wraparound seam in a viewer.</li><li>Use the <a href="/cubemap-generator/">cubemap generator</a> when you need six PNG faces, or the <a href="/cubemap-to-equirectangular/">cubemap to equirectangular converter</a> for the reverse direction.</li><li>Check orientation in the destination engine. Conventions for front, up and face rotation differ.</li><li>Add or update metadata after the final resize or crop, using the <a href="/360-metadata-injector/">metadata injector</a> for a complete panorama.</li></ol>
 <p>For crop and dimension fields, consult <a href="https://developers.google.com/streetview/spherical-metadata">Google's Photo Sphere metadata reference</a>. It includes separate examples for full and partial spheres.</p>
-<h2>Tools for this workflow</h2><div class="grid"><a class="card" href="/cubemap-generator/"><strong>Panorama to cubemap</strong><span>Convert a complete sphere into six PNG faces.</span></a><a class="card" href="/cubemap-to-equirectangular/"><strong>Cubemap to panorama</strong><span>Reproject six cube faces into one 2:1 image.</span></a></div>
+<h2>Tools for this workflow</h2><div class="grid"><a class="card" href="/photo-to-globe/"><strong>Map to Globe converter</strong><span>Wrap a 2:1 equirectangular world or fantasy map onto a 3D sphere.</span></a><a class="card" href="/cubemap-generator/"><strong>Panorama to cubemap</strong><span>Convert a complete sphere into six PNG faces.</span></a><a class="card" href="/cubemap-to-equirectangular/"><strong>Cubemap to panorama</strong><span>Reproject six cube faces into one 2:1 image.</span></a></div>
 <p><a href="/blog/">Browse all 360 panorama guides</a></p>
 </article>
 </main>
-<footer><div class="wrap"><strong>360 Panorama Viewer</strong><p>Browser tools and practical guides for 360 images, skyboxes and environment maps.</p><nav aria-label="Footer navigation"><a href="/">Home</a><a href="/blog/">All guides</a><a href="/360-panorama-viewer/">360 viewer</a><a href="/hdri-viewer/">HDRI viewer</a><a href="/developers/">Developer docs</a></nav></div></footer>
+<footer><div class="wrap"><strong>360 Panorama Viewer</strong><p>Browser tools and practical guides for 360 images, skyboxes and environment maps.</p><nav aria-label="Footer navigation"><a href="/">Home</a><a href="/blog/">All guides</a><a href="/360-panorama-viewer/">360 viewer</a><a href="/photo-to-globe/">Map to Globe</a><a href="/hdri-viewer/">HDRI viewer</a><a href="/developers/">Developer docs</a></nav></div></footer>
 </body>
 </html>

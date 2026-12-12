@@ -4,7 +4,7 @@
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://360panoramaviewer.com/</loc>
-    <lastmod>2026-12-07T03:06:59.793Z</lastmod>
+    <lastmod>2026-12-12T10:32:54.348Z</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/" />
@@ -124,7 +124,7 @@
   </url>
   <url>
     <loc>https://360panoramaviewer.com/photo-to-globe/</loc>
-    <lastmod>2026-11-28T16:43:46.622Z</lastmod>
+    <lastmod>2026-12-12T10:32:54.348Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/photo-to-globe/" />
@@ -132,11 +132,12 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/photo-to-globe/" />
     <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/photo-to-globe/" />
     <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/photo-to-globe/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://360panoramaviewer.com/pt/photo-to-globe/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/photo-to-globe/" />
   </url>
   <url>
     <loc>https://360panoramaviewer.com/zh/photo-to-globe/</loc>
-    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
+    <lastmod>2026-12-12T10:32:54.348Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/photo-to-globe/" />
@@ -144,11 +145,12 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/photo-to-globe/" />
     <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/photo-to-globe/" />
     <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/photo-to-globe/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://360panoramaviewer.com/pt/photo-to-globe/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/photo-to-globe/" />
   </url>
   <url>
     <loc>https://360panoramaviewer.com/es/photo-to-globe/</loc>
-    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
+    <lastmod>2026-12-12T10:32:54.348Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/photo-to-globe/" />
@@ -156,11 +158,12 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/photo-to-globe/" />
     <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/photo-to-globe/" />
     <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/photo-to-globe/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://360panoramaviewer.com/pt/photo-to-globe/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/photo-to-globe/" />
   </url>
   <url>
     <loc>https://360panoramaviewer.com/de/photo-to-globe/</loc>
-    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
+    <lastmod>2026-12-12T10:32:54.348Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/photo-to-globe/" />
@@ -168,11 +171,12 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/photo-to-globe/" />
     <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/photo-to-globe/" />
     <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/photo-to-globe/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://360panoramaviewer.com/pt/photo-to-globe/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/photo-to-globe/" />
   </url>
   <url>
     <loc>https://360panoramaviewer.com/ja/photo-to-globe/</loc>
-    <lastmod>2026-12-07T10:15:01.566Z</lastmod>
+    <lastmod>2026-12-12T10:32:54.348Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/photo-to-globe/" />
@@ -180,11 +184,25 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/photo-to-globe/" />
     <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/photo-to-globe/" />
     <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/photo-to-globe/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://360panoramaviewer.com/pt/photo-to-globe/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/photo-to-globe/" />
+  </url>
+  <url>
+    <loc>https://360panoramaviewer.com/pt/photo-to-globe/</loc>
+    <lastmod>2026-12-12T10:32:54.348Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/photo-to-globe/" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/photo-to-globe/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/photo-to-globe/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/photo-to-globe/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/photo-to-globe/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://360panoramaviewer.com/pt/photo-to-globe/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/photo-to-globe/" />
   </url>
   <url>
     <loc>https://360panoramaviewer.com/fantasy-map-to-globe/</loc>
-    <lastmod>2026-11-29</lastmod>
+    <lastmod>2026-12-12T10:32:54.348Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>

@@ -15,11 +15,23 @@ const LANGUAGES = [
   { code: 'ja', name: '日本語', locale: 'ja_JP' },
 ];
 
+// Additional page-scoped locales (static SEO guides whose interactive tool opens in English)
+const EXTRA_LANGUAGES = [
+  { code: 'pt', name: 'Português', locale: 'pt_BR', hasUiLocale: false },
+];
+
+const ALL_LANGUAGES = [...LANGUAGES, ...EXTRA_LANGUAGES];
+
+function getPageLanguages(page) {
+  return ALL_LANGUAGES.filter(l => l.code === 'en' || Object.hasOwn(page.translations, l.code));
+}
+
 const LABELS = {
   zh: { open: '打开工具（中文界面）', notice: '主要工具界面支持中文，部分专业功能与说明仍为英文。', faq: '常见问题', tools: '相关工具', languages: '语言', home: '首页', skip: '跳到正文', ai: 'AI 生成功能需要积分，免费试用以当前可用额度为准；本地查看和切图工具免费。', pricing: '价格与积分', blog: '教程与修复', about: '关于', showcase: '作品展示', developers: '嵌入与 API', allTools: '全部工具' },
   es: { open: 'Abrir herramienta en español', notice: 'La interfaz principal está disponible en español. Algunas funciones especializadas y explicaciones siguen en inglés.', faq: 'Preguntas frecuentes', tools: 'Herramientas relacionadas', languages: 'Idiomas', home: 'Inicio', skip: 'Ir al contenido', ai: 'La generación con IA requiere créditos; la prueba depende de la disponibilidad. El visor y el corte local son gratuitos.', pricing: 'Precios y créditos', blog: 'Guías y soluciones', about: 'Acerca de', showcase: 'Galería', developers: 'Insertar y API', allTools: 'Todas las herramientas' },
   de: { open: 'Werkzeug auf Deutsch öffnen', notice: 'Die wichtigsten Werkzeuge sind auf Deutsch verfügbar. Einige Spezialfunktionen und Erläuterungen sind weiterhin auf Englisch.', faq: 'Häufig gestellte Fragen', tools: 'Weitere Werkzeuge', languages: 'Sprachen', home: 'Startseite', skip: 'Zum Inhalt', ai: 'KI-Generierung benötigt Guthaben; eine Testphase hängt von der Verfügbarkeit ab. Lokaler Viewer und Zuschnitt sind kostenlos.', pricing: 'Preise und Guthaben', blog: 'Anleitungen und Lösungen', about: 'Über uns', showcase: 'Galerie', developers: 'Einbetten und API', allTools: 'Alle Werkzeuge' },
   ja: { open: 'ツールを開く（日本語の画面）', notice: '主要な操作画面は日本語に対応しています。一部の専門機能や説明は引き続き英語です。', faq: 'よくある質問', tools: '関連ツール', languages: '言語', home: 'ホーム', skip: '本文へ', ai: 'AI生成にはクレジットが必要です。無料体験は利用状況によります。ローカル表示と分割ツールは無料です。', pricing: '料金とクレジット', blog: 'ガイドと修正', about: '概要', showcase: '作品ギャラリー', developers: '埋め込みとAPI', allTools: 'すべてのツール' },
+  pt: { open: 'Abrir ferramenta Map to Globe', notice: 'Este guia está em português. A ferramenta interativa WebGL abre em inglês diretamente no navegador, sem enviar arquivos.', faq: 'Perguntas frequentes', tools: 'Ferramentas relacionadas', languages: 'Idiomas', home: 'Início', skip: 'Ir para o conteúdo', ai: 'A geração com IA usa créditos de conta; a visualização local e a projeção em globo 3D são gratuitas.', pricing: 'Preços e créditos', blog: 'Guias e soluções', about: 'Sobre', showcase: 'Galeria', developers: 'Incorporar e API', allTools: 'Todas as ferramentas' },
 };
 
 // Extra body copy per localized page. The translated hero and FAQ alone left these
@@ -244,6 +256,29 @@ const PAGE_SECTIONS = {
       {
         h2: '制限',
         p: ['平面地図は極に近いほど圧縮が目立ちます。地理的な位置合わせや国境・座標の認識は行いません。継ぎ目を自然にするには、画像の左右端が連続している必要があります。'],
+      },
+    ],
+    pt: [
+      {
+        h2: 'Como funciona o conversor de mapa para globo 3D',
+        p: [
+          'A ferramenta projeta uma imagem 2D sobre uma esfera usando projeção equirretangular (2:1). Rotação, zoom, grade de latitude/longitude e exportação em PNG transparente rodam localmente no navegador via WebGL, sem enviar seus arquivos para nenhum servidor.',
+          'Mapas-múndi, continentes de fantasia, mapas de RPG (D&D, Wonderdraft, Inkarnate) e texturas planetárias podem ser inspecionados em 3D para verificar distorção nos polos e a emenda entre as bordas esquerda e direita.',
+        ],
+      },
+      {
+        h2: 'Para que serve',
+        p: ['Ideal sempre que você precisa transformar um mapa plano em um globo interativo giratório, com exportação rápida e sem marca d’água.'],
+        list: [
+          'Construção de mundos (worldbuilding) para livros e campanhas de RPG',
+          'Pré-visualização de mapas de jogos e texturas planetárias para Unity e Three.js',
+          'Transformar fotos panorâmicas 360° ou imagens em uma esfera giratória',
+          'Aulas e demonstrações sobre projeção cartográfica, equador e polos',
+        ],
+      },
+      {
+        h2: 'Limites e formato recomendado',
+        p: ['Use uma imagem equirretangular na proporção 2:1 (como 2048×1024 ou 4096×2048) para evitar achatamento excessivo nos polos. A ferramenta não faz georreferenciamento nem lê coordenadas geográficas; para uma emenda limpa, as bordas esquerda e direita devem se conectar suavemente.'],
       },
     ],
   },
@@ -805,6 +840,18 @@ const PAGES = [
           { q: 'MapToGlobeの代替として使えますか？', a: 'はい！サービスの終了したMapToGlobeの完全な代替として、ローカルWebGLで高速に球体マッピングします。' },
           { q: '創作世界観やTRPGマップにも使えますか？', a: '最適です。大陸の極地での歪みや東西の繋がりを立体的に確認できます。' }
         ]
+      },
+      pt: {
+        title: 'Map to Globe — Conversor Grátis de Mapa 2D para Globo 3D',
+        description: 'Transforme mapas-múndi 2D, mapas de fantasia e imagens equirretangulares em um globo 3D interativo. Alternativa gratuita ao MapToGlobe, sem upload e com PNG transparente.',
+        keywords: 'map to globe, maptoglobe alternativa, mapa para globo 3d, transformar mapa em globo, gerador de globo 3d online, imagem para esfera 3d, mapa de fantasia globo',
+        h1: 'Map to Globe: Transforme Mapas 2D em Globo 3D Giratório',
+        sub: 'Envolva mapas-múndi, continentes de RPG e fotos 360° em uma esfera 3D interativa no navegador — grátis, sem upload e sem marca d’água.',
+        faq: [
+          { q: 'Esta ferramenta é uma alternativa gratuita ao MapToGlobe?', a: 'Sim. A projeção esférica roda 100% localmente no navegador em WebGL, sem fila de servidor, sem cadastro e sem marca d’água.' },
+          { q: 'Qual formato de imagem funciona melhor para criar um globo 3D?', a: 'Qualquer JPG, PNG ou WebP funciona, mas uma imagem equirretangular na proporção 2:1 (como 4096×2048) produz polos mais limpos e emenda contínua.' },
+          { q: 'Posso exportar o globo 3D como imagem?', a: 'Sim. A ferramenta permite exportar uma captura em PNG com fundo transparente diretamente do navegador, além de ajustar rotação, iluminação e grade de coordenadas.' }
+        ]
       }
     }
   },
@@ -1115,9 +1162,11 @@ const PAGES = [
   }
 ];
 
-function generateAlternateLinks(pageSlug) {
+function generateAlternateLinks(page) {
+  const pageSlug = typeof page === 'string' ? page : page.slug;
+  const pageLangs = typeof page === 'string' ? LANGUAGES : getPageLanguages(page);
   const links = [];
-  for (const lang of LANGUAGES) {
+  for (const lang of pageLangs) {
     const pathPrefix = lang.code === 'en' ? '' : `/${lang.code}`;
     const fullSlug = pageSlug ? `${pageSlug}/` : '';
     const href = `${DOMAIN}${pathPrefix}/${fullSlug}`;
@@ -1183,16 +1232,24 @@ ${group.links.map(link => `            <li><a href="${link.href}">${link.label}<
 }
 
 function injectEnglishSiteLinks(html) {
-  const stripped = html.replace(/\n?\s*<!-- site-links:start -->[\s\S]*?<!-- site-links:end -->/g, '');
+  const eol = html.includes('\r\n') ? '\r\n' : '\n';
+  const stripped = html.replace(/\r?\n[ \t]*<!-- site-links:start -->[\s\S]*?<!-- site-links:end -->/g, '');
   if (!stripped.includes('</main>')) return stripped;
-  return stripped.replace('</main>', `${buildEnglishSiteLinks()}\n      </main>`);
+  const block = `      ${buildEnglishSiteLinks()}`.replace(/\n/g, eol);
+  return stripped.replace(/(\r?\n)([ \t]*)<\/main>/, `$1${block}$1$2</main>`);
 }
 
 function buildHtmlPage(page, langObj) {
   const lang = langObj.code;
+  const hasUiLocale = langObj.hasUiLocale !== false;
+  const homePageExists = Object.hasOwn(PAGES[0].translations, lang);
+  const homeHref = homePageExists ? `/${lang}/` : '/';
+  const pageLangs = getPageLanguages(page);
   const t = page.translations[lang];
   const ui = LABELS[lang];
   const toolPath = `/${page.slug ? `${page.slug}/` : ''}`;
+  const ctaHref = hasUiLocale ? `${toolPath}?lang=${lang}` : toolPath;
+  const ctaAttrs = hasUiLocale ? ` hreflang="${lang}" rel="nofollow"` : ' hreflang="en"';
   const canonicalUrl = `${DOMAIN}/${lang}${toolPath}`;
   const usesCredits = page.id === 'home' || page.id === 'photo360' || page.id === 'hdri';
   const schema = {
@@ -1235,7 +1292,7 @@ function buildHtmlPage(page, langObj) {
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <link rel="canonical" href="${canonicalUrl}" />
     <meta name="theme-color" content="#040c1a" />
-${generateAlternateLinks(page.slug)}
+${generateAlternateLinks(page)}
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="${langObj.locale}" />
     <meta property="og:site_name" content="360 Panorama Viewer" />
@@ -1254,9 +1311,9 @@ ${generateAlternateLinks(page.slug)}
     <a class="skip-link" href="#content">${ui.skip}</a>
     <header class="topbar">
       <div class="wrap">
-        <a class="brand" href="/${lang}/" lang="en">360 Panorama Viewer</a>
+        <a class="brand" href="${homeHref}" lang="en">360 Panorama Viewer</a>
         <nav aria-label="${ui.languages}">
-          ${LANGUAGES.map(l => `<a href="${l.code === 'en' ? toolPath : `/${l.code}${toolPath}`}" lang="${l.code}" hreflang="${l.code}"${l.code === lang ? ' aria-current="page"' : ''}>${l.name}</a>`).join('\n          ')}
+          ${pageLangs.map(l => `<a href="${l.code === 'en' ? toolPath : `/${l.code}${toolPath}`}" lang="${l.code}" hreflang="${l.code}"${l.code === lang ? ' aria-current="page"' : ''}>${l.name}</a>`).join('\n          ')}
         </nav>
       </div>
     </header>
@@ -1265,7 +1322,7 @@ ${generateAlternateLinks(page.slug)}
       <p>${escapeHtml(t.sub)}</p>
       <div class="cta">
         <p>${ui.notice}</p>
-        <a class="button" href="${toolPath}?lang=${lang}" hreflang="${lang}" rel="nofollow">${ui.open}</a>
+        <a class="button" href="${ctaHref}"${ctaAttrs}>${ui.open}</a>
       </div>
       ${usesCredits ? `<p class="callout">${ui.ai}</p>` : ''}
       ${(PAGE_SECTIONS[page.id]?.[lang] || []).map((section, index) => `<section aria-labelledby="section-${index}">
@@ -1282,13 +1339,18 @@ ${generateAlternateLinks(page.slug)}
       <section aria-labelledby="tools">
         <h2 id="tools">${ui.tools}</h2>
         <div class="grid">
-          ${PAGES.filter(p => p.id !== page.id).map(p => `<a class="card" href="/${lang}/${p.slug ? `${p.slug}/` : ''}"><strong>${escapeHtml(p.translations[lang].h1)}</strong><span>${escapeHtml(p.translations[lang].sub)}</span></a>`).join('\n          ')}
+          ${PAGES.filter(p => p.id !== page.id).map(p => {
+            const hasLocalizedTool = Object.hasOwn(p.translations, lang);
+            const cardHref = hasLocalizedTool ? `/${lang}/${p.slug ? `${p.slug}/` : ''}` : `/${p.slug ? `${p.slug}/` : ''}`;
+            const cardText = hasLocalizedTool ? p.translations[lang] : p.translations.en;
+            return `<a class="card" href="${cardHref}"><strong>${escapeHtml(cardText.h1)}</strong><span>${escapeHtml(cardText.sub)}</span></a>`;
+          }).join('\n          ')}
         </div>
       </section>
     </main>
     <footer class="wrap">
       <nav aria-label="${ui.allTools}">
-        <a href="/${lang}/">${ui.home}</a>
+        <a href="${homeHref}">${ui.home}</a>
         <a href="/pricing/">${ui.pricing}</a>
         <a href="/blog/">${ui.blog}</a>
         <a href="/showcase/">${ui.showcase}</a>
@@ -1305,18 +1367,21 @@ export function generateAllI18n() {
   const updatedUrls = new Set();
 
   // Generate for non-English languages (English has existing main templates)
-  for (const lang of LANGUAGES) {
-    if (lang.code === 'en') continue;
+  for (const page of PAGES) {
+    for (const lang of getPageLanguages(page)) {
+      if (lang.code === 'en') continue;
 
-    for (const page of PAGES) {
-      const targetDir = page.slug 
+      const targetDir = page.slug
         ? path.join(rootDir, lang.code, page.slug)
         : path.join(rootDir, lang.code);
 
       fs.mkdirSync(targetDir, { recursive: true });
       const targetFile = path.join(targetDir, 'index.html');
-      const content = buildHtmlPage(page, lang);
-      if (!fs.existsSync(targetFile) || fs.readFileSync(targetFile, 'utf8') !== content) {
+      const rawContent = buildHtmlPage(page, lang);
+      const existing = fs.existsSync(targetFile) ? fs.readFileSync(targetFile, 'utf8') : null;
+      const eol = existing && existing.includes('\r\n') ? '\r\n' : '\n';
+      const content = eol === '\r\n' ? rawContent.replace(/\n/g, '\r\n') : rawContent;
+      if (existing === null || existing !== content) {
         fs.writeFileSync(targetFile, content, 'utf8');
         updatedUrls.add(`${DOMAIN}/${lang.code}/${page.slug ? `${page.slug}/` : ''}`);
       }
@@ -1324,13 +1389,15 @@ export function generateAllI18n() {
     }
   }
 
-  console.log(`Generated ${generatedCount} multilingual i18n landing pages across ${LANGUAGES.length - 1} languages.`);
+  console.log(`Generated ${generatedCount} multilingual i18n landing pages across ${ALL_LANGUAGES.length - 1} languages.`);
   for (const page of PAGES) {
     const englishPath = path.join(rootDir, page.slug, 'index.html');
-    const html = fs.readFileSync(englishPath, 'utf8').replace(/\n    <!-- Locale alternates -->[\s\S]*?<!-- End locale alternates -->/g, '');
-    const alternates = `\n    <!-- Locale alternates -->\n${generateAlternateLinks(page.slug)}\n    <!-- End locale alternates -->`;
+    const original = fs.readFileSync(englishPath, 'utf8');
+    const eol = original.includes('\r\n') ? '\r\n' : '\n';
+    const html = original.replace(/\r?\n    <!-- Locale alternates -->[\s\S]*?<!-- End locale alternates -->/g, '');
+    const alternates = `${eol}    <!-- Locale alternates -->${eol}${generateAlternateLinks(page).replace(/\n/g, eol)}${eol}    <!-- End locale alternates -->`;
     const content = injectEnglishSiteLinks(html.replace(/<link rel="canonical"[^>]+>/, match => match + alternates));
-    if (fs.readFileSync(englishPath, 'utf8') !== content) {
+    if (original !== content) {
       fs.writeFileSync(englishPath, content, 'utf8');
       updatedUrls.add(`${DOMAIN}/${page.slug ? `${page.slug}/` : ''}`);
     }
@@ -1410,7 +1477,8 @@ function updateSitemapXml(updatedUrls) {
   xml += `        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n`;
 
   for (const item of canonicalUrls) {
-    const isI18nSupported = PAGES.some(p => p.slug === item.slug);
+    const i18nPage = PAGES.find(p => p.slug === item.slug);
+    const pageLangs = i18nPage ? getPageLanguages(i18nPage) : [];
     const slugPart = item.slug ? `${item.slug}/` : '';
     const loc = `${DOMAIN}/${slugPart}`;
 
@@ -1420,8 +1488,8 @@ function updateSitemapXml(updatedUrls) {
     xml += `    <changefreq>${item.change}</changefreq>\n`;
     xml += `    <priority>${item.prio}</priority>\n`;
 
-    if (isI18nSupported) {
-      for (const lang of LANGUAGES) {
+    if (i18nPage) {
+      for (const lang of pageLangs) {
         const prefix = lang.code === 'en' ? '' : `/${lang.code}`;
         xml += `    <xhtml:link rel="alternate" hreflang="${lang.code}" href="${DOMAIN}${prefix}/${slugPart}" />\n`;
       }
@@ -1431,8 +1499,8 @@ function updateSitemapXml(updatedUrls) {
     xml += `  </url>\n`;
 
     // If i18n is supported, also emit each language URL into the sitemap
-    if (isI18nSupported) {
-      for (const lang of LANGUAGES) {
+    if (i18nPage) {
+      for (const lang of pageLangs) {
         if (lang.code === 'en') continue;
         const langLoc = `${DOMAIN}/${lang.code}/${slugPart}`;
         xml += `  <url>\n`;
@@ -1440,7 +1508,7 @@ function updateSitemapXml(updatedUrls) {
         xml += `    <lastmod>${lastmod(langLoc)}</lastmod>\n`;
         xml += `    <changefreq>${item.change}</changefreq>\n`;
         xml += `    <priority>${item.prio}</priority>\n`;
-        for (const l of LANGUAGES) {
+        for (const l of pageLangs) {
           const prefix = l.code === 'en' ? '' : `/${l.code}`;
           xml += `    <xhtml:link rel="alternate" hreflang="${l.code}" href="${DOMAIN}${prefix}/${slugPart}" />\n`;
         }

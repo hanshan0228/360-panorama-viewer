@@ -17,6 +17,7 @@ const urlList = [
   'https://360panoramaviewer.com/es/photo-to-globe/',
   'https://360panoramaviewer.com/de/photo-to-globe/',
   'https://360panoramaviewer.com/ja/photo-to-globe/',
+  'https://360panoramaviewer.com/pt/photo-to-globe/',
   'https://360panoramaviewer.com/fantasy-map-to-globe/',
   'https://360panoramaviewer.com/cubemap-generator/',
   'https://360panoramaviewer.com/zh/cubemap-generator/',

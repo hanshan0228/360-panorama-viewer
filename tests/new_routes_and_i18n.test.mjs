@@ -271,26 +271,35 @@ test('HDRI route opens the existing HDR decoder instead of the ordinary-image sl
 
 test('every language page retains localized content, a working tool link and reciprocal alternates', () => {
   const sitemap = read('public/sitemap.xml');
-  for (const slug of slugs) for (const lang of languages) {
-    const route = `/${lang === 'en' ? '' : lang + '/'}${slug ? slug + '/' : ''}`;
-    const html = read(route.slice(1) + 'index.html');
-    assert.match(html, new RegExp(`<html lang="${lang}">`));
-    assert.ok(html.includes(`<link rel="canonical" href="${domain}${route}"`));
-    const alternates = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g)];
-    assert.equal(alternates.length, 6, route);
-    for (const [alternateLang, url] of alternates.map(match => match.slice(1))) {
-      const prefix = ['en', 'x-default'].includes(alternateLang) ? '' : alternateLang + '/';
-      assert.equal(url, `${domain}/${prefix}${slug ? slug + '/' : ''}`);
-      assert.ok(sitemap.includes(`hreflang="${alternateLang}" href="${url}"`));
-    }
-    for (const match of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) JSON.parse(match[1]);
-    if (lang !== 'en') {
-      assert.doesNotMatch(html, /<script\b[^>]*(?:\bsrc=|\btype="module")/);
-      assert.ok(html.includes(`class="button" href="/${slug ? slug + '/' : ''}?lang=${lang}" hreflang="${lang}" rel="nofollow"`));
-      assert.ok(html.includes(`href="/${slug ? slug + '/' : ''}" lang="en" hreflang="en"`));
-      assert.match(html, /aria-current="page"/);
-      const main = html.match(/<main[\s\S]*?<\/main>/)[0];
-      assert.ok(main.includes('<h1>') && main.includes('<h3>'));
+  const pageExtraLangs = { 'photo-to-globe': ['pt'] };
+  for (const slug of slugs) {
+    const pageLanguages = [...languages, ...(pageExtraLangs[slug] || [])];
+    for (const lang of pageLanguages) {
+      const route = `/${lang === 'en' ? '' : lang + '/'}${slug ? slug + '/' : ''}`;
+      const html = read(route.slice(1) + 'index.html');
+      assert.match(html, new RegExp(`<html lang="${lang}">`));
+      assert.ok(html.includes(`<link rel="canonical" href="${domain}${route}"`));
+      const alternates = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g)];
+      assert.equal(alternates.length, pageLanguages.length + 1, route);
+      for (const [alternateLang, url] of alternates.map(match => match.slice(1))) {
+        const prefix = ['en', 'x-default'].includes(alternateLang) ? '' : alternateLang + '/';
+        assert.equal(url, `${domain}/${prefix}${slug ? slug + '/' : ''}`);
+        assert.ok(sitemap.includes(`hreflang="${alternateLang}" href="${url}"`));
+      }
+      for (const match of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) JSON.parse(match[1]);
+      if (lang !== 'en') {
+        assert.doesNotMatch(html, /<script\b[^>]*(?:\bsrc=|\btype="module")/);
+        if (languages.includes(lang)) {
+          assert.ok(html.includes(`class="button" href="/${slug ? slug + '/' : ''}?lang=${lang}" hreflang="${lang}" rel="nofollow"`));
+        } else {
+          assert.ok(html.includes(`class="button" href="/${slug ? slug + '/' : ''}" hreflang="en"`));
+          assert.doesNotMatch(html, new RegExp(`href="/${lang}/"`), `${route}: must not link to missing /${lang}/ root`);
+        }
+        assert.ok(html.includes(`href="/${slug ? slug + '/' : ''}" lang="en" hreflang="en"`));
+        assert.match(html, /aria-current="page"/);
+        const main = html.match(/<main[\s\S]*?<\/main>/)[0];
+        assert.ok(main.includes('<h1>') && main.includes('<h3>'));
+      }
     }
   }
 });
