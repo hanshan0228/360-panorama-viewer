@@ -11,9 +11,12 @@ import {
   Square,
   RotateCw,
   CheckCircle2,
+  Lock,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { VideoRecordOptions } from '../../utils/videoRecorder';
+import { getCurrentUser } from '../../utils/adminStorage';
+import { track } from '../../utils/analytics';
 
 interface PhotoToVideoModalProps {
   isOpen: boolean;
@@ -36,11 +39,43 @@ export function PhotoToVideoModal({
   const [tilt, setTilt] = useState<boolean>(true);
   const [isRecording, setIsRecording] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
+  const [isSignedIn, setIsSignedIn] = useState<boolean>(() => !getCurrentUser().id.startsWith('usr_guest'));
   const [videoResult, setVideoResult] = useState<{ source: string; aspectRatio: string; resolution: string; fps: number; duration: number; tilt: boolean; url: string; type: string } | null>(null);
   const videoDownloadUrl = videoResult?.source === currentPanoramaUrl && videoResult.aspectRatio === aspectRatio &&
     videoResult.resolution === resolution && videoResult.fps === fps && videoResult.duration === duration && videoResult.tilt === tilt ? videoResult.url : null;
   const renderVersionRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const syncAuth = () => setIsSignedIn(!getCurrentUser().id.startsWith('usr_guest'));
+    syncAuth();
+    window.addEventListener('panorama-session-changed', syncAuth);
+    window.addEventListener('panorama-user-refresh', syncAuth);
+    window.addEventListener('storage', syncAuth);
+    return () => {
+      window.removeEventListener('panorama-session-changed', syncAuth);
+      window.removeEventListener('panorama-user-refresh', syncAuth);
+      window.removeEventListener('storage', syncAuth);
+    };
+  }, [isOpen]);
+
+  const promptFreeSignupFor4k = () => {
+    window.dispatchEvent(new CustomEvent('panorama-open-auth', {
+      detail: {
+        mode: 'register',
+        notice: t('Create a free account to unlock 4K Ultra HD video export — plus receive free starter AI credits.'),
+      },
+    }));
+    track('auth_gate_triggered', { feature: 'video_4k', source: 'video_modal' });
+  };
+
+  const handleSelect4k = () => {
+    if (getCurrentUser().id.startsWith('usr_guest')) {
+      promptFreeSignupFor4k();
+      return;
+    }
+    setResolution('4k');
+  };
 
   useEffect(() => {
     renderVersionRef.current += 1;
@@ -59,6 +94,10 @@ export function PhotoToVideoModal({
 
   const handleStartRender = async () => {
     if (isRecording) return;
+    if (resolution === '4k' && getCurrentUser().id.startsWith('usr_guest')) {
+      promptFreeSignupFor4k();
+      return;
+    }
     const renderVersion = renderVersionRef.current;
     setIsRecording(true);
     setProgress(0);
@@ -227,14 +266,16 @@ export function PhotoToVideoModal({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setResolution('4k')}
-                  className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                  onClick={handleSelect4k}
+                  title={isSignedIn ? t("4K Ultra HD") : t("Free sign-up required to unlock 4K Ultra HD export")}
+                  className={`py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     resolution === '4k'
                       ? 'border-cyan-400 bg-cyan-500/20 text-white font-bold'
                       : 'border-cyan-500/20 bg-[#030d1c] text-cyan-200/70 hover:bg-cyan-500/10'
                   }`}
                 >
-                  {t("4K Ultra HD")}
+                  {!isSignedIn && <Lock className="w-3 h-3 text-amber-300 shrink-0" />}
+                  <span>{t("4K Ultra HD")}</span>
                 </button>
               </div>
             </div>
