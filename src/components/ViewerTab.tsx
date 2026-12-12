@@ -25,6 +25,12 @@ import {
   Box,
   Globe2,
   ExternalLink,
+  Download,
+  Video,
+  Layers,
+  Package,
+  Compass,
+  Sun,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { SphereViewer } from './SphereViewer';
@@ -33,10 +39,14 @@ import { convertFlatPhotoToEquirectangular } from '../utils/imageOptimizer';
 import { healPanoramaSeam } from '../utils/seamHealer';
 import { enhanceAndUpscalePanorama } from '../utils/imageEnhancer';
 import { repairPanoramaPoles } from '../utils/poleRepair';
+import { exportCanvasToHdrBlob } from '../utils/hdrExporter';
+import { exportVrReadyJpegBlob } from '../utils/xmpInjector';
 import { EmbedModal } from './commercial/EmbedModal';
 import { SharePanoramaModal } from './commercial/SharePanorama';
+import { PhotoToVideoModal } from './commercial/PhotoToVideoModal';
 import { getCurrentUser } from '../utils/adminStorage';
 import { commerceMessages } from '../utils/commerceTranslations';
+import { track } from '../utils/analytics';
 import type { ActiveTab, ViewerProjectionMode, PanoramaHotspot } from '../types/panorama';
 
 interface ViewerTabProps {
@@ -70,6 +80,11 @@ export function ViewerTab({
   const [enhanceSuccessMsg, setEnhanceSuccessMsg] = useState<string | null>(null);
   const [originalUploadedUrl, setOriginalUploadedUrl] = useState<string | null>(null);
   const [isEmbedModalOpen, setIsEmbedModalOpen] = useState(false);
+  const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
+  const [isExportingVrJpg, setIsExportingVrJpg] = useState(false);
+  const [isExportingHdr, setIsExportingHdr] = useState(false);
+  const [isExportingDepth, setIsExportingDepth] = useState(false);
+  const [isPackagingZip, setIsPackagingZip] = useState(false);
   const [shareAccountId, setShareAccountId] = useState<string | null>(null);
 
   // Interactive Scene Hotspots Tour state
@@ -131,7 +146,7 @@ export function ViewerTab({
   useEffect(() => {
     let active = true;
     const handlePaste = (e: ClipboardEvent) => {
-      if (showAddHotspotModal || isEmbedModalOpen || shareAccountId !== null || document.querySelector('dialog[open]') ||
+      if (showAddHotspotModal || isEmbedModalOpen || isVideoModalOpen || shareAccountId !== null || document.querySelector('dialog[open]') ||
         (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))) return;
       const items = e.clipboardData?.items;
       if (!items) return;
@@ -157,7 +172,7 @@ export function ViewerTab({
 
     window.addEventListener('paste', handlePaste);
     return () => { active = false; window.removeEventListener('paste', handlePaste); };
-  }, [onPanoramaChange, showAddHotspotModal, isEmbedModalOpen, shareAccountId]);
+  }, [onPanoramaChange, showAddHotspotModal, isEmbedModalOpen, isVideoModalOpen, shareAccountId]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -330,6 +345,135 @@ export function ViewerTab({
       };
       img.src = currentPanoramaUrl;
     }, 120);
+  };
+
+  const loadCurrentPanoramaCanvas = async (): Promise<HTMLCanvasElement> => {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.crossOrigin = 'anonymous';
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('Could not load the current panorama image.'));
+      image.src = currentPanoramaUrl;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth || img.width;
+    canvas.height = img.naturalHeight || img.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas context unavailable.');
+    ctx.drawImage(img, 0, 0);
+    return canvas;
+  };
+
+  const triggerBlobDownload = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const showToast = (msg: string, durationMs = 3500) => {
+    setEnhanceSuccessMsg(msg);
+    setTimeout(() => setEnhanceSuccessMsg(null), durationMs);
+  };
+
+  const handleDownloadFullPng = async () => {
+    try {
+      const canvas = await loadCurrentPanoramaCanvas();
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('Failed to encode PNG.');
+      triggerBlobDownload(blob, `360-panorama-${canvas.width}x${canvas.height}-${Date.now()}.png`);
+      showToast('Full 2:1 panorama PNG downloaded!');
+      track('panorama_download', { format: 'png', source: 'viewer' });
+    } catch {
+      showToast('PNG download failed: could not process the current panorama.', 4000);
+    }
+  };
+
+  const handleDownloadVrJpg = async () => {
+    if (isExportingVrJpg) return;
+    setIsExportingVrJpg(true);
+    try {
+      const canvas = await loadCurrentPanoramaCanvas();
+      const vrBlob = await exportVrReadyJpegBlob(canvas, 0.95);
+      triggerBlobDownload(vrBlob, `360-vr-photosphere-${canvas.width}x${canvas.height}-${Date.now()}.jpg`);
+      showToast('VR / Facebook 360° PhotoSphere JPG downloaded!');
+      track('panorama_download', { format: 'vr_jpg', source: 'viewer' });
+    } catch {
+      showToast('VR JPEG export failed: could not process the current panorama.', 4000);
+    } finally {
+      setIsExportingVrJpg(false);
+    }
+  };
+
+  const handleExportHdr = async () => {
+    if (isExportingHdr) return;
+    setIsExportingHdr(true);
+    try {
+      const canvas = await loadCurrentPanoramaCanvas();
+      const hdrBlob = exportCanvasToHdrBlob(canvas);
+      triggerBlobDownload(hdrBlob, `360-environment-${canvas.width}x${canvas.height}-${Date.now()}.hdr`);
+      showToast('Radiance .HDR environment file downloaded!');
+      track('panorama_download', { format: 'hdr', source: 'viewer' });
+    } catch {
+      showToast('HDR export failed: could not process the current panorama.', 4000);
+    } finally {
+      setIsExportingHdr(false);
+    }
+  };
+
+  const handleDownloadDepthMap = async () => {
+    if (isExportingDepth) return;
+    setIsExportingDepth(true);
+    try {
+      const [{ exportCanvasToDepthPngBlob }, canvas] = await Promise.all([
+        import('../utils/depthMapExporter'),
+        loadCurrentPanoramaCanvas(),
+      ]);
+      const blob = await exportCanvasToDepthPngBlob(canvas);
+      triggerBlobDownload(blob, `360-depth-map-${Date.now()}.png`);
+      showToast('Depth map PNG downloaded!');
+      track('panorama_download', { format: 'depth_map', source: 'viewer' });
+    } catch {
+      showToast('Depth map export failed: could not process the current panorama.', 4000);
+    } finally {
+      setIsExportingDepth(false);
+    }
+  };
+
+  const handleDownloadGamePack = async () => {
+    if (isPackagingZip) return;
+    setIsPackagingZip(true);
+    setEnhanceSuccessMsg('Packaging PNG, .HDR, Depth Map, and 6 Cubemap faces...');
+    try {
+      const [{ default: JSZip }, { sliceEquirectangularToCubemapAsync }, { exportCanvasToDepthPngBlob }, canvas] = await Promise.all([
+        import('jszip'),
+        import('../utils/cubemapSlicer'),
+        import('../utils/depthMapExporter'),
+        loadCurrentPanoramaCanvas(),
+      ]);
+      const zip = new JSZip();
+      const pngBlob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (pngBlob) zip.file('panorama-equirectangular.png', pngBlob);
+      zip.file('environment.hdr', exportCanvasToHdrBlob(canvas));
+      zip.file('depth-map.png', await exportCanvasToDepthPngBlob(canvas));
+      const faces = await sliceEquirectangularToCubemapAsync(canvas, 1024);
+      const cubemapFolder = zip.folder('cubemap');
+      for (const face of faces) {
+        const res = await fetch(face.dataUrl);
+        cubemapFolder?.file(`${face.name}.png`, await res.blob());
+      }
+      const zipBlob = await zip.generateAsync({ type: 'blob' });
+      triggerBlobDownload(zipBlob, `360-game-ready-pack-${Date.now()}.zip`);
+      confetti({ particleCount: 35, spread: 55, origin: { y: 0.65 } });
+      showToast('Game-Ready ZIP pack downloaded!');
+      track('panorama_download', { format: 'game_pack_zip', source: 'viewer' });
+    } catch {
+      showToast('ZIP export failed: could not package the current panorama.', 4000);
+    } finally {
+      setIsPackagingZip(false);
+    }
   };
 
   const handleManualAddHotspot = (e: React.FormEvent) => {
@@ -557,6 +701,91 @@ export function ViewerTab({
             onAddHotspot={(spot) => setHotspots((prev) => [...prev, spot])}
             onRemoveHotspot={(id) => setHotspots((prev) => prev.filter((h) => h.id !== id))}
           />
+        </div>
+
+        {/* Rich Local Export & Convert Toolbar */}
+        <div className="px-5 py-3.5 bg-[#030e20]/95 border-t border-cyan-500/20 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300/80 mr-1">
+              {t("Download & Export")}
+            </span>
+            <button
+              type="button"
+              onClick={handleDownloadFullPng}
+              className="px-3.5 py-1.5 bg-cyan-400 hover:bg-cyan-300 text-slate-950 rounded-xl font-extrabold flex items-center gap-1.5 transition-all shadow-md shadow-cyan-400/20 cursor-pointer active:scale-95"
+              title={t("Download the complete 2:1 equirectangular panorama PNG (includes any enhancements)")}
+            >
+              <Download className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>{t("Download 2:1 PNG")}</span>
+            </button>
+            <button
+              type="button"
+              disabled={isExportingVrJpg}
+              onClick={handleDownloadVrJpg}
+              className="px-3 py-1.5 bg-blue-500/15 hover:bg-blue-500/25 border border-blue-400/40 text-blue-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
+              title={t("Download JPEG with embedded Google PhotoSphere GPano XMP tags for Facebook & VR")}
+            >
+              <Compass className="w-3.5 h-3.5 text-blue-300" />
+              <span>{isExportingVrJpg ? t("Exporting JPG...") : t("VR / Facebook JPG")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsVideoModalOpen(true)}
+              className="px-3.5 py-1.5 bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/45 text-purple-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+              title={t("Record a smooth rotating 360° MP4 or WebM video clip locally")}
+            >
+              <Video className="w-3.5 h-3.5 text-purple-300" />
+              <span>{t("Export 360° Video")}</span>
+            </button>
+            <button
+              type="button"
+              disabled={isExportingHdr}
+              onClick={handleExportHdr}
+              className="px-3 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
+              title={t("Export Radiance .HDR container for Blender, Unity, and Unreal Engine")}
+            >
+              <Sun className="w-3.5 h-3.5 text-amber-300" />
+              <span>{isExportingHdr ? t("Exporting .HDR...") : t("Export .HDR")}</span>
+            </button>
+            <button
+              type="button"
+              disabled={isExportingDepth}
+              onClick={handleDownloadDepthMap}
+              className="px-3 py-1.5 bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-500/25 text-cyan-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
+              title={t("Generate and download a grayscale depth map PNG locally")}
+            >
+              <Layers className="w-3.5 h-3.5 text-cyan-300" />
+              <span>{isExportingDepth ? t("Exporting Depth...") : t("Depth Map PNG")}</span>
+            </button>
+            <button
+              type="button"
+              disabled={isPackagingZip}
+              onClick={handleDownloadGamePack}
+              className="px-3 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
+              title={t("Download ZIP with 2:1 PNG, .HDR, Depth Map, and 6 Cubemap faces")}
+            >
+              <Package className="w-3.5 h-3.5 text-emerald-300" />
+              <span>{isPackagingZip ? t("Packaging ZIP...") : t("Game Pack (ZIP)")}</span>
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigateTab('landing-cubemap')}
+              className="px-2.5 py-1.5 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-600/50 text-slate-200 rounded-xl font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Box className="w-3.5 h-3.5 text-cyan-400" />
+              <span>{t("Slice to Cubemap")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('globe')}
+              className="px-2.5 py-1.5 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-600/50 text-slate-200 rounded-xl font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Globe2 className="w-3.5 h-3.5 text-teal-400" />
+              <span>{t("Open in 3D Globe")}</span>
+            </button>
+          </div>
         </div>
 
         {/* Restore Original Image Status Footer */}
@@ -1149,6 +1378,12 @@ export function ViewerTab({
         isOpen={isEmbedModalOpen}
         onClose={() => setIsEmbedModalOpen(false)}
         currentPanoramaUrl={currentPanoramaUrl}
+      />
+      <PhotoToVideoModal
+        isOpen={isVideoModalOpen}
+        onClose={() => setIsVideoModalOpen(false)}
+        currentPanoramaUrl={currentPanoramaUrl}
+        hasPaidAccess={true}
       />
       <SharePanoramaModal isOpen={shareAccountId !== null} onClose={() => setShareAccountId(null)} imageUrl={currentPanoramaUrl} accountId={shareAccountId ?? ''} />
     </div>
