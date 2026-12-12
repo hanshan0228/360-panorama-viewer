@@ -30,13 +30,14 @@ export function PhotoToVideoModal({
 }: PhotoToVideoModalProps) {
   const t = useTranslation(advancedTranslations);
   const [aspectRatio, setAspectRatio] = useState<'16:9' | '9:16' | '1:1'>('16:9');
+  const [resolution, setResolution] = useState<'1080p' | '4k'>('1080p');
   const [duration, setDuration] = useState<number>(8);
   const [tilt, setTilt] = useState<boolean>(true);
   const [isRecording, setIsRecording] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
-  const [videoResult, setVideoResult] = useState<{ source: string; aspectRatio: string; duration: number; tilt: boolean; url: string; type: string } | null>(null);
+  const [videoResult, setVideoResult] = useState<{ source: string; aspectRatio: string; resolution: string; duration: number; tilt: boolean; url: string; type: string } | null>(null);
   const videoDownloadUrl = videoResult?.source === currentPanoramaUrl && videoResult.aspectRatio === aspectRatio &&
-    videoResult.duration === duration && videoResult.tilt === tilt ? videoResult.url : null;
+    videoResult.resolution === resolution && videoResult.duration === duration && videoResult.tilt === tilt ? videoResult.url : null;
   const renderVersionRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -62,15 +63,16 @@ export function PhotoToVideoModal({
     setProgress(0);
     setVideoResult(null);
 
-    let width = 1920;
-    let height = 1080;
+    const scale = resolution === '4k' ? 2 : 1;
+    let width = 1920 * scale;
+    let height = 1080 * scale;
 
     if (aspectRatio === '9:16') {
-      width = 1080;
-      height = 1920;
+      width = 1080 * scale;
+      height = 1920 * scale;
     } else if (aspectRatio === '1:1') {
-      width = 1080;
-      height = 1080;
+      width = 1080 * scale;
+      height = 1080 * scale;
     }
 
     abortControllerRef.current?.abort();
@@ -93,7 +95,7 @@ export function PhotoToVideoModal({
       const blob = await renderPanoramaToVideoBlob(currentPanoramaUrl, options);
       if (renderVersionRef.current !== renderVersion || abortController.signal.aborted) return;
       const url = URL.createObjectURL(blob);
-      setVideoResult({ source: currentPanoramaUrl, aspectRatio, duration, tilt, url, type: blob.type || '' });
+      setVideoResult({ source: currentPanoramaUrl, aspectRatio, resolution, duration, tilt, url, type: blob.type || '' });
 
       confetti({
         particleCount: 50,
@@ -117,7 +119,7 @@ export function PhotoToVideoModal({
     const a = document.createElement('a');
     a.href = videoDownloadUrl;
     const ext = (videoResult.type.includes('mp4') || videoResult.type.includes('h264') || videoResult.type.includes('avc')) ? 'mp4' : 'webm';
-    a.download = `panorama-360-rotation-${videoResult.aspectRatio.replace(':', 'x')}.${ext}`;
+    a.download = `panorama-360-rotation-${videoResult.aspectRatio.replace(':', 'x')}-${videoResult.resolution}.${ext}`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -204,6 +206,36 @@ export function PhotoToVideoModal({
                 <span>{t("1:1 Square")}</span>
                 <span className="text-[9px] text-cyan-400/60 font-mono">{t("Feed")}</span>
               </button>
+            </div>
+
+            <div className="space-y-1.5 pt-2">
+              <label className="text-xs font-bold text-cyan-300 block">
+                {t("Resolution")}
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setResolution('1080p')}
+                  className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                    resolution === '1080p'
+                      ? 'border-cyan-400 bg-cyan-500/20 text-white font-bold'
+                      : 'border-cyan-500/20 bg-[#030d1c] text-cyan-200/70 hover:bg-cyan-500/10'
+                  }`}
+                >
+                  {t("1080p HD")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResolution('4k')}
+                  className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                    resolution === '4k'
+                      ? 'border-cyan-400 bg-cyan-500/20 text-white font-bold'
+                      : 'border-cyan-500/20 bg-[#030d1c] text-cyan-200/70 hover:bg-cyan-500/10'
+                  }`}
+                >
+                  {t("4K Ultra HD")}
+                </button>
+              </div>
             </div>
           </div>
 
