@@ -7,6 +7,7 @@ export interface VideoRecordOptions {
   height: number;
   rotationRounds?: number;
   tiltDeg?: number;
+  videoBitsPerSecond?: number;
   watermark?: string;
   onProgress?: (percent: number) => void;
   signal?: AbortSignal;
@@ -45,7 +46,11 @@ export async function renderPanoramaToVideoBlob(
   options: VideoRecordOptions
 ): Promise<Blob> {
   const { durationSeconds = 8, fps = 30, width = 1920, height = 1080,
-    rotationRounds = 1, tiltDeg = 0, watermark, onProgress, signal } = options;
+    rotationRounds = 1, tiltDeg = 0, videoBitsPerSecond, watermark, onProgress, signal } = options;
+  // Scale bitrate generously for full-frame 360° panning (~20 Mbps at 1080p, up to 40 Mbps at 4K)
+  const targetBitrate = Number.isFinite(videoBitsPerSecond) && (videoBitsPerSecond as number) > 0
+    ? (videoBitsPerSecond as number)
+    : Math.min(40_000_000, Math.max(16_000_000, Math.round((width * height / (1920 * 1080)) * 20_000_000)));
   if (![durationSeconds, fps, width, height].every(value => Number.isFinite(value) && value > 0)
     || !Number.isFinite(rotationRounds) || !Number.isFinite(tiltDeg)) {
     throw new Error('Invalid video recording options');
@@ -105,13 +110,27 @@ export async function renderPanoramaToVideoBlob(
         try {
           texture.mapping = THREE.EquirectangularReflectionMapping;
           texture.colorSpace = THREE.SRGBColorSpace;
-          texture.minFilter = texture.magFilter = THREE.LinearFilter;
-          geometry = new THREE.SphereGeometry(500, 64, 48);
+          texture.generateMipmaps = true;
+          texture.minFilter = THREE.LinearMipmapLinearFilter;
+          texture.magFilter = THREE.LinearFilter;
+          const maxAnisotropy = renderer?.capabilities?.getMaxAnisotropy?.();
+          if (typeof maxAnisotropy === 'number' && maxAnisotropy > 1) {
+            texture.anisotropy = Math.min(16, maxAnisotropy);
+          }
+          texture.needsUpdate = true;
+          geometry = new THREE.SphereGeometry(500, 96, 64);
           geometry.scale(-1, 1, 1);
           material = new THREE.MeshBasicMaterial({ map: texture });
           scene.add(new THREE.Mesh(geometry, material));
-          const mimeType = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
-            .find(type => MediaRecorder.isTypeSupported(type));
+          const mimeType = [
+            'video/mp4;codecs=avc1.640032',
+            'video/mp4;codecs=avc1.640028',
+            'video/mp4;codecs=avc1',
+            'video/mp4',
+            'video/webm;codecs=vp9',
+            'video/webm;codecs=vp8',
+            'video/webm',
+          ].find(type => MediaRecorder.isTypeSupported(type));
           const compositeCanvas = watermark ? document.createElement('canvas') : null;
           let compositeCtx: CanvasRenderingContext2D | null = null;
           if (compositeCanvas) {
@@ -121,11 +140,29 @@ export async function renderPanoramaToVideoBlob(
           }
           const captureTarget = compositeCanvas && compositeCtx ? compositeCanvas : canvas;
           stream = captureTarget.captureStream(fps);
-          try {
-            recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8_000_000 });
-          } catch {
-            recorder = new MediaRecorder(stream);
+          // Render initial frame before starting MediaRecorder so keyframe #0 is not black
+          camera.rotation.set(0, 0, 0, 'YXZ');
+          renderer!.render(scene, camera);
+          if (compositeCtx && watermark) {
+            compositeCtx.drawImage(canvas, 0, 0, width, height);
+            drawCornerWatermark(compositeCtx, width, height, watermark);
           }
+          const recorderConfigs: MediaRecorderOptions[] = [
+            ...(mimeType ? [{ mimeType, videoBitsPerSecond: targetBitrate }] : []),
+            { videoBitsPerSecond: targetBitrate },
+            ...(mimeType ? [{ mimeType }] : []),
+            {},
+          ];
+          let lastRecorderError: unknown;
+          for (const cfg of recorderConfigs) {
+            try {
+              recorder = Object.keys(cfg).length > 0 ? new MediaRecorder(stream, cfg) : new MediaRecorder(stream);
+              break;
+            } catch (err) {
+              lastRecorderError = err;
+            }
+          }
+          if (!recorder) throw lastRecorderError ?? new Error('MediaRecorder initialization failed');
           const recordedChunks: Blob[] = [];
           recorder.ondataavailable = event => {
             if (event.data?.size > 0) recordedChunks.push(event.data);
