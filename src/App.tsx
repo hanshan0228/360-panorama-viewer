@@ -46,7 +46,7 @@ import {
   DEFAULT_BILLING_CONFIG,
 } from './utils/adminStorage';
 import samplePanoramaUrl from './assets/coastal-cover.webp';
-import { fetchServerUser, fetchPublicModelsConfig, fetchPublicBillingConfig, paypalRequest, waffoRequest, type WaffoConfig } from './utils/commercialApi';
+import { fetchServerUser, fetchPublicModelsConfig, fetchPublicBillingConfig, fetchHomepagePanoramaMeta, paypalRequest, waffoRequest, type WaffoConfig } from './utils/commercialApi';
 
 const AdminTab = lazy(() => import('./components/AdminTab').then(module => ({ default: module.AdminTab })));
 const EmbedViewer = lazy(() => import('./components/commercial/EmbedViewer').then(module => ({ default: module.EmbedViewer })));
@@ -155,10 +155,35 @@ export function App() {
 
   // Active user and modal states
   const [currentUser, setCurrentUser] = useState(() => getCurrentUser());
+  const [homepageCoverUrl, setHomepageCoverUrl] = useState<string>(samplePanoramaUrl);
   const [currentPanoramaUrl, setCurrentPanoramaUrl] = useState<string>(() => {
     const panoFromQuery = new URLSearchParams(window.location.search).get('pano');
     return panoFromQuery && (panoFromQuery.startsWith('http://') || panoFromQuery.startsWith('https://')) ? panoFromQuery : samplePanoramaUrl;
   });
+
+  useEffect(() => {
+    let active = true;
+    const applyCoverUrl = (nextUrl: string) => {
+      setHomepageCoverUrl(nextUrl);
+      setCurrentPanoramaUrl((prev) => {
+        const isDefault = prev === samplePanoramaUrl || prev.startsWith('/api/site/homepage-panorama');
+        return isDefault ? nextUrl : prev;
+      });
+    };
+    fetchHomepagePanoramaMeta().then((meta) => {
+      if (!active || !meta) return;
+      if (meta.hasCustom && meta.url) applyCoverUrl(meta.url);
+    });
+    const onHomepageUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<{ url?: string | null }>).detail;
+      applyCoverUrl(detail?.url || samplePanoramaUrl);
+    };
+    window.addEventListener('panorama-homepage-updated', onHomepageUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener('panorama-homepage-updated', onHomepageUpdated);
+    };
+  }, []);
   const panoramaOwner = useRef<string | null>(null);
   const [viewerSession, setViewerSession] = useState(0);
   const [billingConfig, setBillingConfig] = useState(getStoredBillingConfig);
@@ -1507,6 +1532,7 @@ export function App() {
               if (user.id === getCurrentUser().id) updateCurrentUser(user);
             }}
             currentPanoramaUrl={currentPanoramaUrl}
+            homepageCoverUrl={homepageCoverUrl}
             onPanoramaChange={(url, owner) => {
               if (owner !== undefined) panoramaOwner.current = owner;
               setCurrentPanoramaUrl(url);

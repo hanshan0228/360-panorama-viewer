@@ -38,7 +38,12 @@ import {
   Mail,
   ExternalLink,
   Gift,
+  Image as ImageIcon,
+  Upload,
+  RotateCcw,
 } from 'lucide-react';
+import { HeroPanorama } from './HeroPanorama';
+import coastalCover from '../assets/coastal-cover.webp';
 import type {
   ModelEndpointConfig,
   ModelRoutingConfig,
@@ -106,6 +111,10 @@ import {
   adminRevokeShareServer,
   type AdminUserDetail,
   type AdminWorksOverview,
+  fetchHomepagePanoramaMeta,
+  adminUploadHomepagePanorama,
+  adminResetHomepagePanorama,
+  type HomepagePanoramaMeta,
 } from '../utils/commercialApi';
 
 export function AdminTab() {
@@ -118,8 +127,124 @@ export function AdminTab() {
 
   // Active sub navigation
   const [activeSubSection, setActiveSubSection] = useState<
-    'models' | 'users' | 'activity' | 'subscriptions' | 'payments' | 'billing' | 'growth' | 'security'
+    'models' | 'users' | 'activity' | 'subscriptions' | 'payments' | 'billing' | 'growth' | 'homepage' | 'security'
   >('models');
+
+  // Homepage 360° Panorama state
+  const [homepageMeta, setHomepageMeta] = useState<HomepagePanoramaMeta | null>(null);
+  const [homepageLoading, setHomepageLoading] = useState(false);
+  const [homepageSaving, setHomepageSaving] = useState(false);
+  const [homepageResetting, setHomepageResetting] = useState(false);
+  const [homepagePending, setHomepagePending] = useState<{
+    dataUrl: string;
+    width: number;
+    height: number;
+    sizeBytes: number;
+    is2to1: boolean;
+  } | null>(null);
+  const [homepageMsg, setHomepageMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated || activeSubSection !== 'homepage') return;
+    let active = true;
+    setHomepageLoading(true);
+    fetchHomepagePanoramaMeta()
+      .then((meta) => {
+        if (active) setHomepageMeta(meta);
+      })
+      .finally(() => {
+        if (active) setHomepageLoading(false);
+      });
+    return () => { active = false; };
+  }, [isAuthenticated, activeSubSection]);
+
+  const handleSelectHomepageFile = (file: File) => {
+    setHomepageMsg(null);
+    if (!file.type.startsWith('image/')) {
+      setHomepageMsg({ type: 'error', text: '请选择 JPG、PNG 或 WebP 格式的全景图片。' });
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const origW = img.naturalWidth || img.width;
+        const origH = img.naturalHeight || img.height;
+        const maxW = 4096;
+        const maxH = 2048;
+        const scale = Math.min(1, maxW / origW, maxH / origH);
+        const targetW = Math.max(2, Math.round(origW * scale));
+        const targetH = Math.max(1, Math.round(origH * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas unavailable');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        let dataUrl = canvas.toDataURL('image/webp', 0.9);
+        if (!dataUrl.startsWith('data:image/webp')) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+        }
+        const b64 = dataUrl.split(',')[1] || '';
+        const sizeBytes = Math.floor((b64.length * 3) / 4);
+        const is2to1 = Math.abs(targetW / targetH - 2) < 0.12;
+        setHomepagePending({ dataUrl, width: targetW, height: targetH, sizeBytes, is2to1 });
+      } catch {
+        setHomepageMsg({ type: 'error', text: '图片读取失败，请更换有效图片重试。' });
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      setHomepageMsg({ type: 'error', text: '无法解码该图片，请上传标准 JPG / PNG / WebP。' });
+    };
+    img.src = objectUrl;
+  };
+
+  const handleSaveHomepagePanorama = async () => {
+    if (!homepagePending || homepageSaving) return;
+    setHomepageSaving(true);
+    setHomepageMsg(null);
+    try {
+      const res = await adminUploadHomepagePanorama(
+        homepagePending.dataUrl,
+        homepagePending.width,
+        homepagePending.height
+      );
+      if (!res.success || !res.meta) {
+        setHomepageMsg({ type: 'error', text: `保存失败：${res.error || '请确认已登录服务端管理员账号'}` });
+        return;
+      }
+      setHomepageMeta(res.meta);
+      setHomepagePending(null);
+      window.dispatchEvent(new CustomEvent('panorama-homepage-updated', { detail: { url: res.meta.url } }));
+      setHomepageMsg({ type: 'success', text: '首页全景图已更新并立即生效！' });
+    } finally {
+      setHomepageSaving(false);
+    }
+  };
+
+  const handleResetHomepagePanorama = async () => {
+    if (homepageResetting) return;
+    setHomepageResetting(true);
+    setHomepageMsg(null);
+    try {
+      const res = await adminResetHomepagePanorama();
+      if (!res.success) {
+        setHomepageMsg({ type: 'error', text: `恢复失败：${res.error || '请确认已登录服务端管理员账号'}` });
+        return;
+      }
+      setHomepageMeta({ hasCustom: false, updatedAt: null, url: null });
+      setHomepagePending(null);
+      window.dispatchEvent(new CustomEvent('panorama-homepage-updated', { detail: { url: null } }));
+      setHomepageMsg({ type: 'success', text: '已恢复为内置默认首页全景图。' });
+    } finally {
+      setHomepageResetting(false);
+    }
+  };
 
   // Current session user
   const [currentSessionUser, setCurrentSessionUser] = useState<ManagedUser>(() => getCurrentUser());
@@ -1270,6 +1395,19 @@ export function AdminTab() {
             >
               <Gift className="w-3.5 h-3.5" />
               <span>裂变增长</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveSubSection('homepage')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                activeSubSection === 'homepage'
+                  ? 'bg-gradient-to-r from-cyan-400 to-teal-500 text-slate-950 shadow-md shadow-cyan-500/30'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              <span>首页全景</span>
             </button>
 
             <button
@@ -3470,6 +3608,160 @@ export function AdminTab() {
           </div>
         </div>
       )}
+
+      {/* ================= SECTION 5.5: Homepage 360° Panorama Manager ================= */}
+      {activeSubSection === 'homepage' && (() => {
+        const previewUrl = homepagePending?.dataUrl || (homepageMeta?.hasCustom && homepageMeta.url ? homepageMeta.url : coastalCover);
+        const isShowingPending = Boolean(homepagePending);
+        return (
+          <div className="max-w-4xl mx-auto space-y-6 text-xs">
+            <div className="bg-slate-900/60 backdrop-blur-xl border border-slate-800 p-6 rounded-2xl shadow-xl space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="p-2 bg-cyan-500/20 text-cyan-300 rounded-lg">
+                    <ImageIcon className="w-4 h-4" />
+                  </span>
+                  <div>
+                    <h3 className="font-bold text-white text-sm">网站首页 360° 全景图替换</h3>
+                    <p className="text-slate-400 text-[11px]">
+                      上传新的 2:1 等距柱状全景图，保存后将直接替换网站首页首屏 360° 交互背景（自动压缩为高质量 WebP 以保障首屏加载速度）
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                    homepageMeta?.hasCustom
+                      ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                      : 'bg-slate-800 border-slate-700 text-slate-300'
+                  }`}>
+                    {homepageLoading ? '加载状态中…' : homepageMeta?.hasCustom ? '当前使用：自定义全景图' : '当前使用：内置默认图'}
+                  </span>
+                  {homepageMeta?.hasCustom && (
+                    <button
+                      type="button"
+                      disabled={homepageResetting}
+                      onClick={handleResetHomepagePanorama}
+                      className="px-3 py-1.5 bg-slate-800 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-500/40 text-slate-300 hover:text-rose-300 rounded-xl font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>{homepageResetting ? '恢复中…' : '恢复内置默认图'}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {homepageMsg && (
+                <div className={`px-4 py-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+                  homepageMsg.type === 'success'
+                    ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                    : 'bg-rose-500/15 border-rose-500/35 text-rose-300'
+                }`}>
+                  {homepageMsg.type === 'success' ? <Check className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+                  <span>{homepageMsg.text}</span>
+                </div>
+              )}
+
+              {/* Live 360° Preview */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-[11px] text-slate-400">
+                  <span className="font-semibold text-slate-200">
+                    {isShowingPending ? '待保存新图 · 360° 交互预览（拖动查看效果）' : '当前线上首页 · 360° 交互预览'}
+                  </span>
+                  {isShowingPending && homepagePending ? (
+                    <span className="font-mono text-cyan-300">
+                      {homepagePending.width} × {homepagePending.height}px · {(homepagePending.sizeBytes / 1024).toFixed(0)} KB
+                    </span>
+                  ) : homepageMeta?.hasCustom ? (
+                    <span className="font-mono text-slate-400">
+                      {homepageMeta.width ? `${homepageMeta.width} × ${homepageMeta.height}px · ` : ''}
+                      {homepageMeta.size ? `${(homepageMeta.size / 1024).toFixed(0)} KB · ` : ''}
+                      {homepageMeta.updatedAt ? new Date(homepageMeta.updatedAt).toLocaleString() : ''}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="relative h-64 sm:h-72 w-full rounded-2xl overflow-hidden border border-cyan-500/30 bg-[#020712]">
+                  <img src={previewUrl} alt="" className="w-full h-full object-cover opacity-30" />
+                  <HeroPanorama key={previewUrl} textureUrl={previewUrl} className="absolute inset-0" />
+                </div>
+              </div>
+
+              {/* Upload Dropzone */}
+              <div
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) handleSelectHomepageFile(file);
+                }}
+                className="border-2 border-dashed border-cyan-500/30 hover:border-cyan-400/70 rounded-2xl p-6 text-center bg-slate-950/50 transition-colors"
+              >
+                <label className="cursor-pointer flex flex-col items-center gap-2.5">
+                  <div className="p-3 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                    <Upload className="w-5 h-5" />
+                  </div>
+                  <div className="text-sm font-bold text-white">
+                    拖拽新的 2:1 全景图到这里，或 <span className="text-cyan-400 underline">点击选择文件</span>
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    推荐 4096×2048 或 2048×1024（标准 2:1 等距柱状 JPG / PNG / WebP），前端将自动转 WebP 保障首屏秒开
+                  </p>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleSelectHomepageFile(file);
+                      e.target.value = '';
+                    }}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {/* Pending Preview & Save Bar */}
+              {homepagePending && (
+                <div className="p-4 rounded-2xl bg-cyan-950/40 border border-cyan-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={homepagePending.dataUrl}
+                      alt="Pending homepage panorama"
+                      className="w-24 h-12 rounded-lg object-cover border border-cyan-500/30 shrink-0"
+                    />
+                    <div className="space-y-0.5">
+                      <div className="font-bold text-white">
+                        已就绪：{homepagePending.width} × {homepagePending.height}px（{(homepagePending.sizeBytes / 1024).toFixed(0)} KB）
+                      </div>
+                      {!homepagePending.is2to1 && (
+                        <div className="text-amber-300 text-[11px]">
+                          注意：当前图片比例不是标准 2:1，球面映射可能会有轻微拉伸。
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setHomepagePending(null)}
+                      className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl font-semibold cursor-pointer"
+                    >
+                      取消
+                    </button>
+                    <button
+                      type="button"
+                      disabled={homepageSaving}
+                      onClick={handleSaveHomepagePanorama}
+                      className="px-4 py-2 bg-gradient-to-r from-cyan-400 to-teal-400 hover:from-cyan-300 hover:to-teal-300 text-slate-950 rounded-xl font-extrabold flex items-center gap-1.5 shadow-md cursor-pointer disabled:opacity-60"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{homepageSaving ? '正在上传并生效…' : '保存并替换首页全景图'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ================= SECTION 6: Security & Admin Password Management ================= */}
       {activeSubSection === 'security' && (

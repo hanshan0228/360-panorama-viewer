@@ -122,6 +122,7 @@ interface GeneratorTabProps {
   billingConfig?: SystemBillingConfig;
   onUserChange?: (user: ManagedUser) => void;
   currentPanoramaUrl: string;
+  homepageCoverUrl?: string;
   onPanoramaChange: (url: string, owner?: string | null) => void;
   getPanoramaOwner: () => string | null;
   onNavigateTab?: (tab: ActiveTab) => void;
@@ -225,6 +226,7 @@ export function GeneratorTab({
   billingConfig = DEFAULT_BILLING_CONFIG,
   onUserChange = () => {},
   currentPanoramaUrl,
+  homepageCoverUrl,
   onPanoramaChange: onParentPanoramaChange,
   getPanoramaOwner,
   onNavigateTab = () => {},
@@ -287,8 +289,12 @@ export function GeneratorTab({
     });
   };
 
+  const activeCoverUrl = homepageCoverUrl || coastalCover;
+  const isDefaultCoverUrl = (url?: string | null) =>
+    !url || url === coastalCover || url === activeCoverUrl || url.startsWith('/api/site/homepage-panorama');
+
   useEffect(() => {
-    if (!currentPanoramaUrl || currentPanoramaUrl === coastalCover) return;
+    if (isDefaultCoverUrl(currentPanoramaUrl)) return;
     setSessionHistory((prev) => {
       if (prev.some((item) => item.localUrl === currentPanoramaUrl)) return prev;
       const entry = {
@@ -1427,7 +1433,7 @@ export function GeneratorTab({
     }
   };
 
-  const isBundledPreview = currentPanoramaUrl === coastalCover || originalRawUrl === coastalCover;
+  const isBundledPreview = isDefaultCoverUrl(currentPanoramaUrl) || isDefaultCoverUrl(originalRawUrl);
 
   return (
     <div className={`studio-generator space-y-12 ${isViewerHomepage ? 'studio-home' : 'studio-creator'}`}>
@@ -1435,8 +1441,8 @@ export function GeneratorTab({
           HERO BANNER & VALUE PROP
       ========================================================================= */}
       <section className="studio-hero" aria-labelledby="studio-hero-title">
-        <img className="studio-hero-image" src={coastalCover} alt="" width={2560} height={1280} fetchPriority="high" />
-        <HeroPanorama textureUrl={coastalCover} />
+        <img className="studio-hero-image" src={activeCoverUrl} alt="" width={2560} height={1280} fetchPriority="high" />
+        <HeroPanorama key={activeCoverUrl} textureUrl={activeCoverUrl} />
         <div className="studio-hero-content">
           <span className="studio-coordinate">{t("AI 360° PANORAMA GENERATOR · FREE WEBGL VIEWER")}</span>
           <h1 id="studio-hero-title">{imageMakerMode ? <>{t("360° Image Maker")}<br /><em>{t("Generator.")}</em></> : isViewerHomepage ? <>{t("AI 360° Panorama")}<br /><em>{t("Generator & Viewer.")}</em></> : <>{t("AI 360° Panorama")}<br /><em>{t("Generator.")}</em></>}</h1>
@@ -2168,7 +2174,7 @@ export function GeneratorTab({
               {(activeQualityReview.creditsRefunded ?? 0) > 0 ? ` · ${t('Credits returned')}` : ''}
             </div>}
 
-            {isBundledPreview && (isPreviewActive || currentPanoramaUrl !== coastalCover) && <div className="studio-demo-notice px-5 py-3 text-xs text-cyan-200">
+            {isBundledPreview && (isPreviewActive || !isDefaultCoverUrl(currentPanoramaUrl)) && <div className="studio-demo-notice px-5 py-3 text-xs text-cyan-200">
               <p>{t('Demo panorama — not generated from your prompt')}</p>
               <button type="button" className="mt-2 min-h-11 underline" onClick={() => onNavigateTab('showcase')}>{t('Browse public panoramas')}</button>
             </div>}
@@ -2200,7 +2206,7 @@ export function GeneratorTab({
               }}
               className="studio-preview-stage h-[490px] w-full relative bg-[#020712]"
             >
-              {isPreviewActive || currentPanoramaUrl !== coastalCover ? (
+              {isPreviewActive || !isDefaultCoverUrl(currentPanoramaUrl) ? (
                 viewMode === '2d' ? (
                   <div className="relative w-full h-full flex items-center justify-center bg-[#020712] p-3">
                     <img
@@ -2340,7 +2346,7 @@ export function GeneratorTab({
               <button type="button" onClick={handleDownloadPng} className="ml-3 mt-2 underline">{t('Download current version')}</button>
             </div>
           )}
-          {currentPanoramaUrl && currentPanoramaUrl !== coastalCover && !hasPaidExportAccess && (
+          {!isDefaultCoverUrl(currentPanoramaUrl) && !hasPaidExportAccess && (
             <div className="rounded-2xl border border-amber-400/35 bg-gradient-to-r from-amber-950/35 via-cyan-950/35 to-slate-900/80 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <p className="text-xs text-amber-100 leading-relaxed">
                 {t("Unlock 4K ultra-HD, .HDR lighting, VR JPG & Game-Ready ZIP exports")}
@@ -2360,7 +2366,7 @@ export function GeneratorTab({
             </div>
           )}
           <div className="studio-export-actions grid grid-cols-2 gap-3">
-            {currentPanoramaUrl && currentPanoramaUrl !== coastalCover && (
+            {!isDefaultCoverUrl(currentPanoramaUrl) && (
               <button
                 type="button"
                 disabled={isGenerating}
@@ -2618,7 +2624,7 @@ export function GeneratorTab({
       <UpgradePrompt
         isOpen={isUpgradeOpen}
         onClose={() => { setIsUpgradeOpen(false); setUpgradeFeature(null); }}
-        resultUrl={currentPanoramaUrl && currentPanoramaUrl !== coastalCover ? currentPanoramaUrl : null}
+        resultUrl={!isDefaultCoverUrl(currentPanoramaUrl) ? currentPanoramaUrl : null}
         costPer2K={billingConfig.creditCostPer2K}
         proPriceCents={Math.round(billingConfig.proMonthlyPriceUsd * 100)}
         proCredits={billingConfig.proMonthlyCredits}

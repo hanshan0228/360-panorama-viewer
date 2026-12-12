@@ -239,6 +239,49 @@ export function createCommercialServer(options = {}) {
         return res.end(Buffer.from(await response.arrayBuffer()));
       }
 
+      // Public: Custom Homepage 360° Panorama
+      const hpMetaFile = path.join(path.dirname(file), 'homepage-panorama.meta.json');
+      const hpBinFile = path.join(path.dirname(file), 'homepage-panorama.bin');
+      if (pathname === '/api/site/homepage-panorama/meta' && req.method === 'GET') {
+        if (!fs.existsSync(hpMetaFile) || !fs.existsSync(hpBinFile)) {
+          return sendJson(res, 200, { success: true, hasCustom: false, updatedAt: null, url: null });
+        }
+        try {
+          const meta = JSON.parse(fs.readFileSync(hpMetaFile, 'utf8'));
+          const updatedAt = meta.updatedAt || null;
+          return sendJson(res, 200, {
+            success: true,
+            hasCustom: true,
+            updatedAt,
+            url: updatedAt ? `/api/site/homepage-panorama?v=${encodeURIComponent(updatedAt)}` : '/api/site/homepage-panorama',
+            mimeType: meta.mimeType || 'image/webp',
+            size: meta.size || 0,
+            width: meta.width || 0,
+            height: meta.height || 0,
+          });
+        } catch {
+          return sendJson(res, 200, { success: true, hasCustom: false, updatedAt: null, url: null });
+        }
+      }
+      if (pathname === '/api/site/homepage-panorama' && req.method === 'GET') {
+        if (!fs.existsSync(hpMetaFile) || !fs.existsSync(hpBinFile)) {
+          res.writeHead(404);
+          return res.end('Not found');
+        }
+        let mimeType = 'image/webp';
+        try {
+          const meta = JSON.parse(fs.readFileSync(hpMetaFile, 'utf8'));
+          if (meta.mimeType && /^image\/(webp|jpeg|png)$/.test(meta.mimeType)) mimeType = meta.mimeType;
+        } catch {}
+        const buf = fs.readFileSync(hpBinFile);
+        res.writeHead(200, {
+          'Content-Type': mimeType,
+          'Cache-Control': 'public, max-age=300, stale-while-revalidate=600',
+          'Access-Control-Allow-Origin': '*',
+        });
+        return res.end(buf);
+      }
+
       // User Authentication and Identity Management with Password support
       if (pathname === '/api/user/auth' && req.method === 'POST') {
         const authIp = req.socket.remoteAddress || 'unknown';
@@ -841,6 +884,37 @@ export function createCommercialServer(options = {}) {
           store.users.unshift(newUsr);
           persist(store, file);
           return sendJson(res, 200, { success: true, user: stripUserSecrets(newUsr), initialPassword: initialPwd });
+        }
+        // Admin: Upload or Reset custom Homepage 360° Panorama
+        if (pathname === '/api/admin/homepage-panorama' && req.method === 'POST') {
+          const body = JSON.parse((await readRawBody(req, 22 * 1024 * 1024)).toString());
+          const dataUrl = typeof body?.dataUrl === 'string' ? body.dataUrl.trim() : '';
+          const match = dataUrl.match(/^data:(image\/(?:webp|jpeg|png));base64,([A-Za-z0-9+/=]+)$/);
+          if (!match) return sendJson(res, 400, { success: false, error: 'Invalid image format. Upload a PNG, JPEG, or WebP image.' });
+          const mimeType = match[1];
+          const buf = Buffer.from(match[2], 'base64');
+          if (buf.byteLength > 15 * 1024 * 1024) return sendJson(res, 413, { success: false, error: 'Image is too large (max 15 MB).' });
+          const updatedAt = new Date().toISOString();
+          const meta = {
+            updatedAt,
+            mimeType,
+            size: buf.byteLength,
+            width: Number.isFinite(body.width) ? Math.round(body.width) : 0,
+            height: Number.isFinite(body.height) ? Math.round(body.height) : 0,
+          };
+          fs.writeFileSync(hpBinFile, buf);
+          fs.writeFileSync(hpMetaFile, JSON.stringify(meta));
+          return sendJson(res, 200, {
+            success: true,
+            hasCustom: true,
+            ...meta,
+            url: `/api/site/homepage-panorama?v=${encodeURIComponent(updatedAt)}`,
+          });
+        }
+        if (pathname === '/api/admin/homepage-panorama' && req.method === 'DELETE') {
+          if (fs.existsSync(hpBinFile)) fs.unlinkSync(hpBinFile);
+          if (fs.existsSync(hpMetaFile)) fs.unlinkSync(hpMetaFile);
+          return sendJson(res, 200, { success: true, hasCustom: false, updatedAt: null, url: null });
         }
         // Admin Write: Persist Billing Configuration
         if (pathname === '/api/admin/billing' && req.method === 'POST') {

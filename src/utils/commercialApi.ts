@@ -772,6 +772,84 @@ export async function adminRevokeShareServer(
   }
 }
 
+export interface HomepagePanoramaMeta {
+  hasCustom: boolean;
+  updatedAt: string | null;
+  url: string | null;
+  mimeType?: string;
+  size?: number;
+  width?: number;
+  height?: number;
+}
+
+export async function fetchHomepagePanoramaMeta(): Promise<HomepagePanoramaMeta | null> {
+  try {
+    const res = await fetch('/api/site/homepage-panorama/meta', { signal: AbortSignal.timeout(5000) });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success) {
+        return {
+          hasCustom: Boolean(data.hasCustom),
+          updatedAt: data.updatedAt || null,
+          url: data.url || null,
+          mimeType: data.mimeType,
+          size: data.size,
+          width: data.width,
+          height: data.height,
+        };
+      }
+    }
+  } catch {
+    // Fallback to bundled cover
+  }
+  return null;
+}
+
+export async function adminUploadHomepagePanorama(
+  dataUrl: string,
+  width: number,
+  height: number
+): Promise<{ success: boolean; meta?: HomepagePanoramaMeta; error?: string }> {
+  try {
+    const res = await fetch('/api/admin/homepage-panorama', {
+      method: 'POST',
+      headers: getAdminHeaders(),
+      body: JSON.stringify({ dataUrl, width, height }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      return { success: false, error: data.error || `HTTP ${res.status}` };
+    }
+    return {
+      success: true,
+      meta: {
+        hasCustom: true,
+        updatedAt: data.updatedAt || null,
+        url: data.url || null,
+        mimeType: data.mimeType,
+        size: data.size,
+        width: data.width,
+        height: data.height,
+      },
+    };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : 'Network error' };
+  }
+}
+
+export async function adminResetHomepagePanorama(): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/admin/homepage-panorama', {
+      method: 'DELETE',
+      headers: getAdminHeaders(),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { success: res.ok && Boolean(data.success), error: data.error };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : 'Network error' };
+  }
+}
+
 /**
  * Publicly fetches active AI models and routing configuration from server
  */

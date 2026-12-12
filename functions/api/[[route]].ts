@@ -405,6 +405,60 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       await maintainDb(env.DB);
     }
 
+    if (pathname === '/api/site/homepage-panorama/meta' && request.method === 'GET') {
+      if (!env.PANORAMA_SHARES) {
+        return jsonResponse({ success: true, hasCustom: false, updatedAt: null, url: null });
+      }
+      const rawMeta = await env.PANORAMA_SHARES.get('site:homepage-panorama:meta', 'text');
+      if (!rawMeta) {
+        return jsonResponse({ success: true, hasCustom: false, updatedAt: null, url: null });
+      }
+      try {
+        const meta = JSON.parse(rawMeta) as { updatedAt?: string; mimeType?: string; size?: number; width?: number; height?: number };
+        const updatedAt = meta.updatedAt || null;
+        return new Response(JSON.stringify({
+          success: true,
+          hasCustom: true,
+          updatedAt,
+          url: updatedAt ? `/api/site/homepage-panorama?v=${encodeURIComponent(updatedAt)}` : '/api/site/homepage-panorama',
+          mimeType: meta.mimeType || 'image/webp',
+          size: meta.size || 0,
+          width: meta.width || 0,
+          height: meta.height || 0,
+        }), {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+          },
+        });
+      } catch {
+        return jsonResponse({ success: true, hasCustom: false, updatedAt: null, url: null });
+      }
+    }
+
+    if (pathname === '/api/site/homepage-panorama' && request.method === 'GET') {
+      if (!env.PANORAMA_SHARES) return new Response('Not found', { status: 404 });
+      const [rawMeta, imageBuffer] = await Promise.all([
+        env.PANORAMA_SHARES.get('site:homepage-panorama:meta', 'text'),
+        env.PANORAMA_SHARES.get('site:homepage-panorama:image', 'arrayBuffer'),
+      ]);
+      if (!rawMeta || !imageBuffer) return new Response('Not found', { status: 404 });
+      let mimeType = 'image/webp';
+      try {
+        const parsed = JSON.parse(rawMeta) as { mimeType?: string };
+        if (parsed.mimeType && /^image\/(webp|jpeg|png)$/.test(parsed.mimeType)) mimeType = parsed.mimeType;
+      } catch {}
+      return new Response(imageBuffer, {
+        status: 200,
+        headers: {
+          'Content-Type': mimeType,
+          'Cache-Control': 'public, max-age=300, stale-while-revalidate=600',
+          'Access-Control-Allow-Origin': '*',
+        },
+      });
+    }
+
     if (pathname === '/api/works' || pathname.startsWith('/api/works/')) {
       return handleWorksRequest({ request, db: env.DB, storage: env.PANORAMA_SHARES });
     }
@@ -1643,6 +1697,56 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           },
           initialPassword: initialPwd,
         });
+      }
+
+      // Admin: Upload or Reset custom Homepage 360° Panorama
+      if (pathname === '/api/admin/homepage-panorama' && request.method === 'POST') {
+        if (!env.PANORAMA_SHARES) {
+          return jsonResponse({ success: false, error: 'KV storage (PANORAMA_SHARES) is not bound' }, 503);
+        }
+        const body = (await request.json().catch(() => ({}))) as { dataUrl?: string; width?: number; height?: number };
+        const dataUrl = typeof body.dataUrl === 'string' ? body.dataUrl.trim() : '';
+        const match = dataUrl.match(/^data:(image\/(?:webp|jpeg|png));base64,([A-Za-z0-9+/=]+)$/);
+        if (!match) {
+          return jsonResponse({ success: false, error: 'Invalid image format. Upload a PNG, JPEG, or WebP image.' }, 400);
+        }
+        const mimeType = match[1];
+        const base64 = match[2];
+        const estimatedBytes = Math.floor((base64.length * 3) / 4);
+        if (estimatedBytes > 15 * 1024 * 1024) {
+          return jsonResponse({ success: false, error: 'Image is too large (max 15 MB).' }, 413);
+        }
+        const binaryStr = atob(base64);
+        const bytes = new Uint8Array(binaryStr.length);
+        for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
+        const updatedAt = new Date().toISOString();
+        const meta = {
+          updatedAt,
+          mimeType,
+          size: bytes.byteLength,
+          width: Number.isFinite(body.width) ? Math.round(body.width as number) : 0,
+          height: Number.isFinite(body.height) ? Math.round(body.height as number) : 0,
+        };
+        await Promise.all([
+          env.PANORAMA_SHARES.put('site:homepage-panorama:image', bytes.buffer),
+          env.PANORAMA_SHARES.put('site:homepage-panorama:meta', JSON.stringify(meta)),
+        ]);
+        return jsonResponse({
+          success: true,
+          hasCustom: true,
+          ...meta,
+          url: `/api/site/homepage-panorama?v=${encodeURIComponent(updatedAt)}`,
+        });
+      }
+
+      if (pathname === '/api/admin/homepage-panorama' && request.method === 'DELETE') {
+        if (env.PANORAMA_SHARES) {
+          await Promise.all([
+            env.PANORAMA_SHARES.delete('site:homepage-panorama:image'),
+            env.PANORAMA_SHARES.delete('site:homepage-panorama:meta'),
+          ]);
+        }
+        return jsonResponse({ success: true, hasCustom: false, updatedAt: null, url: null });
       }
 
       // D1 Write: Persist Billing Configuration
