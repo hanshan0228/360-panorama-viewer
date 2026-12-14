@@ -395,7 +395,9 @@ export const toolMessages: TranslationMessages = {
     "Game-Ready ZIP pack downloaded!": "游戏素材 ZIP 包已下载！",
     "ZIP export failed: could not package the current panorama.": "ZIP 导出失败：无法打包当前全景图。",
     "Create a free account to unlock .HDR, Depth Map, and Game Pack (ZIP) exports — plus receive free starter AI credits.": "免费注册账号即可解锁 .HDR、深度图与游戏素材包 (ZIP) 导出，并附赠 AI 体验积分。",
-    "Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP": "免费登录后即可使用 — 解锁 .HDR、深度图与游戏素材包 ZIP"
+    "Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP": "免费登录后即可使用 — 解锁 .HDR、深度图与游戏素材包 ZIP",
+    "Pro or $4.99 Trial Pack required — unlock Game Pack ZIP": "需购买 $4.99 积分包或 Pro 订阅 — 解锁完整游戏素材包 ZIP",
+    "Unlock Game Pack (ZIP) with the $4.99 Trial Pack (25 credits, never expires) or Pro plan.": "购买 $4.99 体验包（25 积分，永不过期）或 Pro 方案即可解锁完整游戏素材包（ZIP）。",
   },
   "es": {
     "New accounts get free starter credits after email verification — no subscription required.": "Las cuentas nuevas reciben créditos iniciales gratis tras verificar su correo, sin suscripción.",
@@ -790,7 +792,9 @@ export const toolMessages: TranslationMessages = {
     "Game-Ready ZIP pack downloaded!": "¡Pack ZIP descargado!",
     "ZIP export failed: could not package the current panorama.": "Error al empaquetar el archivo ZIP.",
     "Create a free account to unlock .HDR, Depth Map, and Game Pack (ZIP) exports — plus receive free starter AI credits.": "Crea una cuenta gratis para desbloquear .HDR, Mapa de profundidad y Pack 3D (ZIP), además de créditos iniciales de IA.",
-    "Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP": "Registro gratuito requerido — desbloquea .HDR, Mapa de profundidad y Pack ZIP"
+    "Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP": "Registro gratuito requerido — desbloquea .HDR, Mapa de profundidad y Pack ZIP",
+    "Pro or $4.99 Trial Pack required — unlock Game Pack ZIP": "Requiere Pro o Pack de prueba ($4.99) — desbloquea Game Pack ZIP",
+    "Unlock Game Pack (ZIP) with the $4.99 Trial Pack (25 credits, never expires) or Pro plan.": "Desbloquea el Game Pack (ZIP) con el Pack de prueba de $4.99 (25 créditos sin caducidad) o el plan Pro.",
   },
   "de": {
     "New accounts get free starter credits after email verification — no subscription required.": "Neue Konten erhalten nach der E-Mail-Bestätigung kostenlose Start-Credits – ganz ohne Abo.",
@@ -1185,7 +1189,9 @@ export const toolMessages: TranslationMessages = {
     "Game-Ready ZIP pack downloaded!": "Game-Ready-ZIP heruntergeladen!",
     "ZIP export failed: could not package the current panorama.": "ZIP-Export fehlgeschlagen.",
     "Create a free account to unlock .HDR, Depth Map, and Game Pack (ZIP) exports — plus receive free starter AI credits.": "Erstelle ein kostenloses Konto, um .HDR-, Tiefenkarten- und Game-Pack-ZIP-Exporte freizuschalten – inklusive kostenloser KI-Startguthaben.",
-    "Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP": "Kostenlose Anmeldung erforderlich – .HDR, Tiefenkarte & Game-Pack-ZIP freischalten"
+    "Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP": "Kostenlose Anmeldung erforderlich – .HDR, Tiefenkarte & Game-Pack-ZIP freischalten",
+    "Pro or $4.99 Trial Pack required — unlock Game Pack ZIP": "Pro oder $4.99-Testpaket erforderlich – Game-Pack-ZIP freischalten",
+    "Unlock Game Pack (ZIP) with the $4.99 Trial Pack (25 credits, never expires) or Pro plan.": "Schalte das Game Pack (ZIP) mit dem $4.99-Testpaket (25 Credits, unbegrenzt gültig) oder dem Pro-Plan frei.",
   },
   "ja": {
     "New accounts get free starter credits after email verification — no subscription required.": "新規アカウントはメール認証後に無料お試しクレジットを受け取れます（定期購入不要）。",
@@ -1580,6 +1586,8 @@ export const toolMessages: TranslationMessages = {
     "Game-Ready ZIP pack downloaded!": "ゲーム素材 ZIP パックをダウンロードしました！",
     "ZIP export failed: could not package the current panorama.": "ZIP パックの書き出しに失敗しました。",
     "Create a free account to unlock .HDR, Depth Map, and Game Pack (ZIP) exports — plus receive free starter AI credits.": "無料アカウント登録で .HDR・深度マップ・ゲーム素材パック (ZIP) の書き出しを解放（無料 AI 体験クレジット付き）。",
-    "Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP": "無料登録で利用可能 — .HDR・深度マップ・ゲーム素材パック ZIP を解放"
+    "Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP": "無料登録で利用可能 — .HDR・深度マップ・ゲーム素材パック ZIP を解放",
+    "Pro or $4.99 Trial Pack required — unlock Game Pack ZIP": "$4.99 お試しパックまたは Pro プランでゲーム素材パック ZIP を解放",
+    "Unlock Game Pack (ZIP) with the $4.99 Trial Pack (25 credits, never expires) or Pro plan.": "$4.99 お試しパック（25クレジット・無期限）または Pro プランでゲーム素材パック（ZIP）を解放できます。",
   }
 };

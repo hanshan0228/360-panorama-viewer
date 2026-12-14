@@ -39,7 +39,12 @@ export function PhotoToVideoModal({
   const [tilt, setTilt] = useState<boolean>(true);
   const [isRecording, setIsRecording] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
-  const [isSignedIn, setIsSignedIn] = useState<boolean>(() => !getCurrentUser().id.startsWith('usr_guest'));
+  const checkPaidAccess = () => {
+    if (hasPaidAccess) return true;
+    const u = getCurrentUser();
+    return !u.id.startsWith('usr_guest') && (u.plan !== 'free' || Number(u.creditsTotal || 0) >= 25);
+  };
+  const [canExport4k, setCanExport4k] = useState<boolean>(checkPaidAccess);
   const [videoResult, setVideoResult] = useState<{ source: string; aspectRatio: string; resolution: string; fps: number; duration: number; tilt: boolean; url: string; type: string } | null>(null);
   const videoDownloadUrl = videoResult?.source === currentPanoramaUrl && videoResult.aspectRatio === aspectRatio &&
     videoResult.resolution === resolution && videoResult.fps === fps && videoResult.duration === duration && videoResult.tilt === tilt ? videoResult.url : null;
@@ -47,31 +52,33 @@ export function PhotoToVideoModal({
   const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    const syncAuth = () => setIsSignedIn(!getCurrentUser().id.startsWith('usr_guest'));
+    const syncAuth = () => setCanExport4k(checkPaidAccess());
     syncAuth();
     window.addEventListener('panorama-session-changed', syncAuth);
     window.addEventListener('panorama-user-refresh', syncAuth);
+    window.addEventListener('panorama-payment-updated', syncAuth);
     window.addEventListener('storage', syncAuth);
     return () => {
       window.removeEventListener('panorama-session-changed', syncAuth);
       window.removeEventListener('panorama-user-refresh', syncAuth);
+      window.removeEventListener('panorama-payment-updated', syncAuth);
       window.removeEventListener('storage', syncAuth);
     };
-  }, [isOpen]);
+  }, [isOpen, hasPaidAccess]);
 
-  const promptFreeSignupFor4k = () => {
-    window.dispatchEvent(new CustomEvent('panorama-open-auth', {
+  const promptUpgradeFor4k = () => {
+    window.dispatchEvent(new CustomEvent('panorama-open-pack-checkout', {
       detail: {
-        mode: 'register',
-        notice: t('Create a free account to unlock 4K Ultra HD video export — plus receive free starter AI credits.'),
+        packId: 'pack-25',
+        notice: t('Unlock 4K Ultra HD 60fps video export with the $4.99 Trial Pack (25 credits, never expires) or Pro plan.'),
       },
     }));
-    track('auth_gate_triggered', { feature: 'video_4k', source: 'video_modal' });
+    track('upgrade_prompt_viewed', { trigger: 'video_4k', source: 'video_modal' });
   };
 
   const handleSelect4k = () => {
-    if (getCurrentUser().id.startsWith('usr_guest')) {
-      promptFreeSignupFor4k();
+    if (!checkPaidAccess()) {
+      promptUpgradeFor4k();
       return;
     }
     setResolution('4k');
@@ -94,8 +101,8 @@ export function PhotoToVideoModal({
 
   const handleStartRender = async () => {
     if (isRecording) return;
-    if (resolution === '4k' && getCurrentUser().id.startsWith('usr_guest')) {
-      promptFreeSignupFor4k();
+    if (resolution === '4k' && !checkPaidAccess()) {
+      promptUpgradeFor4k();
       return;
     }
     const renderVersion = renderVersionRef.current;
@@ -267,14 +274,14 @@ export function PhotoToVideoModal({
                 <button
                   type="button"
                   onClick={handleSelect4k}
-                  title={isSignedIn ? t("4K Ultra HD") : t("Free sign-up required to unlock 4K Ultra HD export")}
+                  title={canExport4k ? t("4K Ultra HD") : t("Pro or $4.99 Trial Pack required to unlock 4K Ultra HD export")}
                   className={`py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     resolution === '4k'
                       ? 'border-cyan-400 bg-cyan-500/20 text-white font-bold'
                       : 'border-cyan-500/20 bg-[#030d1c] text-cyan-200/70 hover:bg-cyan-500/10'
                   }`}
                 >
-                  {!isSignedIn && <Lock className="w-3 h-3 text-amber-300 shrink-0" />}
+                  {!canExport4k && <Lock className="w-3 h-3 text-amber-300 shrink-0" />}
                   <span>{t("4K Ultra HD")}</span>
                 </button>
               </div>

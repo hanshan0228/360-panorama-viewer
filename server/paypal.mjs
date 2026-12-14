@@ -18,7 +18,7 @@ export function formatAdminBilling({ subscriptions = [], paypalSubscriptions = [
     APPROVED: 'trialing', APPROVAL_PENDING: 'trialing', pending: 'trialing' };
   const detectOrderGateway = (id) => {
     const raw = String(id || '');
-    if (raw.startsWith('ORD_') || raw.startsWith('waffo:')) return 'Waffo';
+    if (raw.startsWith('ORD_') || raw.startsWith('waffo:') || raw.startsWith('waffo_')) return 'Waffo';
     if (raw.startsWith('paypal:')) return 'PayPal';
     if (raw.startsWith('cs_')) return 'Stripe';
     return 'Checkout';

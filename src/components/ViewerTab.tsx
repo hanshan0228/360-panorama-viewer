@@ -88,18 +88,40 @@ export function ViewerTab({
   const [isPackagingZip, setIsPackagingZip] = useState(false);
   const [shareAccountId, setShareAccountId] = useState<string | null>(null);
   const [isSignedIn, setIsSignedIn] = useState(() => !getCurrentUser().id.startsWith('usr_guest'));
+  const hasPaidAccess = () => {
+    const u = getCurrentUser();
+    return !u.id.startsWith('usr_guest') && (u.plan !== 'free' || Number(u.creditsTotal || 0) >= 25);
+  };
+  const [canExportGamePack, setCanExportGamePack] = useState<boolean>(hasPaidAccess);
 
   useEffect(() => {
-    const syncAuth = () => setIsSignedIn(!getCurrentUser().id.startsWith('usr_guest'));
+    const syncAuth = () => {
+      setIsSignedIn(!getCurrentUser().id.startsWith('usr_guest'));
+      setCanExportGamePack(hasPaidAccess());
+    };
     window.addEventListener('panorama-session-changed', syncAuth);
     window.addEventListener('panorama-user-refresh', syncAuth);
+    window.addEventListener('panorama-payment-updated', syncAuth);
     window.addEventListener('storage', syncAuth);
     return () => {
       window.removeEventListener('panorama-session-changed', syncAuth);
       window.removeEventListener('panorama-user-refresh', syncAuth);
+      window.removeEventListener('panorama-payment-updated', syncAuth);
       window.removeEventListener('storage', syncAuth);
     };
   }, []);
+
+  const requirePaidAccess = (feature: string): boolean => {
+    if (hasPaidAccess()) return false;
+    window.dispatchEvent(new CustomEvent('panorama-open-pack-checkout', {
+      detail: {
+        packId: 'pack-25',
+        notice: t('Unlock Game Pack (ZIP) with the $4.99 Trial Pack (25 credits, never expires) or Pro plan.'),
+      },
+    }));
+    track('upgrade_prompt_viewed', { trigger: feature, source: 'viewer' });
+    return true;
+  };
 
   const requireFreeAccount = (feature: string): boolean => {
     const signedIn = !getCurrentUser().id.startsWith('usr_guest');
@@ -470,7 +492,7 @@ export function ViewerTab({
   };
 
   const handleDownloadGamePack = async () => {
-    if (isPackagingZip || requireFreeAccount('game_pack_zip')) return;
+    if (isPackagingZip || requirePaidAccess('game_pack_zip')) return;
     setIsPackagingZip(true);
     setEnhanceSuccessMsg('Packaging PNG, .HDR, Depth Map, and 6 Cubemap faces...');
     try {
@@ -790,9 +812,9 @@ export function ViewerTab({
                 disabled={isPackagingZip}
                 onClick={handleDownloadGamePack}
                 className="min-h-[42px] sm:min-h-0 justify-center px-3 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 rounded-xl font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
-                title={isSignedIn ? t("Download ZIP with 2:1 PNG, .HDR, Depth Map, and 6 Cubemap faces") : t("Free sign-up required — unlock .HDR, Depth Map & Game Pack ZIP")}
+                title={canExportGamePack ? t("Download ZIP with 2:1 PNG, .HDR, Depth Map, and 6 Cubemap faces") : t("Pro or $4.99 Trial Pack required — unlock Game Pack ZIP")}
               >
-                {isSignedIn ? <Package className="w-3.5 h-3.5 text-emerald-300 shrink-0" /> : <Lock className="w-3.5 h-3.5 text-emerald-300 shrink-0" />}
+                {canExportGamePack ? <Package className="w-3.5 h-3.5 text-emerald-300 shrink-0" /> : <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
                 <span className="truncate">{isPackagingZip ? t("Packaging ZIP...") : t("Game Pack (ZIP)")}</span>
               </button>
             </div>

@@ -456,8 +456,14 @@ export function App() {
       setIsAuthModalOpen(true);
     };
     const handleOpenEarn = () => setIsEarnModalOpen(true);
+    const handleOpenPackCheckout = (e?: Event) => {
+      const custom = e as CustomEvent<{ packId?: string; notice?: string }> | undefined;
+      if (custom?.detail?.notice) setAuthModalNotice(custom.detail.notice);
+      handleChoosePack(custom?.detail?.packId || 'pack-25');
+    };
     window.addEventListener('panorama-open-auth', handleOpenAuth);
     window.addEventListener('panorama-open-earn', handleOpenEarn);
+    window.addEventListener('panorama-open-pack-checkout', handleOpenPackCheckout);
     return () => {
       active = false;
       window.removeEventListener('panorama-payment-updated', refreshPaymentUser);
@@ -467,6 +473,7 @@ export function App() {
       window.removeEventListener('focus', refreshUser);
       window.removeEventListener('panorama-open-auth', handleOpenAuth);
       window.removeEventListener('panorama-open-earn', handleOpenEarn);
+      window.removeEventListener('panorama-open-pack-checkout', handleOpenPackCheckout);
     };
   }, [activeTab]);
 
@@ -1004,8 +1011,8 @@ export function App() {
           document.getElementById('studio-main')?.focus();
         }}>{t("Skip to workspace")}</a>
       )}
-      {/* Top Navigation Bar */}
-      {(currentUser.referralStats?.enabled ?? true) && !dismissedPromoBar && (
+      {/* Top Navigation Bar — only show referral banner to referred guests */}
+      {(currentUser.referralStats?.enabled ?? true) && !dismissedPromoBar && currentUser.id.startsWith('usr_guest') && Boolean(inboundReferralCode) && (
         <div className="relative z-50 bg-gradient-to-r from-emerald-950 via-[#052936] to-cyan-950 border-b border-emerald-400/35 px-3 sm:px-4 py-1.5 sm:py-2 text-xs text-emerald-100">
           <div className="max-w-7xl mx-auto flex items-center justify-center gap-2 sm:gap-3 pr-7 text-center">
             <span className="inline-flex items-center gap-1.5 font-semibold min-w-0">
