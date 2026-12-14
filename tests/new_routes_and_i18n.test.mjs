@@ -9,7 +9,7 @@ import ts from 'typescript';
 
 const read = file => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const domain = 'https://360panoramaviewer.com';
-const slugs = ['', '360-panorama-viewer', 'photo-to-globe', 'cubemap-generator', 'photo-to-360-converter', '360-photo-to-video', '360-metadata-injector', 'ai-hdri-generator'];
+const slugs = ['', '360-panorama-viewer', 'photo-to-globe', 'cubemap-generator', 'photo-to-360-converter', '360-photo-to-video', '360-metadata-injector', 'ai-hdri-generator', 'hdri-viewer', 'hdri-to-cubemap', 'minecraft-panorama-maker'];
 const languages = ['en', 'zh', 'es', 'de', 'ja'];
 const app = ts.createSourceFile('App.tsx', read('src/App.tsx'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 

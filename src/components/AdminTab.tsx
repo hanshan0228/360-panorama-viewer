@@ -280,9 +280,23 @@ export function AdminTab() {
     password: '',
   });
 
-  // 3. Subscriptions & Invoices State
+  // 3. Subscriptions, Invoices & Checkout Orders State
   const [subscriptions, setSubscriptions] = useState<SubscriptionRecord[]>(() => sessionStorage.getItem('panorama_admin_server_token') ? [] : getStoredSubscriptions());
   const [invoices, setInvoices] = useState<InvoiceRecord[]>(() => sessionStorage.getItem('panorama_admin_server_token') ? [] : getStoredInvoices());
+  const [checkoutOrders, setCheckoutOrders] = useState<Array<{
+    id: string;
+    userId: string;
+    userEmail: string;
+    userName: string;
+    status: string;
+    plan: string;
+    billingCycle: string;
+    amount: number;
+    currency: string;
+    credits: number;
+    gateway: string;
+    createdAt: string;
+  }>>([]);
 
   // 4. Payment Gateways State (PayPal & Stripe)
   const [paymentConfig, setPaymentConfig] = useState<PaymentGatewayConfig>(() => getStoredPaymentConfig());
@@ -389,6 +403,7 @@ export function AdminTab() {
                 if (Array.isArray(data.users)) setUsers(data.users);
                 if (Array.isArray(data.subscriptions)) setSubscriptions(data.subscriptions);
                 if (Array.isArray(data.invoices)) setInvoices(data.invoices);
+                if (Array.isArray(data.orders)) setCheckoutOrders(data.orders);
               }
             })
             .catch(() => {});
@@ -672,6 +687,7 @@ export function AdminTab() {
             if (Array.isArray(storeData.users)) setUsers(storeData.users);
             if (Array.isArray(storeData.subscriptions)) setSubscriptions(storeData.subscriptions);
             if (Array.isArray(storeData.invoices)) setInvoices(storeData.invoices);
+            if (Array.isArray(storeData.orders)) setCheckoutOrders(storeData.orders);
           }
           return;
         } else {
@@ -2733,6 +2749,83 @@ export function AdminTab() {
                       </td>
                     </tr>
                   ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Checkout Orders & Abandoned Carts Table (Waffo / PayPal / One-Time Packs) */}
+          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl overflow-hidden shadow-xl space-y-3 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="font-bold text-white text-sm flex items-center gap-2">
+                <Receipt className="w-4 h-4 text-amber-400" />
+                <span>结账订单与弃单台账 (Checkout Orders — Waffo / PayPal / 积分包)</span>
+              </h4>
+              <span className="text-[11px] font-mono text-slate-400">
+                共 {checkoutOrders.length} 笔 · 待支付/弃单 {checkoutOrders.filter((o) => o.status !== 'paid').length} 笔 · 已支付 {checkoutOrders.filter((o) => o.status === 'paid').length} 笔
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs text-slate-300">
+                <thead className="bg-slate-950/80 text-[11px] text-slate-400 uppercase tracking-wider border-b border-slate-800">
+                  <tr>
+                    <th className="px-4 py-3">订单 / 渠道</th>
+                    <th className="px-4 py-3">用户</th>
+                    <th className="px-4 py-3">商品 / 积分</th>
+                    <th className="px-4 py-3">金额</th>
+                    <th className="px-4 py-3">状态</th>
+                    <th className="px-4 py-3 text-right">发起时间</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/60">
+                  {checkoutOrders.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-6 text-center text-slate-500">
+                        暂无结账订单记录
+                      </td>
+                    </tr>
+                  ) : (
+                    checkoutOrders.map((ord) => (
+                      <tr key={ord.id} className="hover:bg-slate-800/30">
+                        <td className="px-4 py-3">
+                          <div className="font-mono text-cyan-400 text-[11px] break-all">{ord.id}</div>
+                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-mono">
+                            {ord.gateway}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="font-medium text-white">{ord.userName || ord.userId}</div>
+                          <div className="text-[11px] text-slate-500 font-mono">{ord.userEmail}</div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="uppercase font-mono text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-200">
+                            {ord.plan}{ord.billingCycle ? ` (${ord.billingCycle})` : ''}
+                          </span>
+                          {ord.credits > 0 && (
+                            <span className="ml-2 text-[11px] text-slate-400">+{ord.credits} 积分</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 font-mono font-bold text-white">
+                          ${ord.amount.toFixed(2)} {ord.currency}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${
+                              ord.status === 'paid'
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : 'bg-amber-500/20 text-amber-300'
+                            }`}
+                          >
+                            {ord.status === 'paid' ? '已支付' : ord.status === 'pending' ? '待支付 / 弃单' : ord.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono text-slate-400 text-[11px]">
+                          {ord.createdAt}
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>

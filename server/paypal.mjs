@@ -11,11 +11,18 @@ export function paypalConfigured(env) {
     proYearly && env.PAYPAL_ENTERPRISE_MONTHLY_PLAN_ID && entYearly);
 }
 
-export function formatAdminBilling({ subscriptions = [], paypalSubscriptions = [], invoices = [], users = [] }) {
+export function formatAdminBilling({ subscriptions = [], paypalSubscriptions = [], invoices = [], orders = [], users = [] }) {
   const usersById = new Map(users.map(user => [user.id, user]));
   const paypalById = new Map(paypalSubscriptions.map(row => [row.paypal_id ?? row.paypalId, row]));
   const statuses = { ACTIVE: 'active', SUSPENDED: 'past_due', CANCELLED: 'canceled', EXPIRED: 'canceled',
     APPROVED: 'trialing', APPROVAL_PENDING: 'trialing', pending: 'trialing' };
+  const detectOrderGateway = (id) => {
+    const raw = String(id || '');
+    if (raw.startsWith('ORD_') || raw.startsWith('waffo:')) return 'Waffo';
+    if (raw.startsWith('paypal:')) return 'PayPal';
+    if (raw.startsWith('cs_')) return 'Stripe';
+    return 'Checkout';
+  };
   return {
     subscriptions: [...subscriptions, ...paypalSubscriptions].map(row => {
       const userId = row.user_id ?? row.userId;
@@ -44,6 +51,26 @@ export function formatAdminBilling({ subscriptions = [], paypalSubscriptions = [
         amount: row.amount, currency: row.currency, status: row.status,
         date: row.date ?? row.created_at ?? row.createdAt ?? '',
         planName: row.planName ?? (subscription ? `${subscription.plan.toUpperCase()} (${subscription.billing_cycle ?? subscription.billingCycle})` : 'Subscription payment'),
+      };
+    }),
+    orders: orders.map(row => {
+      const id = row.checkout_session_id ?? row.checkoutSessionId ?? row.id ?? '';
+      const userId = row.user_id ?? row.userId ?? '';
+      const user = usersById.get(userId);
+      const amountCents = Number(row.amount_cents ?? row.amountCents ?? 0);
+      return {
+        id,
+        userId,
+        userEmail: row.userEmail ?? row.user_email ?? user?.email ?? '',
+        userName: row.userName ?? row.user_name ?? user?.name ?? '',
+        status: row.status || 'pending',
+        plan: row.plan || '',
+        billingCycle: row.billingCycle ?? row.billing_cycle ?? '',
+        amount: row.amount ?? Number((amountCents / 100).toFixed(2)),
+        currency: row.currency || 'USD',
+        credits: Number(row.credits || 0),
+        gateway: row.gateway || detectOrderGateway(id),
+        createdAt: row.createdAt ?? row.created_at ?? '',
       };
     }),
   };

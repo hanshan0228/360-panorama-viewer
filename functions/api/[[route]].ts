@@ -1350,6 +1350,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const subsResult = await env.DB.prepare('SELECT * FROM subscriptions ORDER BY created_at DESC LIMIT 200').all();
         const paypalResult = await env.DB.prepare('SELECT p.*, u.email AS user_email, u.name AS user_name FROM paypal_subscriptions p LEFT JOIN users u ON u.id = p.user_id ORDER BY p.created_at DESC').all();
         const invsResult = await env.DB.prepare('SELECT i.*, u.email AS user_email FROM invoices i LEFT JOIN users u ON u.id = i.user_id ORDER BY i.created_at DESC LIMIT 200').all();
+        const ordersRows = await safeAll('SELECT o.*, u.email AS user_email, u.name AS user_name FROM orders o LEFT JOIN users u ON u.id = o.user_id ORDER BY o.created_at DESC LIMIT 200');
 
         const [worksCounts, sharesCounts, verificationRows, attributionRows, consentRows] = await Promise.all([
           safeAll<{ owner_id: string; cnt: number }>('SELECT owner_id, COUNT(*) AS cnt FROM panorama_works WHERE ready = 1 AND deleted_at IS NULL GROUP BY owner_id'),
@@ -1380,7 +1381,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         return jsonResponse({
           users: formattedUsers,
           ...formatAdminBilling({ users: usersResult.results || [], subscriptions: subsResult.results || [],
-            paypalSubscriptions: paypalResult.results || [], invoices: invsResult.results || [] }),
+            paypalSubscriptions: paypalResult.results || [], invoices: invsResult.results || [], orders: ordersRows }),
         });
       }
 

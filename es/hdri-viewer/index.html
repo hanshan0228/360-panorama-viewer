@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/blog/blog.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Visor HDRI Online — Abrir .HDR Gratis y Exportar Cubemap</title>
+    <meta name="title" content="Visor HDRI Online — Abrir .HDR Gratis y Exportar Cubemap" />
+    <meta name="description" content="Abre e inspecciona mapas de entorno Radiance .HDR de 32 bits en tu navegador. Control de exposición, mapeo tonal ACES y exportación de cubemap sin subir archivos." />
+    <meta name="keywords" content="visor hdri online, abrir archivo hdr, visor radiance hdr, mapa entorno 360, hdr a cubemap" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://360panoramaviewer.com/es/hdri-viewer/" />
+    <meta name="theme-color" content="#040c1a" />
+    <link rel="alternate" hreflang="en" href="https://360panoramaviewer.com/hdri-viewer/" />
+    <link rel="alternate" hreflang="zh" href="https://360panoramaviewer.com/zh/hdri-viewer/" />
+    <link rel="alternate" hreflang="es" href="https://360panoramaviewer.com/es/hdri-viewer/" />
+    <link rel="alternate" hreflang="de" href="https://360panoramaviewer.com/de/hdri-viewer/" />
+    <link rel="alternate" hreflang="ja" href="https://360panoramaviewer.com/ja/hdri-viewer/" />
+    <link rel="alternate" hreflang="x-default" href="https://360panoramaviewer.com/hdri-viewer/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:site_name" content="360 Panorama Viewer" />
+    <meta property="og:url" content="https://360panoramaviewer.com/es/hdri-viewer/" />
+    <meta property="og:title" content="Visor HDRI Online — Abrir .HDR Gratis y Exportar Cubemap" />
+    <meta property="og:description" content="Abre e inspecciona mapas de entorno Radiance .HDR de 32 bits en tu navegador. Control de exposición, mapeo tonal ACES y exportación de cubemap sin subir archivos." />
+    <meta property="og:image" content="https://360panoramaviewer.com/og-preview.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://360panoramaviewer.com/es/hdri-viewer/" />
+    <meta name="twitter:title" content="Visor HDRI Online — Abrir .HDR Gratis y Exportar Cubemap" />
+    <meta name="twitter:description" content="Abre e inspecciona mapas de entorno Radiance .HDR de 32 bits en tu navegador. Control de exposición, mapeo tonal ACES y exportación de cubemap sin subir archivos." />
+    <meta name="twitter:image" content="https://360panoramaviewer.com/og-preview.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","@id":"https://360panoramaviewer.com/es/hdri-viewer/#software","name":"Visor HDRI Online — Abrir .HDR Gratis y Exportar Cubemap","description":"Abre e inspecciona mapas de entorno Radiance .HDR de 32 bits en tu navegador. Control de exposición, mapeo tonal ACES y exportación de cubemap sin subir archivos.","applicationCategory":"MultimediaApplication","operatingSystem":"Web Browser","url":"https://360panoramaviewer.com/es/hdri-viewer/","inLanguage":"es","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"FAQPage","@id":"https://360panoramaviewer.com/es/hdri-viewer/#faq","inLanguage":"es","mainEntity":[{"@type":"Question","name":"¿Se sube mi archivo .hdr al servidor?","acceptedAnswer":{"@type":"Answer","text":"No. La decodificación Radiance .hdr y el render WebGL se ejecutan localmente en tu navegador."}},{"@type":"Question","name":"¿Es compatible con archivos OpenEXR (.exr)?","acceptedAnswer":{"@type":"Answer","text":"No por ahora. Admite Radiance .hdr además de panoramas equirrectangulares PNG, JPG y WebP."}}]}]}</script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Ir al contenido</a>
+    <header class="topbar">
+      <div class="wrap">
+        <a class="brand" href="/es/" lang="en">360 Panorama Viewer</a>
+        <nav aria-label="Idiomas">
+          <a href="/hdri-viewer/" lang="en" hreflang="en">English</a>
+          <a href="/zh/hdri-viewer/" lang="zh" hreflang="zh">简体中文</a>
+          <a href="/es/hdri-viewer/" lang="es" hreflang="es" aria-current="page">Español</a>
+          <a href="/de/hdri-viewer/" lang="de" hreflang="de">Deutsch</a>
+          <a href="/ja/hdri-viewer/" lang="ja" hreflang="ja">日本語</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap" id="content">
+      <h1>Visor HDRI Online Gratis (.HDR)</h1>
+      <p>Inspecciona archivos Radiance .hdr localmente con exposición de -10 a +6 EV, mapeo tonal ACES y exportación a PNG o cubemap de 6 caras.</p>
+      <div class="cta">
+        <p>La interfaz principal está disponible en español. Algunas funciones especializadas y explicaciones siguen en inglés.</p>
+        <a class="button" href="/hdri-viewer/?lang=es" hreflang="es" rel="nofollow">Abrir herramienta en español</a>
+      </div>
+
+      <section aria-labelledby="section-0">
+        <h2 id="section-0">Inspecciona mapas Radiance .HDR en el navegador</h2>
+        <p>Arrastra cualquier archivo Radiance .hdr de Poly Haven, Blender, Unreal Engine o captura propia: el decodificador RGBE corre localmente en tu navegador con WebGL y sin subir el archivo.</p>
+        <p>Ajusta la exposición entre -10 y +6 EV con mapeo tonal ACES para revisar altas luces, sombras y costuras, o cambia a vista Little Planet.</p>
+
+      </section>
+      <section aria-labelledby="section-1">
+        <h2 id="section-1">Exportación y flujo de trabajo</h2>
+        <p>Tras revisar la iluminación, descarga un PNG 2:1 con mapeo tonal o corta seis caras de cubemap para vista previa y documentación.</p>
+        <ul>
+          <li>Control de exposición de -10 a +6 EV con tone mapping ACES</li>
+          <li>Exportación de PNG 2:1 de 8 bits listo para compartir</li>
+          <li>Corte en 6 caras cubemap PNG de 512, 1024 o 2048 px en ZIP</li>
+          <li>Compatible también con panoramas JPG, PNG y WebP</li>
+        </ul>
+      </section>
+      <section aria-labelledby="section-2">
+        <h2 id="section-2">Límites técnicos</h2>
+        <p>Solo decodifica archivos Radiance .hdr; OpenEXR (.exr) no es compatible. Los PNG y cubemaps exportados son imágenes de 8 bits para visualización: conserva el .hdr original para iluminación IBL real.</p>
+
+      </section>
+      <section aria-labelledby="faq">
+        <h2 id="faq">Preguntas frecuentes</h2>
+        <h3>¿Se sube mi archivo .hdr al servidor?</h3><p>No. La decodificación Radiance .hdr y el render WebGL se ejecutan localmente en tu navegador.</p>
+        <h3>¿Es compatible con archivos OpenEXR (.exr)?</h3><p>No por ahora. Admite Radiance .hdr además de panoramas equirrectangulares PNG, JPG y WebP.</p>
+      </section>
+      <section aria-labelledby="tools">
+        <h2 id="tools">Herramientas relacionadas</h2>
+        <div class="grid">
+          <a class="card" href="/es/"><strong>Generador de Panoramas 360° con IA y Estudio VR</strong><span>Crea panoramas 360° equirrectangulares 2:1, cubemaps y skyboxes de realidad virtual con IA a partir de texto o fotos; incluye visor WebGL local gratuito.</span></a>
+          <a class="card" href="/es/360-panorama-viewer/"><strong>Visor de Panoramas 360° Online Gratis</strong><span>Gira y navega por fotos panorámicas esféricas 360 al instante en tu navegador. 100% privado y seguro.</span></a>
+          <a class="card" href="/es/photo-to-globe/"><strong>Map to Globe: De Mapa 2D a Globo 3D Giratorio</strong><span>Convierte mapas de mundos fantásticos y texturas en esferas 3D interactivas con WebGL en tiempo real.</span></a>
+          <a class="card" href="/es/cubemap-generator/"><strong>Generador de Cubemaps: Panorama 360 a 6 Caras</strong><span>Convierte un panorama 2:1 en seis PNG de 256, 512 o 1024 píxeles por cara. Descarga el ZIP sin subir archivos ni iniciar sesión.</span></a>
+          <a class="card" href="/es/photo-to-360-converter/"><strong>Conversor de Foto a Panorama 360° con IA</strong><span>Convierte fotos 2D estándar en experiencias inmersivas 360° listas para visores VR y redes sociales.</span></a>
+          <a class="card" href="/es/360-photo-to-video/"><strong>Generador de Foto 360° a Vídeo</strong><span>Convierte cualquier panorama 2:1 en un clip rotatorio fluido directamente en el navegador, sin subir tus archivos.</span></a>
+          <a class="card" href="/es/360-metadata-injector/"><strong>Inyector de Metadatos para Fotos 360°</strong><span>Añade etiquetas Google PhotoSphere XMP (GPano) y EXIF en el navegador para que Facebook y Street View reconozcan tu panorama.</span></a>
+          <a class="card" href="/es/ai-hdri-generator/"><strong>Generador de HDRI 360° con IA</strong><span>Crea mapas de entorno 2:1 con IA y expórtalos en Radiance .HDR para Blender, Unreal y Unity (fuentes de 8 bits mantienen su rango original).</span></a>
+          <a class="card" href="/es/hdri-to-cubemap/"><strong>Convertidor de HDRI a Cubemap (6 Caras PNG)</strong><span>Decodifica Radiance .hdr localmente, ajusta la exposición y descarga 6 caras PNG de 8 bits en un ZIP.</span></a>
+          <a class="card" href="/es/minecraft-panorama-maker/"><strong>Creador de Panoramas para Minecraft</strong><span>Corta cualquier panorama 2:1 en panorama_0.png a panorama_5.png con pack.mcmeta en un ZIP listo para instalar.</span></a>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <nav aria-label="Todas las herramientas">
+        <a href="/es/">Inicio</a>
+        <a href="/pricing/">Precios y créditos</a>
+        <a href="/blog/">Guías y soluciones</a>
+        <a href="/showcase/">Galería</a>
+        <a href="/developers/">Insertar y API</a>
+        <a href="/about/">Acerca de</a>
+      </nav>
+    </footer>
+  </body>
+</html>

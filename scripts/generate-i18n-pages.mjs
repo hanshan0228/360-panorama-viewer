@@ -652,6 +652,228 @@ const PAGE_SECTIONS = {
       },
     ],
   },
+  'hdri-viewer': {
+    zh: [
+      {
+        h2: '在线预览 Radiance .HDR 环境贴图',
+        p: [
+          '直接拖入来自 Poly Haven、Blender、Unreal Engine 或自拍的 Radiance .hdr 文件，浏览器本地解析 RGBE 像素数据并在 WebGL 球体中实时渲染，文件不上传服务器。',
+          '支持在 -10 到 +6 EV 之间连续调节曝光，结合 ACES 色调映射检查太阳高光、暗部细节与接缝，也可以切换小行星视图。',
+        ],
+      },
+      {
+        h2: '导出格式与工作流',
+        p: ['检查完光照方向和曝光后，可直接导出色调映射后的 2:1 PNG，或切片为六张立方体贴图用于引擎预览与文档截图。'],
+        list: ['实时 -10 至 +6 EV 曝光滑块与 ACES 色调映射', '导出 8 位色调映射 2:1 PNG 预览图', '一键切出 512 / 1024 / 2048 像素六面立方体贴图 ZIP', '兼容普通 JPG、PNG、WebP 等距柱状图预览'],
+      },
+      {
+        h2: '使用边界',
+        p: ['当前支持 Radiance .hdr 格式，不支持 OpenEXR (.exr) 解码。导出的 PNG 与立方体贴图为 8 位显示图像，用于 3D 场景物理光照时请保留原始 .hdr 文件。'],
+      },
+    ],
+    es: [
+      {
+        h2: 'Inspecciona mapas Radiance .HDR en el navegador',
+        p: [
+          'Arrastra cualquier archivo Radiance .hdr de Poly Haven, Blender, Unreal Engine o captura propia: el decodificador RGBE corre localmente en tu navegador con WebGL y sin subir el archivo.',
+          'Ajusta la exposición entre -10 y +6 EV con mapeo tonal ACES para revisar altas luces, sombras y costuras, o cambia a vista Little Planet.',
+        ],
+      },
+      {
+        h2: 'Exportación y flujo de trabajo',
+        p: ['Tras revisar la iluminación, descarga un PNG 2:1 con mapeo tonal o corta seis caras de cubemap para vista previa y documentación.'],
+        list: ['Control de exposición de -10 a +6 EV con tone mapping ACES', 'Exportación de PNG 2:1 de 8 bits listo para compartir', 'Corte en 6 caras cubemap PNG de 512, 1024 o 2048 px en ZIP', 'Compatible también con panoramas JPG, PNG y WebP'],
+      },
+      {
+        h2: 'Límites técnicos',
+        p: ['Solo decodifica archivos Radiance .hdr; OpenEXR (.exr) no es compatible. Los PNG y cubemaps exportados son imágenes de 8 bits para visualización: conserva el .hdr original para iluminación IBL real.'],
+      },
+    ],
+    de: [
+      {
+        h2: 'Radiance-.HDR-Umgebungskarten direkt im Browser prüfen',
+        p: [
+          'Ziehe eine Radiance-.hdr-Datei aus Poly Haven, Blender, Unreal Engine oder eigener Aufnahme ins Fenster: Die RGBE-Dekodierung läuft lokal im Browser per WebGL ohne Upload.',
+          'Regle die Belichtung zwischen -10 und +6 EV mit ACES-Tonemapping, prüfe helle Lichtquellen, Schatten und Nähte oder wechsle in die Little-Planet-Ansicht.',
+        ],
+      },
+      {
+        h2: 'Export und Einsatzbereiche',
+        p: ['Exportiere das tonemappte 2:1-Bild als PNG oder zerlege es in sechs Cubemap-Seiten für Engine-Vorschauen und Dokumentation.'],
+        list: ['Belichtungsregler von -10 bis +6 EV mit ACES-Tonemapping', 'Export als tonemapptes 8-Bit-PNG im 2:1-Format', 'Slicing in 6 PNG-Cubemap-Seiten (512, 1024 oder 2048 px) als ZIP', 'Öffnet auch normale JPG-, PNG- und WebP-Panoramen'],
+      },
+      {
+        h2: 'Technische Grenzen',
+        p: ['Unterstützt wird das Radiance-.hdr-Format; OpenEXR (.exr) wird nicht dekodiert. Exportierte PNG- und Cubemap-Dateien sind 8-Bit-Ansichtsbilder – behalte für physikalisches IBL-Lighting die Original-.hdr-Datei.'],
+      },
+    ],
+    ja: [
+      {
+        h2: 'Radiance .HDR環境マップをブラウザで即座に確認',
+        p: [
+          'Poly HavenやBlender・Unreal Engine用のRadiance .hdrファイルをドロップするだけで、サーバーへ送信せずローカルWebGLでRGBEデータを直接デコード表示します。',
+          '-10〜+6 EVの露出スライダーとACESトーンマッピングで、太陽のハイライトや暗部・つなぎ目を確認でき、リトルプラネット表示にも対応します。',
+        ],
+      },
+      {
+        h2: '書き出し形式とワークフロー',
+        p: ['ライティング確認後、トーンマップ済みの2:1 PNGや6面キューブマップZIPをそのまま書き出せます。'],
+        list: ['-10〜+6 EVのリアルタイム露出調整とACESトーンマッピング', '8ビットのトーンマップ済み2:1 PNG書き出し', '512 / 1024 / 2048 pxの6面PNGキューブマップZIP出力', '通常のJPG・PNG・WebP正距円筒パノラマ表示にも対応'],
+      },
+      {
+        h2: '対応形式の制限',
+        p: ['Radiance .hdr形式に対応しており、OpenEXR（.exr）は非対応です。書き出されるPNGとキューブマップは8ビット表示用画像のため、3DのIBLライティングには元の.hdrファイルを保持してください。'],
+      },
+    ],
+  },
+  'hdri-to-cubemap': {
+    zh: [
+      {
+        h2: '把 .HDR 环境贴图切成 6 张立方体面',
+        p: [
+          '上传 2:1 Radiance .hdr 全景贴图后，工具先在浏览器本地解码线性亮度并应用你设定的曝光与 ACES 色调映射，再精确投影为 6 张正方形立方体面并打包为 ZIP。',
+          '单面分辨率可选 512×512、1024×1024 或 2048×2048，全程本地计算，无需排队上传。',
+        ],
+      },
+      {
+        h2: '适配主流 3D 与游戏引擎',
+        p: ['导出的六面图片采用通用坐标命名（posx、negx、posy、negy、posz、negz），可直接用于天空盒背景。'],
+        list: ['Unity 6-Sided Skybox 材质', 'Three.js CubeTextureLoader 天空盒', 'Unreal Engine 与 Godot 背景贴图', '自定义曝光后快速导出多套时段天空盒'],
+      },
+      {
+        h2: '格式与色深说明',
+        p: ['仅支持 Radiance .hdr 与常规 2:1 图像，不支持 OpenEXR (.exr)。输出的六面图为色调映射后的 8-bit PNG 天空盒图像，不保留 32 位浮点光照数据。'],
+      },
+    ],
+    es: [
+      {
+        h2: 'Convierte un HDRI .hdr en 6 caras de cubemap',
+        p: [
+          'Carga un panorama Radiance .hdr 2:1, ajusta la exposición y el mapeo tonal ACES en tu navegador y corta al instante seis caras cuadradas empaquetadas en un ZIP.',
+          'Elige 512×512, 1024×1024 o 2048×2048 por cara; todo el procesamiento ocurre localmente sin subir archivos.',
+        ],
+      },
+      {
+        h2: 'Listo para motores 3D y WebGL',
+        p: ['Las seis caras se exportan con nombres estándar (posx, negx, posy, negy, posz, negz) para integrarlas directamente como skybox.'],
+        list: ['Skybox de 6 caras en Unity', 'CubeTextureLoader en Three.js', 'Fondos de cielo en Unreal Engine y Godot', 'Múltiples variantes de exposición desde un mismo .hdr'],
+      },
+      {
+        h2: 'Formato y profundidad de color',
+        p: ['Admite Radiance .hdr y panoramas 2:1 estándar; OpenEXR (.exr) no es compatible. Las salidas son PNG de 8 bits con mapeo tonal para skybox: conserva el .hdr original para iluminación HDR.'],
+      },
+    ],
+    de: [
+      {
+        h2: 'Radiance-.HDR in 6 Cubemap-Seiten zerlegen',
+        p: [
+          'Lade eine 2:1-Radiance-.hdr-Datei, stelle Belichtung und ACES-Tonemapping lokal im Browser ein und exportiere sechs quadratische Cubemap-Seiten direkt als ZIP-Archiv.',
+          'Wähle 512×512, 1024×1024 oder 2048×2048 Pixel pro Seite – vollständig lokal ohne Upload.',
+        ],
+      },
+      {
+        h2: 'Passend für gängige 3D- und Game-Engines',
+        p: ['Die sechs Dateien folgen der Standardbenennung (posx, negx, posy, negy, posz, negz) für den direkten Einsatz als Skybox.'],
+        list: ['Unity 6-Sided Skybox-Material', 'Three.js CubeTextureLoader', 'Hintergrund-Skyboxes in Unreal Engine und Godot', 'Schnelle Belichtungsvarianten aus einer einzigen .hdr-Datei'],
+      },
+      {
+        h2: 'Format- und Farbtiefenhinweis',
+        p: ['Unterstützt werden Radiance .hdr und reguläre 2:1-Bilder; OpenEXR (.exr) wird nicht unterstützt. Die sechs Ausgabedateien sind tonemappte 8-Bit-PNG-Bilder und enthalten keine 32-Bit-Lichtdaten.'],
+      },
+    ],
+    ja: [
+      {
+        h2: '.HDR環境マップを6面キューブマップへ一括変換',
+        p: [
+          '2:1のRadiance .hdrパノラマを読み込み、ブラウザ上で露出とACESトーンマッピングを調整してから、6枚の正方形キューブ面をZIPで書き出します。',
+          '各面の解像度は512×512・1024×1024・2048×2048から選択でき、すべてローカル処理のためアップロード不要です。',
+        ],
+      },
+      {
+        h2: '主要ゲームエンジン・WebGLに対応',
+        p: ['書き出される6面は標準命名（posx / negx / posy / negy / posz / negz）で、スカイボックスにそのまま組み込めます。'],
+        list: ['Unityの6-Sided Skyboxマテリアル', 'Three.jsのCubeTextureLoader', 'Unreal Engine・Godotの背景スカイボックス', '露出違いのスカイボックスを1つの.hdrから量産'],
+      },
+      {
+        h2: '対応形式とビット深度について',
+        p: ['Radiance .hdrおよび通常の2:1画像に対応しており、OpenEXR（.exr）は非対応です。出力はトーンマップ済みの8ビットPNGとなるため、物理ライティング用途には元の.hdrファイルを残してください。'],
+      },
+    ],
+  },
+  'minecraft-panorama-maker': {
+    zh: [
+      {
+        h2: '一键制作 Minecraft 标题画面全景资源包',
+        p: [
+          '把任意 2:1 等距柱状全景图拖入工具，浏览器会按 Minecraft 标题界面方向自动切出 panorama_0.png 到 panorama_5.png 六张立方体面，并连同 pack.mcmeta 打包成可直接安装的资源包 ZIP。',
+          '全程本地切图，免费且无水印，适合 Java 版（含 1.21）自定义主菜单背景。',
+        ],
+      },
+      {
+        h2: '安装到游戏的 3 个步骤',
+        p: ['下载压缩包后无需手动重命名或调整贴图方向，直接放入游戏目录即可生效。'],
+        list: ['点击下载 Minecraft Resource Pack ZIP（内含 panorama_0.png 至 panorama_5.png 与 pack.mcmeta）', '将 ZIP 复制到 .minecraft/resourcepacks/ 目录', '在游戏「选项 → 资源包」中启用即可替换主菜单旋转背景'],
+      },
+      {
+        h2: '画质与比例建议',
+        p: ['请使用完整的 2:1 球面全景图（例如 4096×2048），普通广角或非 2:1 截图在标题画面旋转时会出现接缝或拉伸。如需更低内存占用，可先在切图选项中选择合适的单面分辨率。'],
+      },
+    ],
+    es: [
+      {
+        h2: 'Crea un paquete de panorama para el menú de Minecraft',
+        p: [
+          'Arrastra cualquier panorama equirrectangular 2:1 y el navegador cortará automáticamente las seis caras (panorama_0.png a panorama_5.png) con la orientación correcta de Minecraft, empaquetadas junto a pack.mcmeta en un ZIP listo para usar.',
+          'Procesamiento 100 % local, gratis y sin marca de agua, compatible con Minecraft Java Edition (incluida la versión 1.21).',
+        ],
+      },
+      {
+        h2: 'Cómo instalarlo en 3 pasos',
+        p: ['No necesitas renombrar archivos ni rotar caras manualmente: el archivo ZIP ya respeta la estructura oficial de recursos.'],
+        list: ['Descarga el ZIP del paquete (panorama_0.png a panorama_5.png + pack.mcmeta)', 'Copia el ZIP en la carpeta .minecraft/resourcepacks/', 'Actívalo en Opciones → Paquetes de recursos dentro de Minecraft'],
+      },
+      {
+        h2: 'Consejos de formato',
+        p: ['Usa un panorama esférico completo en relación 2:1 (por ejemplo 4096×2048). Las capturas normales o recortadas mostrarán costuras o deformaciones al girar en la pantalla de título.'],
+      },
+    ],
+    de: [
+      {
+        h2: 'Minecraft-Titelbildschirm-Panorama als Resource Pack erstellen',
+        p: [
+          'Ziehe ein beliebiges 2:1-Panorama ins Werkzeug: Der Browser schneidet automatisch alle sechs Seiten (panorama_0.png bis panorama_5.png) in der passenden Minecraft-Ausrichtung und packt sie samt pack.mcmeta in ein fertiges ZIP.',
+          'Komplett lokal, kostenlos und ohne Wasserzeichen – geeignet für Minecraft Java Edition (inkl. 1.21).',
+        ],
+      },
+      {
+        h2: 'In 3 Schritten im Spiel aktivieren',
+        p: ['Kein manuelles Umbenennen oder Drehen der Cubemap-Seiten nötig – das ZIP besitzt bereits die fertige Ordnerstruktur.'],
+        list: ['Minecraft Resource Pack ZIP herunterladen (panorama_0.png bis panorama_5.png + pack.mcmeta)', 'ZIP-Datei in den Ordner .minecraft/resourcepacks/ legen', 'In Minecraft unter Optionen → Ressourcenpakete aktivieren'],
+      },
+      {
+        h2: 'Hinweise zur Bildqualität',
+        p: ['Verwende ein vollständiges 2:1-Sphärenpanorama (z. B. 4096×2048). Normale Screenshots oder nicht-2:1-Bilder erzeugen sichtbare Nähte oder Verzerrungen im drehenden Hauptmenü.'],
+      },
+    ],
+    ja: [
+      {
+        h2: 'Minecraftタイトル画面用のパノラマパックを自動作成',
+        p: [
+          '2:1正距円筒パノラマ画像をドロップするだけで、Minecraftのタイトル背景仕様に合わせてpanorama_0.png〜panorama_5.pngの6面を自動分割し、pack.mcmeta入りのリソースパックZIPとして書き出します。',
+          'すべてブラウザ内で完結し、無料・透かしなし。Java版（1.21対応）のカスタムタイトル背景にそのまま使えます。',
+        ],
+      },
+      {
+        h2: '導入手順（3ステップ）',
+        p: ['ファイル名変更や面の回転作業は不要で、ダウンロードしたZIPをそのまま配置するだけで反映されます。'],
+        list: ['MinecraftリソースパックZIP（panorama_0.png〜5.png＋pack.mcmeta）をダウンロード', 'ZIPファイルを .minecraft/resourcepacks/ フォルダへ移動', 'Minecraftの「設定 → リソースパック」から有効化'],
+      },
+      {
+        h2: 'きれいな背景を作るコツ',
+        p: ['完全な2:1比率の球面パノラマ（例：4096×2048）を使用してください。通常のスクリーンショットや2:1以外の画像では、回転時につなぎ目や歪みが発生します。'],
+      },
+    ],
+  },
 };
 
 const PAGES = [
@@ -1156,6 +1378,189 @@ const PAGES = [
         faq: [
           { q: '書き出した.HDRは本物の32ビットHDRライティングになりますか？', a: 'いいえ。AI生成画像は8ビットであり、.HDR書き出し時も元のダイナミックレンジをそのまま保持します。' },
           { q: 'AIによるHDRI生成は無料ですか？', a: 'AI生成にはクレジットが必要ですが、ブラウザ上でのプレビューと形式書き出しは無料です。' }
+        ]
+      }
+    }
+  },
+  {
+    id: 'hdri-viewer',
+    slug: 'hdri-viewer',
+    translations: {
+      en: {
+        title: 'HDRI Viewer Online — Free .HDR Viewer & Cubemap Export',
+        description: 'Open and inspect 32-bit Radiance .HDR environment maps online. Exposure controls, Little Planet preview, and 6-face cubemap export in your browser.',
+        keywords: 'hdri viewer, open hdr online, hdr panorama viewer, radiance hdr viewer, ibl environment map viewer',
+        h1: 'HDRI Viewer Online — Free .HDR Viewer',
+        sub: 'Open Radiance .hdr environment maps locally with -10 to +6 EV exposure, ACES tone mapping, and 6-face PNG cubemap export.',
+        faq: [
+          { q: 'Does HDRI Viewer upload my .hdr file?', a: 'No. Radiance .hdr decoding and WebGL rendering happen locally in your browser.' },
+          { q: 'Is OpenEXR (.exr) supported?', a: 'Not currently. This viewer decodes Radiance .hdr as well as PNG, JPG, and WebP equirectangular images.' }
+        ]
+      },
+      zh: {
+        title: '在线 HDRI 查看器 — 免费 Radiance .HDR 预览与曝光调节',
+        description: '在浏览器本地打开并检查 32 位 Radiance .HDR 环境贴图。支持 -10 至 +6 EV 曝光调节、ACES 色调映射与 6 面立方体贴图导出，免上传免费。',
+        keywords: '在线HDRI查看器, HDR文件预览, Radiance HDR查看器, Blender环境贴图预览, HDR转立方体贴图',
+        h1: '免费在线 HDRI 查看器（.HDR 预览）',
+        sub: '免上传本地解码 Radiance .hdr 环境贴图，支持 -10 至 +6 EV 曝光调节、小行星视图及 6 面 PNG 立方体导出。',
+        faq: [
+          { q: '打开 .HDR 文件会上传到服务器吗？', a: '不会。所有 Radiance .hdr 解码、曝光色调映射与 WebGL 渲染均在你的浏览器本地完成。' },
+          { q: '支持 OpenEXR (.exr) 格式吗？', a: '当前仅支持 Radiance .hdr 以及常规 PNG/JPG/WebP 等距柱状全景图，暂不支持 .exr 解码。' }
+        ]
+      },
+      es: {
+        title: 'Visor HDRI Online — Abrir .HDR Gratis y Exportar Cubemap',
+        description: 'Abre e inspecciona mapas de entorno Radiance .HDR de 32 bits en tu navegador. Control de exposición, mapeo tonal ACES y exportación de cubemap sin subir archivos.',
+        keywords: 'visor hdri online, abrir archivo hdr, visor radiance hdr, mapa entorno 360, hdr a cubemap',
+        h1: 'Visor HDRI Online Gratis (.HDR)',
+        sub: 'Inspecciona archivos Radiance .hdr localmente con exposición de -10 a +6 EV, mapeo tonal ACES y exportación a PNG o cubemap de 6 caras.',
+        faq: [
+          { q: '¿Se sube mi archivo .hdr al servidor?', a: 'No. La decodificación Radiance .hdr y el render WebGL se ejecutan localmente en tu navegador.' },
+          { q: '¿Es compatible con archivos OpenEXR (.exr)?', a: 'No por ahora. Admite Radiance .hdr además de panoramas equirrectangulares PNG, JPG y WebP.' }
+        ]
+      },
+      de: {
+        title: 'HDRI Viewer Online — Kostenloser .HDR-Viewer & Cubemap-Export',
+        description: 'Öffne und prüfe 32-Bit-Radiance-.HDR-Umgebungskarten lokal im Browser. Belichtungsregler (-10 bis +6 EV), ACES-Tonemapping und 6-Seiten-Cubemap-Export.',
+        keywords: 'hdri viewer online, hdr datei öffnen, radiance hdr viewer, umgebungskarte vorschau, hdr zu cubemap',
+        h1: 'Kostenloser HDRI Viewer Online (.HDR)',
+        sub: 'Dekodiere Radiance-.hdr-Dateien lokal mit Belichtungssteuerung (-10 bis +6 EV), ACES-Tonemapping und PNG/Cubemap-Export.',
+        faq: [
+          { q: 'Wird meine .hdr-Datei hochgeladen?', a: 'Nein. Radiance-.hdr-Dekodierung und WebGL-Darstellung laufen vollständig lokal in deinem Browser.' },
+          { q: 'Wird OpenEXR (.exr) unterstützt?', a: 'Derzeit nicht. Unterstützt werden Radiance .hdr sowie reguläre PNG-, JPG- und WebP-Panoramen.' }
+        ]
+      },
+      ja: {
+        title: 'HDRIビューアー オンライン — 無料.HDRプレビュー・露出調整',
+        description: '32ビットRadiance .HDR環境マップをブラウザ上で無料プレビュー。-10〜+6 EVの露出調整、ACESトーンマッピング、6面キューブマップ書き出しに対応（アップロード不要）。',
+        keywords: 'HDRIビューアー, HDR オンライン 表示, Radiance HDR ビューアー, 環境マップ 確認, HDR キューブマップ',
+        h1: '無料HDRIビューアー（オンライン.HDR確認）',
+        sub: 'Radiance .hdrファイルをアップロードせずローカル表示。-10〜+6 EVの露出調整やPNG・6面キューブマップ書き出しに対応。',
+        faq: [
+          { q: '.HDRファイルはサーバーにアップロードされますか？', a: 'いいえ。Radiance .hdrのデコードとWebGL描画はすべてブラウザ内でローカル処理されます。' },
+          { q: 'OpenEXR（.exr）ファイルは開けますか？', a: '現在はRadiance .hdrとPNG・JPG・WebPの2:1パノラマに対応しており、.exrは非対応です。' }
+        ]
+      }
+    }
+  },
+  {
+    id: 'hdri-to-cubemap',
+    slug: 'hdri-to-cubemap',
+    translations: {
+      en: {
+        title: 'HDRI to Cubemap Converter — Convert .HDR to 6 PNG Faces',
+        description: 'Decode a Radiance .hdr panorama, adjust exposure, and export six tone-mapped PNG cube faces as a ZIP. Free, local processing. OpenEXR is not supported.',
+        keywords: 'hdri to cubemap, convert hdri to cubemap, hdri to 6 cube faces, radiance hdr cubemap slicer',
+        h1: 'HDRI to Cubemap Converter (.HDR to 6 Faces)',
+        sub: 'Decode Radiance .hdr locally, tune exposure, and export six 8-bit tone-mapped PNG cube faces in one ZIP.',
+        faq: [
+          { q: 'Are the exported cube faces 32-bit HDR?', a: 'No. The tool outputs six tone-mapped 8-bit PNG skybox faces (512, 1024, or 2048 px).' },
+          { q: 'Does it support OpenEXR (.exr)?', a: 'No. OpenEXR is not supported; use Radiance .hdr or standard 2:1 panoramas.' }
+        ]
+      },
+      zh: {
+        title: 'HDRI 转 Cubemap 转换器 — 免费 .HDR 切 6 面 PNG 立方体贴图',
+        description: '在浏览器本地解码 Radiance .hdr 全景图，调节曝光后一键导出 6 张色调映射 8 位 PNG 立方体面 ZIP。免费免上传，暂不支持 OpenEXR。',
+        keywords: 'HDRI转Cubemap, HDR转立方体贴图, HDR切6面天空盒, Unity HDRI天空盒, Three.js Cubemap',
+        h1: 'HDRI 转 Cubemap 立方体贴图转换器',
+        sub: '本地解码 Radiance .hdr 并调节曝光，一键切出 6 张 8 位 PNG 天空盒面（ZIP 打包，不支持 OpenEXR）。',
+        faq: [
+          { q: '导出的 6 张立方体面是 32 位 HDR 吗？', a: '不是。导出结果为经过曝光与色调映射的 8-bit PNG 天空盒图片（可选 512、1024 或 2048 像素）。' },
+          { q: '支持 OpenEXR (.exr) 转换吗？', a: '暂不支持 OpenEXR，仅支持 Radiance .hdr 及常规 2:1 全景图。' }
+        ]
+      },
+      es: {
+        title: 'Convertidor HDRI a Cubemap — .HDR a 6 Caras PNG Gratis',
+        description: 'Decodifica un panorama Radiance .hdr, ajusta la exposición y exporta seis caras de cubemap PNG de 8 bits en ZIP. Gratis y local; OpenEXR no es compatible.',
+        keywords: 'hdri a cubemap, convertir hdri a cubemap, hdr a 6 caras png, skybox unity, cubemap threejs',
+        h1: 'Convertidor de HDRI a Cubemap (6 Caras PNG)',
+        sub: 'Decodifica Radiance .hdr localmente, ajusta la exposición y descarga 6 caras PNG de 8 bits en un ZIP.',
+        faq: [
+          { q: '¿Las 6 caras exportadas son HDR de 32 bits?', a: 'No. Son imágenes PNG de 8 bits con mapeo tonal (512, 1024 o 2048 px) listas para skybox.' },
+          { q: '¿Admite archivos OpenEXR (.exr)?', a: 'No. OpenEXR no es compatible; usa Radiance .hdr o panoramas 2:1 estándar.' }
+        ]
+      },
+      de: {
+        title: 'HDRI zu Cubemap Konverter — .HDR in 6 PNG-Seiten umwandeln',
+        description: 'Dekodiere ein Radiance-.hdr-Panorama, stelle die Belichtung ein und exportiere sechs tonemappte 8-Bit-PNG-Cubemap-Seiten als ZIP. Kostenlos und lokal; kein OpenEXR.',
+        keywords: 'hdri zu cubemap, hdr in cubemap umwandeln, hdr 6 seiten png, unity skybox, threejs cubemap',
+        h1: 'HDRI zu Cubemap Konverter (6 PNG-Seiten)',
+        sub: 'Dekodiere Radiance-.hdr lokal, passe die Belichtung an und lade 6 tonemappte 8-Bit-PNG-Seiten als ZIP herunter.',
+        faq: [
+          { q: 'Sind die exportierten Cubemap-Seiten 32-Bit-HDR?', a: 'Nein. Exportiert werden sechs tonemappte 8-Bit-PNG-Bilder (512, 1024 oder 2048 px) für Skyboxes.' },
+          { q: 'Wird OpenEXR (.exr) unterstützt?', a: 'Nein. OpenEXR wird nicht unterstützt; bitte nutze Radiance .hdr oder normale 2:1-Panoramen.' }
+        ]
+      },
+      ja: {
+        title: 'HDRIからキューブマップ変換 — 無料.HDR→6面PNG書き出し',
+        description: 'Radiance .hdrパノラマをブラウザでデコードし、露出調整後にトーンマップ済み6面PNGキューブマップをZIP書き出し。無料・ローカル処理（OpenEXR非対応）。',
+        keywords: 'HDRI キューブマップ 変換, HDR 6面 分割, Unity スカイボックス 作成, Three.js キューブマップ',
+        h1: 'HDRI→キューブマップ変換ツール（6面PNG）',
+        sub: 'Radiance .hdrをローカルで露出調整し、8ビットPNGの6面スカイボックスをZIPで一括書き出しできます。',
+        faq: [
+          { q: '書き出される6面画像は32ビットHDRですか？', a: 'いいえ。トーンマップ済みの8ビットPNG画像（512 / 1024 / 2048 px）として出力されます。' },
+          { q: 'OpenEXR（.exr）の変換に対応していますか？', a: 'いいえ。OpenEXRは非対応で、Radiance .hdrおよび通常の2:1パノラマに対応しています。' }
+        ]
+      }
+    }
+  },
+  {
+    id: 'minecraft-panorama-maker',
+    slug: 'minecraft-panorama-maker',
+    translations: {
+      en: {
+        title: 'Minecraft Panorama Maker — Free Title Screen Pack',
+        description: 'Convert any 360° panorama into a Minecraft title screen resource pack (panorama_0.png to 5.png). Free, client-side, instant ZIP export.',
+        keywords: 'minecraft panorama maker, minecraft title screen panorama, panorama_0 to 5 png, minecraft resource pack',
+        h1: 'Minecraft Panorama Maker — Title Screen Resource Pack',
+        sub: 'Slice any 2:1 panorama into panorama_0.png through panorama_5.png with pack.mcmeta in one ready-to-use ZIP.',
+        faq: [
+          { q: 'What files are inside the downloaded ZIP?', a: 'Six oriented cube face PNGs (panorama_0.png to panorama_5.png) plus pack.mcmeta ready for .minecraft/resourcepacks/.' },
+          { q: 'Does it work with Minecraft 1.21?', a: 'Yes. Drop the ZIP into your resourcepacks folder and enable it in Options -> Resource Packs.' }
+        ]
+      },
+      zh: {
+        title: 'Minecraft 全景背景制作器 — 免费标题画面资源包生成',
+        description: '将任意 360° 全景图一键转换为 Minecraft 标题画面资源包（panorama_0.png 至 panorama_5.png + pack.mcmeta）。免费本地处理，即时导出 ZIP。',
+        keywords: 'Minecraft全景制作, 我的世界标题背景, panorama_0到5, Minecraft资源包生成器, Minecraft 1.21全景',
+        h1: 'Minecraft 全景制作器（标题画面资源包）',
+        sub: '一键将 2:1 全景图切分为 panorama_0.png 至 panorama_5.png 并打包 pack.mcmeta，放进 resourcepacks 即用。',
+        faq: [
+          { q: '下载的 ZIP 资源包里包含哪些文件？', a: '包含按游戏方向排好的 panorama_0.png 到 panorama_5.png 六张图，以及自动生成的 pack.mcmeta。' },
+          { q: '怎么安装到 Minecraft Java 版？', a: '直接把 ZIP 放进 .minecraft/resourcepacks/ 文件夹，然后在游戏内「选项 → 资源包」启用即可。' }
+        ]
+      },
+      es: {
+        title: 'Creador de Panoramas para Minecraft — Pack de Menú Gratis',
+        description: 'Convierte cualquier panorama 360° en un paquete de recursos para la pantalla de título de Minecraft (panorama_0.png a 5.png + pack.mcmeta). Gratis y local en ZIP.',
+        keywords: 'creador panorama minecraft, fondo menu minecraft, panorama_0 a 5 png, resource pack minecraft 1.21',
+        h1: 'Creador de Panoramas para Minecraft',
+        sub: 'Corta cualquier panorama 2:1 en panorama_0.png a panorama_5.png con pack.mcmeta en un ZIP listo para instalar.',
+        faq: [
+          { q: '¿Qué archivos incluye el ZIP descargado?', a: 'Las seis caras orientadas (panorama_0.png a panorama_5.png) más pack.mcmeta listo para .minecraft/resourcepacks/.' },
+          { q: '¿Funciona en Minecraft 1.21?', a: 'Sí. Coloca el ZIP en tu carpeta resourcepacks y actívalo en Opciones → Paquetes de recursos.' }
+        ]
+      },
+      de: {
+        title: 'Minecraft Panorama Maker — Kostenloses Titelbild-Pack',
+        description: 'Wandle jedes 360°-Panorama in ein Minecraft-Titelbildschirm-Ressourcenpaket um (panorama_0.png bis 5.png + pack.mcmeta). Kostenlos, lokal und sofort als ZIP.',
+        keywords: 'minecraft panorama maker, minecraft hintergrund erstellen, panorama_0 bis 5 png, minecraft resource pack 1.21',
+        h1: 'Minecraft Panorama Maker (Titelbildschirm-Pack)',
+        sub: 'Schneide jedes 2:1-Panorama in panorama_0.png bis panorama_5.png inklusive pack.mcmeta als fertiges ZIP.',
+        faq: [
+          { q: 'Welche Dateien enthält das heruntergeladene ZIP?', a: 'Alle sechs korrekt ausgerichteten PNG-Seiten (panorama_0.png bis panorama_5.png) plus pack.mcmeta für .minecraft/resourcepacks/.' },
+          { q: 'Funktioniert das Paket mit Minecraft 1.21?', a: 'Ja. Einfach die ZIP-Datei in den Ordner resourcepacks kopieren und unter Optionen → Ressourcenpakete aktivieren.' }
+        ]
+      },
+      ja: {
+        title: 'Minecraftパノラマ作成ツール — 無料タイトル背景パック生成',
+        description: '360°パノラマ画像をMinecraftタイトル画面用リソースパック（panorama_0.png〜5.png＋pack.mcmeta）に自動変換。無料・ローカル処理でZIPを即出力。',
+        keywords: 'Minecraft パノラマ 作成, マイクラ タイトル背景, panorama_0 5 png, マインクラフト リソースパック 1.21',
+        h1: 'Minecraftパノラマメーカー（タイトル背景作成）',
+        sub: '2:1パノラマをpanorama_0.png〜panorama_5.pngへ自動分割し、pack.mcmeta付きリソースパックZIPを作成します。',
+        faq: [
+          { q: 'ダウンロードされるZIPには何が入っていますか？', a: '正しい向きに分割されたpanorama_0.png〜panorama_5.pngの6枚と、そのまま使えるpack.mcmetaが同梱されます。' },
+          { q: 'Minecraft 1.21でも使えますか？', a: 'はい。ZIPを.minecraft/resourcepacks/に入れて、ゲーム内の「設定 → リソースパック」から有効化してください。' }
         ]
       }
     }

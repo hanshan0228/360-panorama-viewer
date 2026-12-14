@@ -1,4 +1,4 @@
-import { useLanguage, useTranslation } from '../../utils/i18n';
+import { useLanguage, useTranslation, withLanguageHref } from '../../utils/i18n';
 import { commerceMessages } from '../../utils/commerceTranslations';
 import { useEffect, useState } from 'react';
 import {
@@ -45,7 +45,8 @@ function classifyShareCategory(title: string): ShowcaseCategory {
 export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: ShowcasePageProps) {
   const t = useTranslation(commerceMessages);
   const [lang] = useLanguage();
-  const localHref = (path: string) => lang === 'en' ? path : `${path}?lang=${lang}`;
+  const localHref = (path: string) => withLanguageHref(path, lang);
+  const localRel = lang === 'en' ? undefined : 'nofollow';
   const [shares, setShares] = useState<PublicShare[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadedThumbs, setLoadedThumbs] = useState<Record<string, boolean>>({});
@@ -90,7 +91,7 @@ export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: Sho
     <div className="space-y-16 pb-16">
       {/* Breadcrumbs */}
       <nav className="flex items-center gap-2 text-xs text-cyan-400/70 pt-2">
-        <a href={localHref("/")} className="hover:text-cyan-300 transition-colors">{t("Home")}</a>
+        <a href={localHref("/")} rel={localRel} className="hover:text-cyan-300 transition-colors">{t("Home")}</a>
         <span>/</span>
         <span className="text-white font-medium">{t("360° Panorama Showcase")}</span>
       </nav>
@@ -211,7 +212,7 @@ export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: Sho
                 key={share.id}
                 className="group rounded-2xl overflow-hidden border border-cyan-500/20 bg-[#030c1d]/80 hover:border-cyan-400/60 transition-colors flex flex-col"
               >
-                <a href={localHref(`/s/${share.id}`)} className="block relative">
+                <a href={localHref(`/s/${share.id}`)} rel={localRel} className="block relative">
                   <div className={`aspect-[2/1] overflow-hidden ${loadedThumbs[share.id] ? 'bg-[#020914]' : 'bg-gradient-to-br from-[#061833] via-[#082240] to-[#041225] animate-pulse'}`}>
                     <img
                       src={`/api/shares/${share.id}/thumbnail`}
@@ -232,7 +233,7 @@ export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: Sho
                   )}
                 </a>
                 <div className="p-4 flex items-center justify-between gap-3">
-                  <a href={localHref(`/s/${share.id}`)} className="min-w-0 flex-1 space-y-1">
+                  <a href={localHref(`/s/${share.id}`)} rel={localRel} className="min-w-0 flex-1 space-y-1">
                     <h3 className="text-sm font-bold text-white truncate group-hover:text-cyan-300 transition-colors">
                       {share.title}
                     </h3>
@@ -285,7 +286,7 @@ export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: Sho
             </div>
             <p className="text-cyan-100/75">
               {t("Generate an equirectangular scene with AI text prompts, convert a flat photo with")}{' '}
-              <a className="text-cyan-300 underline hover:text-cyan-200" href={localHref("/photo-to-360-converter/")}>{t("Photo to 360")}</a>{t(", or drop in an Insta360 / Ricoh Theta export.")}
+              <a className="text-cyan-300 underline hover:text-cyan-200" href={localHref("/photo-to-360-converter/")} rel={localRel}>{t("Photo to 360")}</a>{t(", or drop in an Insta360 / Ricoh Theta export.")}
             </p>
           </li>
           <li className="space-y-2">
@@ -343,13 +344,13 @@ export function ShowcasePage({ onOpenInStudio, onOpenStudio, onOpenViewer }: Sho
         </p>
         <p>
           {t("For VR and game production the same files feed a second pipeline. Slice them into six faces with the")}{' '}
-          <a className="text-cyan-300 underline hover:text-cyan-200" href={localHref("/cubemap-generator/")}>{t("cubemap generator")}</a>{t(", export environment lighting with an")}{' '}
-          <a className="text-cyan-300 underline hover:text-cyan-200" href={localHref("/ai-hdri-generator/")}>{t("AI HDRI generator")}</a>{t(", or turn a still panorama into a looping clip with")}{' '}
-          <a className="text-cyan-300 underline hover:text-cyan-200" href={localHref("/360-photo-to-video/")}>{t("360 photo to video")}</a>{t(". Viewing and local conversion run in your browser. AI generation sends references to the service; publishing a share uploads a sharing copy.")}
+          <a className="text-cyan-300 underline hover:text-cyan-200" href={localHref("/cubemap-generator/")} rel={localRel}>{t("cubemap generator")}</a>{t(", export environment lighting with an")}{' '}
+          <a className="text-cyan-300 underline hover:text-cyan-200" href={localHref("/ai-hdri-generator/")} rel={localRel}>{t("AI HDRI generator")}</a>{t(", or turn a still panorama into a looping clip with")}{' '}
+          <a className="text-cyan-300 underline hover:text-cyan-200" href={localHref("/360-photo-to-video/")} rel={localRel}>{t("360 photo to video")}</a>{t(". Viewing and local conversion run in your browser. AI generation sends references to the service; publishing a share uploads a sharing copy.")}
         </p>
         <p>
           {t("Looking for somewhere to view a panorama you already own? Open it in the")}{' '}
-          <a className="text-cyan-300 underline hover:text-cyan-200" href={localHref("/360-panorama-viewer/")}>{t("free 360° panorama viewer")}</a>{' '}
+          <a className="text-cyan-300 underline hover:text-cyan-200" href={localHref("/360-panorama-viewer/")} rel={localRel}>{t("free 360° panorama viewer")}</a>{' '}
           {t("and paste it straight from your clipboard — no upload, no watermark, no signup.")}
         </p>
       </section>
