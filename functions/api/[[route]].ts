@@ -291,6 +291,9 @@ async function initializeDb(db: D1Database): Promise<void> {
         currency TEXT NOT NULL DEFAULT 'usd',
         amount_cents INTEGER NOT NULL,
         credits INTEGER NOT NULL,
+        country TEXT NOT NULL DEFAULT '',
+        source TEXT NOT NULL DEFAULT '',
+        abandon_reason TEXT NOT NULL DEFAULT '',
         created_at TEXT NOT NULL
       );
     `),
@@ -360,6 +363,16 @@ async function initializeDb(db: D1Database): Promise<void> {
       await db.prepare('ALTER TABLE users ADD COLUMN actual_cost_usd REAL NOT NULL DEFAULT 0').run();
     } catch {
       // Another isolate may have completed the same migration concurrently.
+    }
+  }
+  const orderColumns = await db.prepare('PRAGMA table_info(orders)').all<{ name: string }>();
+  for (const col of ['country', 'source', 'abandon_reason']) {
+    if (!orderColumns.results.some(column => column.name === col)) {
+      try {
+        await db.prepare(`ALTER TABLE orders ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`).run();
+      } catch {
+        // Another isolate may have completed the same migration concurrently.
+      }
     }
   }
 }
@@ -498,6 +511,43 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           return session ? db.prepare('SELECT * FROM users WHERE id = ?').bind(session.user_id).first() : null;
         },
       });
+    }
+
+    if (pathname === '/api/checkout/abandon-feedback' && request.method === 'POST') {
+      if (!env.DB) return jsonResponse({ success: false, error: 'Database unavailable' }, 503);
+      const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+      const session = token
+        ? await env.DB.prepare('SELECT user_id FROM user_sessions WHERE token = ? AND expires_at > ?')
+            .bind(token, Date.now()).first<{ user_id: string }>()
+        : null;
+      if (!session?.user_id) return jsonResponse({ success: false, error: 'Unauthorized' }, 401);
+      const body = await request.json().catch(() => ({})) as { orderId?: string; reason?: string };
+      const reason = String(body.reason || '').trim().slice(0, 80);
+      const orderId = String(body.orderId || '').trim().slice(0, 120);
+      if (!reason) return jsonResponse({ success: false, error: 'Missing reason' }, 400);
+      if (orderId) {
+        await env.DB.prepare(
+          `UPDATE orders
+           SET status = CASE WHEN status = 'pending' THEN 'cancelled' ELSE status END,
+               abandon_reason = ?
+           WHERE checkout_session_id = ? AND user_id = ? AND status IN ('pending', 'cancelled', 'failed', 'expired')`
+        ).bind(reason, orderId, session.user_id).run();
+      } else {
+        const recent = await env.DB.prepare(
+          `SELECT checkout_session_id FROM orders
+           WHERE user_id = ? AND status IN ('pending', 'cancelled')
+           ORDER BY created_at DESC LIMIT 1`
+        ).bind(session.user_id).first<{ checkout_session_id: string }>();
+        if (recent?.checkout_session_id) {
+          await env.DB.prepare(
+            `UPDATE orders
+             SET status = CASE WHEN status = 'pending' THEN 'cancelled' ELSE status END,
+                 abandon_reason = ?
+             WHERE checkout_session_id = ? AND user_id = ?`
+          ).bind(reason, recent.checkout_session_id, session.user_id).run();
+        }
+      }
+      return jsonResponse({ success: true });
     }
 
     // Public Pricing / Billing Rules Query

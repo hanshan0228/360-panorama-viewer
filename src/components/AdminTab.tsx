@@ -295,6 +295,9 @@ export function AdminTab() {
     currency: string;
     credits: number;
     gateway: string;
+    country?: string;
+    source?: string;
+    abandonReason?: string;
     createdAt: string;
   }>>([]);
 
@@ -2762,7 +2765,7 @@ export function AdminTab() {
                 <span>结账订单与弃单台账 (Checkout Orders — Waffo / PayPal / 积分包)</span>
               </h4>
               <span className="text-[11px] font-mono text-slate-400">
-                共 {checkoutOrders.length} 笔 · 待支付/弃单 {checkoutOrders.filter((o) => o.status !== 'paid').length} 笔 · 已支付 {checkoutOrders.filter((o) => o.status === 'paid').length} 笔
+                共 {checkoutOrders.length} 笔 · 未付款/弃单 {checkoutOrders.filter((o) => !['paid', 'fulfilled'].includes(o.status)).length} 笔 · 已支付 {checkoutOrders.filter((o) => ['paid', 'fulfilled'].includes(o.status)).length} 笔
               </span>
             </div>
 
@@ -2795,8 +2798,20 @@ export function AdminTab() {
                           </span>
                         </td>
                         <td className="px-4 py-3">
-                          <div className="font-medium text-white">{ord.userName || ord.userId}</div>
+                          <div className="font-medium text-white flex items-center gap-1.5">
+                            <span>{ord.userName || ord.userId}</span>
+                            {ord.country && (
+                              <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-mono">
+                                {ord.country}
+                              </span>
+                            )}
+                          </div>
                           <div className="text-[11px] text-slate-500 font-mono">{ord.userEmail}</div>
+                          {ord.source && (
+                            <div className="text-[10px] text-slate-500 font-mono truncate max-w-[200px]" title={ord.source}>
+                              入口: {ord.source}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           <span className="uppercase font-mono text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-200">
@@ -2812,13 +2827,32 @@ export function AdminTab() {
                         <td className="px-4 py-3">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${
-                              ord.status === 'paid'
+                              ['paid', 'fulfilled'].includes(ord.status)
                                 ? 'bg-emerald-500/20 text-emerald-300'
-                                : 'bg-amber-500/20 text-amber-300'
+                                : ord.status === 'failed'
+                                  ? 'bg-rose-500/20 text-rose-300'
+                                  : ord.status === 'cancelled' || ord.status === 'expired'
+                                    ? 'bg-slate-700/60 text-slate-300'
+                                    : 'bg-amber-500/20 text-amber-300'
                             }`}
                           >
-                            {ord.status === 'paid' ? '已支付' : ord.status === 'pending' ? '待支付 / 弃单' : ord.status}
+                            {['paid', 'fulfilled'].includes(ord.status)
+                              ? '已支付'
+                              : ord.status === 'failed'
+                                ? '支付失败'
+                                : ord.status === 'cancelled'
+                                  ? '用户取消'
+                                  : ord.status === 'expired'
+                                    ? '超时过期'
+                                    : ord.status === 'pending'
+                                      ? '待支付 / 弃单'
+                                      : ord.status}
                           </span>
+                          {ord.abandonReason && (
+                            <div className="mt-1 text-[10px] text-rose-300/90 font-mono max-w-[220px] break-words" title={ord.abandonReason}>
+                              原因: {ord.abandonReason}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-right font-mono text-slate-400 text-[11px]">
                           {formatAdminTimestamp(ord.createdAt)}

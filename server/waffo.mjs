@@ -301,6 +301,12 @@ function evaluateWaffoEvent(event, order, user, expectedMode) {
   if (eventType === 'refund.succeeded') {
     return { action: 'refund_invoice', orderId: order.checkoutSessionId, subscriptionId: data.orderId || order.checkoutSessionId };
   }
+  const failEvents = ['order.failed', 'order.expired', 'order.canceled', 'order.cancelled', 'payment.failed', 'checkout.session.expired', 'subscription.payment_failed'];
+  if (failEvents.includes(eventType)) {
+    const status = eventType.includes('expired') ? 'expired' : eventType.includes('cancel') ? 'cancelled' : 'failed';
+    const reason = String(data.failureReason || data.declineReason || data.errorMessage || data.errorCode || data.paymentStatus || eventType).trim().slice(0, 80);
+    return { action: 'mark_order_failed', orderId: order.checkoutSessionId, status, reason };
+  }
   if (user.status !== 'active') {
     return { action: 'reject', reason: 'Payment does not match an active local order or user' };
   }
@@ -640,6 +646,9 @@ export async function handleWaffoRequest({ request, env, ledger, authenticate, f
         fetchImpl,
       });
 
+      const reqCountry = String(request.cf?.country || request.headers.get('cf-ipcountry') || '').trim().toUpperCase().slice(0, 8);
+      const reqSource = String(body.source || (() => { try { return new URL(request.headers.get('referer') || '').pathname; } catch { return ''; } })()).trim().slice(0, 64);
+
       await ledger.insertOrder({
         checkoutSessionId: localOrderId,
         userId: user.id,
@@ -649,6 +658,9 @@ export async function handleWaffoRequest({ request, env, ledger, authenticate, f
         currency: 'usd',
         amountCents: pack.amountCents,
         credits: pack.credits,
+        country: reqCountry,
+        source: reqSource,
+        abandonReason: '',
         createdAt: new Date().toISOString(),
       });
 
@@ -682,6 +694,9 @@ export async function handleWaffoRequest({ request, env, ledger, authenticate, f
         fetchImpl,
       });
 
+      const reqCountry = String(request.cf?.country || request.headers.get('cf-ipcountry') || '').trim().toUpperCase().slice(0, 8);
+      const reqSource = String(body.source || (() => { try { return new URL(request.headers.get('referer') || '').pathname; } catch { return ''; } })()).trim().slice(0, 64);
+
       await ledger.insertOrder({
         checkoutSessionId: localOrderId,
         userId: user.id,
@@ -691,6 +706,9 @@ export async function handleWaffoRequest({ request, env, ledger, authenticate, f
         currency: 'usd',
         amountCents: offer.amountCents,
         credits: offer.credits,
+        country: reqCountry,
+        source: reqSource,
+        abandonReason: '',
         createdAt: new Date().toISOString(),
       });
 
@@ -736,21 +754,43 @@ export function createD1WaffoLedger(db) {
     async findUser(userId) {
       return (await db.prepare('SELECT * FROM users WHERE id = ?').bind(userId).first()) || null;
     },
-    insertOrder: (row) =>
-      db.prepare(
-        `INSERT INTO orders (checkout_session_id, user_id, status, plan, billing_cycle, currency, amount_cents, credits, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).bind(
-        row.checkoutSessionId,
-        row.userId,
-        row.status,
-        row.plan,
-        row.billingCycle,
-        row.currency,
-        row.amountCents,
-        row.credits,
-        row.createdAt
-      ).run(),
+    insertOrder: async (row) => {
+      try {
+        return await db.prepare(
+          `INSERT INTO orders (checkout_session_id, user_id, status, plan, billing_cycle, currency, amount_cents, credits, country, source, abandon_reason, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(
+          row.checkoutSessionId,
+          row.userId,
+          row.status,
+          row.plan,
+          row.billingCycle,
+          row.currency,
+          row.amountCents,
+          row.credits,
+          row.country || '',
+          row.source || '',
+          row.abandonReason || '',
+          row.createdAt
+        ).run();
+      } catch (err) {
+        if (!String(err?.message || err).toLowerCase().includes('no such column')) throw err;
+        return db.prepare(
+          `INSERT INTO orders (checkout_session_id, user_id, status, plan, billing_cycle, currency, amount_cents, credits, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(
+          row.checkoutSessionId,
+          row.userId,
+          row.status,
+          row.plan,
+          row.billingCycle,
+          row.currency,
+          row.amountCents,
+          row.credits,
+          row.createdAt
+        ).run();
+      }
+    },
     async applyDecision(eventKey, order, decision) {
       const now = new Date().toISOString();
       const statements = [
@@ -849,6 +889,12 @@ export function createD1WaffoLedger(db) {
             ).bind(now, now, order.userId)
           );
         }
+      } else if (decision.action === 'mark_order_failed') {
+        statements.push(
+          db.prepare(
+            `UPDATE orders SET status = ?, abandon_reason = ? WHERE checkout_session_id = ? AND status = 'pending'`
+          ).bind(decision.status, decision.reason || '', decision.orderId)
+        );
       }
 
       await db.batch(statements);
@@ -908,7 +954,7 @@ export function createJsonWaffoLedger(read, write) {
         const now = new Date().toISOString();
         const user = store.users.find((u) => u.id === order.userId);
         if (!user) throw new Error('Account unavailable');
-        if (user.status !== 'active' && !['cancel_subscription', 'refund_invoice'].includes(decision.action)) {
+        if (user.status !== 'active' && !['cancel_subscription', 'refund_invoice', 'mark_order_failed'].includes(decision.action)) {
           throw new Error('Account unavailable');
         }
 
@@ -998,6 +1044,12 @@ export function createJsonWaffoLedger(read, write) {
             }
             const activeSubs = store.subscriptions.filter((s) => s.userId === user.id && s.status === 'active');
             user.plan = activeSubs.some((s) => s.plan === 'enterprise') ? 'enterprise' : activeSubs.length ? 'pro' : 'free';
+          }
+        } else if (decision.action === 'mark_order_failed') {
+          const localOrder = store.orders.find((o) => (o.checkoutSessionId ?? o.checkout_session_id) === decision.orderId);
+          if (localOrder && localOrder.status === 'pending') {
+            localOrder.status = decision.status;
+            localOrder.abandonReason = decision.reason || '';
           }
         }
       }),

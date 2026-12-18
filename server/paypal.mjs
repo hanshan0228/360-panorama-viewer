@@ -70,6 +70,9 @@ export function formatAdminBilling({ subscriptions = [], paypalSubscriptions = [
         currency: row.currency || 'USD',
         credits: Number(row.credits || 0),
         gateway: row.gateway || detectOrderGateway(id),
+        country: row.country || '',
+        source: row.source || '',
+        abandonReason: row.abandonReason ?? row.abandon_reason ?? '',
         createdAt: row.createdAt ?? row.created_at ?? '',
       };
     }),
@@ -313,6 +316,8 @@ export async function handlePayPalRequest({ request, env, ledger, authenticate, 
         !['www.paypal.com', 'www.sandbox.paypal.com'].includes(approvedUrl?.hostname)) {
         throw new Error('PayPal did not return a valid approval URL');
       }
+      const reqCountry = String(request.cf?.country || request.headers.get('cf-ipcountry') || '').trim().toUpperCase().slice(0, 8);
+      const reqSource = String(body.source || (() => { try { return new URL(request.headers.get('referer') || '').pathname; } catch { return ''; } })()).trim().slice(0, 64);
       await ledger.insertOrder({
         checkoutSessionId: remote.id,
         userId: user.id,
@@ -322,6 +327,9 @@ export async function handlePayPalRequest({ request, env, ledger, authenticate, 
         currency: 'usd',
         amountCents: pack.amountCents,
         credits: pack.credits,
+        country: reqCountry,
+        source: reqSource,
+        abandonReason: '',
         createdAt: new Date().toISOString(),
       });
       return reply({ success: true, orderId: remote.id, approvalUrl });
@@ -462,10 +470,21 @@ export function createD1PayPalLedger(db) {
       ]);
       if (!await db.prepare('SELECT id FROM invoices WHERE id = ?').bind(invoiceId).first()) throw new Error('Payment has not been fulfilled');
     },
-    insertOrder: row => db.prepare(`INSERT INTO orders (checkout_session_id, user_id, status, plan, billing_cycle, currency, amount_cents, credits, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(
-        row.checkoutSessionId, row.userId, row.status, row.plan, row.billingCycle, row.currency, row.amountCents, row.credits, row.createdAt
-      ).run(),
+    insertOrder: async row => {
+      try {
+        return await db.prepare(`INSERT INTO orders (checkout_session_id, user_id, status, plan, billing_cycle, currency, amount_cents, credits, country, source, abandon_reason, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(
+            row.checkoutSessionId, row.userId, row.status, row.plan, row.billingCycle, row.currency, row.amountCents, row.credits,
+            row.country || '', row.source || '', row.abandonReason || '', row.createdAt
+          ).run();
+      } catch (err) {
+        if (!String(err?.message || err).toLowerCase().includes('no such column')) throw err;
+        return db.prepare(`INSERT INTO orders (checkout_session_id, user_id, status, plan, billing_cycle, currency, amount_cents, credits, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(
+            row.checkoutSessionId, row.userId, row.status, row.plan, row.billingCycle, row.currency, row.amountCents, row.credits, row.createdAt
+          ).run();
+      }
+    },
     findOrder: async orderId => {
       const row = await db.prepare(`SELECT checkout_session_id AS checkoutSessionId, user_id AS userId, status, plan, billing_cycle AS billingCycle, currency, amount_cents AS amountCents, credits, created_at AS createdAt FROM orders WHERE checkout_session_id = ?`).bind(orderId).first();
       return row || null;
