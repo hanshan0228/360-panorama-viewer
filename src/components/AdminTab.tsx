@@ -2821,7 +2821,7 @@ export function AdminTab() {
                           </span>
                         </td>
                         <td className="px-4 py-3 text-right font-mono text-slate-400 text-[11px]">
-                          {ord.createdAt}
+                          {formatAdminTimestamp(ord.createdAt)}
                         </td>
                       </tr>
                     ))
