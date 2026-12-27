@@ -615,6 +615,8 @@ export interface AdminWorkItem {
   ready: number;
   thumbnail: string;
   deleted_at: number | null;
+  stored_bytes?: number;
+  storage_backend?: string;
 }
 
 export interface AdminShareItem {
@@ -679,12 +681,37 @@ export interface AdminUserDetail {
   reviews: AdminQualityReviewItem[];
 }
 
+export interface AdminStorageSummary {
+  backend: 'kv' | 'r2';
+  usedBytes: number;
+  limitBytes: number;
+  usagePct: number;
+  activeCount: number;
+  unreadyCount: number;
+  unreadyBytes: number;
+  tombstoneCount: number;
+  tombstoneBytes: number;
+  reclaimableFree30dCount: number;
+  reclaimableFree30dBytes: number;
+  sharesUsedBytes: number;
+  sharesLimitBytes: number;
+  sharesUsagePct: number;
+  topOwners: Array<{
+    owner_id: string;
+    user_email: string | null;
+    plan: string | null;
+    cnt: number;
+    bytes: number;
+  }>;
+}
+
 export interface AdminWorksOverview {
   success: boolean;
   totalWorks: number;
   works: AdminWorkItem[];
   shares: AdminShareItem[];
   reviews: AdminQualityReviewItem[];
+  storage?: AdminStorageSummary | null;
 }
 
 export async function adminFetchUserDetailServer(userId: string): Promise<AdminUserDetail | null> {
@@ -767,6 +794,53 @@ export async function adminRevokeShareServer(
     });
     const data = await res.json().catch(() => ({}));
     return { success: res.ok && Boolean(data.success), error: data.error };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : 'Network error' };
+  }
+}
+
+export async function adminDeleteWorkServer(
+  id: string
+): Promise<{ success: boolean; bytesFreed?: number; error?: string }> {
+  try {
+    const res = await fetch('/api/admin/works/delete', {
+      method: 'POST',
+      headers: getAdminHeaders(),
+      body: JSON.stringify({ id }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return {
+      success: res.ok && Boolean(data.success),
+      bytesFreed: typeof data.bytesFreed === 'number' ? data.bytesFreed : 0,
+      error: data.error,
+    };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : 'Network error' };
+  }
+}
+
+export async function adminCleanupWorksStorageServer(
+  freeOlderThanDays = 30
+): Promise<{
+  success: boolean;
+  tombstonesCleaned?: number;
+  staleCleaned?: number;
+  expiredFreeCleaned?: number;
+  watermarkEvicted?: number;
+  bytesFreed?: number;
+  error?: string;
+}> {
+  try {
+    const res = await fetch('/api/admin/works/cleanup', {
+      method: 'POST',
+      headers: getAdminHeaders(),
+      body: JSON.stringify({ freeOlderThanDays }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      return { success: false, error: data.error || `HTTP ${res.status}` };
+    }
+    return data;
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : 'Network error' };
   }

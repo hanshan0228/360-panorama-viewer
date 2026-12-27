@@ -109,6 +109,8 @@ import {
   adminFetchWorkOriginalServer,
   adminSaveWorkThumbnailServer,
   adminRevokeShareServer,
+  adminDeleteWorkServer,
+  adminCleanupWorksStorageServer,
   type AdminUserDetail,
   type AdminWorksOverview,
   fetchHomepagePanoramaMeta,
@@ -479,6 +481,8 @@ export function AdminTab() {
   const [activityQuery, setActivityQuery] = useState('');
   const [activityView, setActivityView] = useState<'works' | 'shares' | 'reviews'>('works');
   const [activityOffset, setActivityOffset] = useState(0);
+  const [deletingWorkId, setDeletingWorkId] = useState<string | null>(null);
+  const [cleaningStorage, setCleaningStorage] = useState(false);
   const [revokingShareId, setRevokingShareId] = useState<string | null>(null);
   const [backfillStatus, setBackfillStatus] = useState<{ running: boolean; done: number; total: number } | null>(null);
   const backfillAbortRef = useRef<AbortController | null>(null);
@@ -646,6 +650,48 @@ export function AdminTab() {
     if (activeSubSection === 'activity') {
       loadActivityOverview(activityQuery, activityOffset);
     }
+  };
+
+  const handleDeleteWork = async (workId: string) => {
+    if (!window.confirm('确认永久删除该作品原图并释放云端存储空间？删除后不可恢复。')) return;
+    setDeletingWorkId(workId);
+    const res = await adminDeleteWorkServer(workId);
+    setDeletingWorkId(null);
+    if (!res.success) {
+      showToast(res.error || '删除作品失败');
+      return;
+    }
+    const freedMb = ((res.bytesFreed || 0) / 1048576).toFixed(2);
+    showToast(`作品已删除，释放 ${freedMb} MiB 云端空间。`);
+    if (userDetailOpen && userDetail?.user?.id) {
+      handleOpenUserDetail(userDetail.user.id, true);
+    }
+    if (activeSubSection === 'activity') {
+      loadActivityOverview(activityQuery, activityOffset);
+    }
+  };
+
+  const handleCleanupStorage = async () => {
+    if (cleaningStorage) return;
+    setCleaningStorage(true);
+    const res = await adminCleanupWorksStorageServer(30);
+    setCleaningStorage(false);
+    if (!res.success) {
+      showToast(res.error || '清理空间失败');
+      return;
+    }
+    const freedMb = ((res.bytesFreed || 0) / 1048576).toFixed(2);
+    const totalCount =
+      (res.tombstonesCleaned || 0) +
+      (res.staleCleaned || 0) +
+      (res.expiredFreeCleaned || 0) +
+      (res.watermarkEvicted || 0);
+    showToast(
+      totalCount > 0
+        ? `清理完成：共回收 ${totalCount} 条记录，释放 ${freedMb} MiB 空间。`
+        : '当前没有可自动回收的过期或僵尸作品。'
+    );
+    loadActivityOverview(activityQuery, activityOffset);
   };
 
   // Login handler with Dual Mode Support (Real Server Authentication vs Offline Demo Fallback)
@@ -2382,6 +2428,81 @@ export function AdminTab() {
             </div>
           </div>
 
+          {isServerMode && activityOverview?.storage && (() => {
+            const st = activityOverview.storage;
+            const usedMb = (st.usedBytes / 1048576).toFixed(1);
+            const limitMb = (st.limitBytes / 1048576).toFixed(0);
+            const sharesMb = (st.sharesUsedBytes / 1048576).toFixed(1);
+            const sharesLimitMb = (st.sharesLimitBytes / 1048576).toFixed(0);
+            const isDanger = st.usagePct >= 90;
+            const isWarn = st.usagePct >= 75 && st.usagePct < 90;
+            const barClass = isDanger
+              ? 'bg-red-500'
+              : isWarn
+              ? 'bg-amber-400'
+              : 'bg-cyan-400';
+            const borderClass = isDanger
+              ? 'border-red-500/50 bg-red-950/20'
+              : isWarn
+              ? 'border-amber-500/40 bg-amber-950/15'
+              : 'border-slate-800 bg-slate-900/60';
+            const reclaimMb = ((st.unreadyBytes + st.tombstoneBytes + st.reclaimableFree30dBytes) / 1048576).toFixed(1);
+            return (
+              <div className={`p-4 rounded-2xl border space-y-3 ${borderClass}`}>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                      <span>云端作品库容量水位</span>
+                      <span className="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 font-mono text-[10px] uppercase">
+                        {st.backend}
+                      </span>
+                      {isDanger && (
+                        <span className="px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 text-[10px]">
+                          高水位告警 · 自动淘汰已启用
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      作品库：<span className="text-slate-200 font-mono">{usedMb} / {limitMb} MiB ({st.usagePct}%)</span>
+                      {' · '}分享库：<span className="text-slate-200 font-mono">{sharesMb} / {sharesLimitMb} MiB ({st.sharesUsagePct}%)</span>
+                      {' · '}可回收（僵尸 {st.unreadyCount} / 30天免费旧图 {st.reclaimableFree30dCount}）：
+                      <span className="text-amber-300 font-mono">{reclaimMb} MiB</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={cleaningStorage}
+                    onClick={() => void handleCleanupStorage()}
+                    className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 cursor-pointer disabled:opacity-50 shrink-0"
+                  >
+                    {cleaningStorage ? '清理中...' : '一键清理过期/僵尸空间'}
+                  </button>
+                </div>
+                <div className="w-full h-2 bg-slate-950 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full transition-all ${barClass}`}
+                    style={{ width: `${Math.min(100, Math.max(1, st.usagePct))}%` }}
+                  />
+                </div>
+                {st.topOwners && st.topOwners.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                    <span>占用 Top：</span>
+                    {st.topOwners.map((o) => (
+                      <button
+                        key={o.owner_id}
+                        type="button"
+                        onClick={() => handleOpenUserDetail(o.owner_id)}
+                        className="px-2 py-0.5 rounded-lg bg-slate-950/70 border border-slate-800 hover:border-cyan-500/50 text-slate-300 font-mono cursor-pointer"
+                      >
+                        {o.user_email || o.owner_id} ({o.cnt}张 · {(o.bytes / 1048576).toFixed(1)}M)
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           <div className="flex items-center gap-2">
             {(
               [
@@ -2448,7 +2569,12 @@ export function AdminTab() {
                       </p>
                       <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
                         <span className="truncate">{w.model}</span>
-                        <span>{formatAdminTimestamp(w.created_at)}</span>
+                        <span>
+                          {typeof w.stored_bytes === 'number' && w.stored_bytes > 0
+                            ? `${(w.stored_bytes / 1048576).toFixed(2)}M · `
+                            : ''}
+                          {formatAdminTimestamp(w.created_at)}
+                        </span>
                       </div>
                       <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
                         <button
@@ -2459,13 +2585,23 @@ export function AdminTab() {
                           {w.user_email || w.user_name || w.owner_id}
                         </button>
                         {w.ready === 1 && !w.deleted_at && (
-                          <button
-                            type="button"
-                            onClick={() => handleOpenWorkLightbox(w)}
-                            className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] shrink-0 cursor-pointer"
-                          >
-                            查看原图
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenWorkLightbox(w)}
+                              className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] cursor-pointer"
+                            >
+                              查看原图
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deletingWorkId === w.id}
+                              onClick={() => void handleDeleteWork(w.id)}
+                              className="px-2 py-1 rounded bg-red-950/70 hover:bg-red-900/80 border border-red-500/30 text-red-300 text-[11px] cursor-pointer disabled:opacity-50"
+                            >
+                              {deletingWorkId === w.id ? '删除中' : '删除'}
+                            </button>
+                          </div>
                         )}
                       </div>
                     </div>

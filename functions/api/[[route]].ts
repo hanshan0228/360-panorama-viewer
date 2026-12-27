@@ -1,10 +1,18 @@
 import { reviewPanorama, buildQualityRetryPrompt, DEFAULT_PANORAMA_REVIEW_MODEL } from '../../server/panoramaQuality.mjs';
-import { WORK_STORAGE_LIMIT, SHARE_STORAGE_LIMIT, ensureByteAccounting } from '../../server/storageBudget.mjs';
+import { WORK_STORAGE_LIMIT, R2_WORK_STORAGE_LIMIT, SHARE_STORAGE_LIMIT, ensureByteAccounting } from '../../server/storageBudget.mjs';
 import { riskSchema, consumeLimit, sourceKey, acquireGeneration, readJsonLimited, GENERATION_WORKFLOW_TIMEOUT_MS } from '../../server/risk.mjs';
 import { registrationAgeError, AGE_SCREEN_DENIED } from '../../src/utils/registrationAge.mjs';
 import { emailVerificationSchema, verificationConfig, checkVerificationChallenge, createD1VerificationLedger, handleEmailVerification, sendVerificationEmail } from '../../server/emailVerification.mjs';
 import { marketingSchema, marketingSendsSchema, consentStatement, handleUnsubscribe, sendReminderBatch, sendWelcomeEmail, sendLifecycleBatch, sendAbandonedCheckoutBatch } from '../../server/marketing.mjs';
-import { handleWorksRequest, saveGeneratedWork, workSchema } from '../../server/works.mjs';
+import {
+  handleWorksRequest,
+  saveGeneratedWork,
+  workSchema,
+  runWorkStorageMaintenance,
+  getWorkStorageStats,
+  adminDeleteWork,
+  readWorkOriginalStream,
+} from '../../server/works.mjs';
 import { handleShareRequest, shareSchema } from '../../server/shares.mjs';
 import { referralSchemaStatements, normalizeReferralCode, recordReferral, claimReferralReward, getReferralSummary, getAdminGrowthOverview, saveGrowthConfig } from '../../server/referrals.mjs';
 // Cloudflare Pages Functions - Edge Commercial Backend with D1 Persistence
@@ -51,6 +59,7 @@ interface Env {
   MAX_DAILY_FREE_CREDITS?: string;
   MAX_CONCURRENT_GENERATIONS?: string;
   PANORAMA_SHARES?: KVNamespace;
+  PANORAMA_WORKS_R2?: R2Bucket;
   ADMIN_USERNAME?: string;
   ADMIN_PASSWORD?: string;
   STRIPE_SECRET_KEY?: string;
@@ -460,7 +469,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     }
 
     if (pathname === '/api/works' || pathname.startsWith('/api/works/')) {
-      return handleWorksRequest({ request, db: env.DB, storage: env.PANORAMA_SHARES });
+      return handleWorksRequest({ request, db: env.DB, storage: env.PANORAMA_SHARES, r2: env.PANORAMA_WORKS_R2 });
     }
 
     if (pathname === '/api/shares' || pathname.startsWith('/api/shares/')) {
@@ -836,10 +845,11 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       }
       if (mismatch !== 0) return jsonResponse({ error: 'Unauthorized' }, 403);
       if (!env.DB) return jsonResponse({ error: 'Database unavailable' }, 503);
-      const [abandoned, reminders, lifecycle] = await Promise.allSettled([
+      const [abandoned, reminders, lifecycle, storageMaintenance] = await Promise.allSettled([
         sendAbandonedCheckoutBatch({ db: env.DB, env }),
         sendReminderBatch({ db: env.DB, env }),
         sendLifecycleBatch({ db: env.DB, env }),
+        runWorkStorageMaintenance({ db: env.DB, storage: env.PANORAMA_SHARES, r2: env.PANORAMA_WORKS_R2 }),
       ]);
       const format = (r: PromiseSettledResult<unknown>) =>
         r.status === 'fulfilled' ? r.value : { error: r.reason instanceof Error ? r.reason.message : 'failed' };
@@ -848,6 +858,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         abandoned: format(abandoned),
         reminders: format(reminders),
         lifecycle: format(lifecycle),
+        storageMaintenance: format(storageMaintenance),
       });
     }
     if (pathname === '/api/user/verify-email' || pathname === '/api/user/send-verification') {
@@ -1305,7 +1316,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const shares = await env.DB.prepare('SELECT COALESCE(SUM(stored_bytes),0) AS bytes FROM panorama_shares').first();
         const counters = await env.DB.prepare("SELECT key,used,expires_at FROM risk_counters WHERE key IN ('trial-global','generation-all','generation-free','generation-attempts','generation-free-attempts','share-read-global','original-read-global') AND expires_at > ?").bind(Date.now()).all();
         const leases = await env.DB.prepare('SELECT COUNT(*) AS count FROM generation_leases WHERE expires_at > ?').bind(Date.now()).first();
-        return jsonResponse({ works: { ...works, limit: WORK_STORAGE_LIMIT }, shares: { ...shares, limit: SHARE_STORAGE_LIMIT }, counters: counters.results, leases,
+        const worksLimit = env.PANORAMA_WORKS_R2 ? R2_WORK_STORAGE_LIMIT : WORK_STORAGE_LIMIT;
+        return jsonResponse({ works: { ...works, limit: worksLimit, backend: env.PANORAMA_WORKS_R2 ? 'r2' : 'kv' }, shares: { ...shares, limit: SHARE_STORAGE_LIMIT }, counters: counters.results, leases,
           limits: { totalDailyCredits: env.MAX_DAILY_GENERATION_CREDITS ?? '1000', freeDailyCredits: env.MAX_DAILY_FREE_CREDITS ?? '100', concurrent: env.MAX_CONCURRENT_GENERATIONS ?? '4', enabled: env.GENERATION_ENABLED !== 'false', trialEnabled: env.FREE_TRIAL_ENABLED !== 'false' } });
       }
 
@@ -1473,13 +1485,14 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         }
         const reviewWhere = reviewClauses.length ? `WHERE ${reviewClauses.join(' AND ')}` : '';
 
-        const [countRow, works, shares, reviews] = await Promise.all([
+        const workStorage = await getWorkStorageStats({ db: env.DB, r2: env.PANORAMA_WORKS_R2 }).catch(() => null);
+        const [countRow, works, shares, reviews, shareBytesRow, topOwners] = await Promise.all([
           safeFirst<{ total: number }>(
             `SELECT COUNT(*) AS total FROM panorama_works w LEFT JOIN users u ON u.id = w.owner_id ${workWhere}`,
             ...workBinds
           ),
           safeAll(
-            `SELECT w.id, w.owner_id, u.email AS user_email, u.name AS user_name, w.prompt, w.model, w.resolution, w.width, w.height, w.mime, w.parts, w.created_at, w.ready, w.thumbnail, w.deleted_at
+            `SELECT w.id, w.owner_id, u.email AS user_email, u.name AS user_name, w.prompt, w.model, w.resolution, w.width, w.height, w.mime, w.parts, w.created_at, w.ready, w.thumbnail, w.deleted_at, w.stored_bytes, w.storage_backend
              FROM panorama_works w LEFT JOIN users u ON u.id = w.owner_id ${workWhere}
              ORDER BY w.created_at DESC LIMIT ? OFFSET ?`,
             ...workBinds,
@@ -1498,15 +1511,63 @@ export const onRequest: PagesFunction<Env> = async (context) => {
              ORDER BY r.created_at DESC LIMIT 40`,
             ...reviewBinds
           ),
+          safeFirst<{ bytes: number }>('SELECT COALESCE(SUM(stored_bytes), 0) AS bytes FROM panorama_shares'),
+          safeAll<{ owner_id: string; user_email: string; plan: string; cnt: number; bytes: number }>(
+            `SELECT w.owner_id, u.email AS user_email, u.plan, COUNT(*) AS cnt, COALESCE(SUM(w.stored_bytes), 0) AS bytes
+             FROM panorama_works w LEFT JOIN users u ON u.id = w.owner_id
+             WHERE w.stored_bytes > 0
+             GROUP BY w.owner_id
+             ORDER BY bytes DESC LIMIT 5`
+          ),
         ]);
 
+        const sharesUsedBytes = Number(shareBytesRow?.bytes || 0);
         return jsonResponse({
           success: true,
           totalWorks: Number(countRow?.total || 0),
           works,
           shares,
           reviews,
+          storage: workStorage
+            ? {
+                ...workStorage,
+                sharesUsedBytes,
+                sharesLimitBytes: SHARE_STORAGE_LIMIT,
+                sharesUsagePct: Math.min(100, Math.round((sharesUsedBytes / SHARE_STORAGE_LIMIT) * 1000) / 10),
+                topOwners,
+              }
+            : null,
         });
+      }
+
+      if (pathname === '/api/admin/works/delete' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as { id?: unknown };
+        const id = typeof body?.id === 'string' ? body.id.trim() : '';
+        const result = await adminDeleteWork({
+          db: env.DB,
+          storage: env.PANORAMA_SHARES,
+          r2: env.PANORAMA_WORKS_R2,
+          workId: id,
+        });
+        return jsonResponse(result, result.success ? 200 : (result.status || 400));
+      }
+
+      if (pathname === '/api/admin/works/cleanup' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as { freeOlderThanDays?: unknown; maxDeletes?: unknown };
+        const days = typeof body?.freeOlderThanDays === 'number' && Number.isFinite(body.freeOlderThanDays)
+          ? Math.max(1, Math.min(365, Math.floor(body.freeOlderThanDays)))
+          : 30;
+        const maxDeletes = typeof body?.maxDeletes === 'number' && Number.isFinite(body.maxDeletes)
+          ? Math.max(1, Math.min(100, Math.floor(body.maxDeletes)))
+          : 40;
+        const result = await runWorkStorageMaintenance({
+          db: env.DB,
+          storage: env.PANORAMA_SHARES,
+          r2: env.PANORAMA_WORKS_R2,
+          freeOlderThanDays: days,
+          maxDeletes,
+        });
+        return jsonResponse({ success: true, ...result });
       }
 
       if (pathname === '/api/admin/works/image' && request.method === 'GET') {
@@ -1514,52 +1575,23 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (!/^[a-f0-9]{32}$/.test(id)) {
           return jsonResponse({ error: 'Invalid work id' }, 400);
         }
-        if (!env.PANORAMA_SHARES) {
+        if (!env.PANORAMA_SHARES && !env.PANORAMA_WORKS_R2) {
           return jsonResponse({ error: 'Private cloud history is unavailable on this server.' }, 503);
         }
-        const work = await safeFirst<{ id: string; mime: string; parts: number; ready: number }>(
-          'SELECT id, mime, parts, ready FROM panorama_works WHERE id = ? AND ready = 1',
+        await getWorkStorageStats({ db: env.DB, r2: env.PANORAMA_WORKS_R2 }).catch(() => null);
+        const work = await safeFirst<{ id: string; mime: string; parts: number; ready: number; storage_backend?: string }>(
+          'SELECT id, mime, parts, ready, storage_backend FROM panorama_works WHERE id = ? AND ready = 1',
           id
         );
         if (!work) {
           return jsonResponse({ error: 'Work not found' }, 404);
         }
-        let first = await env.PANORAMA_SHARES.get(`work:${id}:0`, 'text');
-        if (!first) {
-          return jsonResponse({ error: 'Original image is no longer in KV storage.' }, 404);
-        }
-        let index = -1;
-        const safeMime = /^image\/(?:png|jpeg|webp)$/.test(String(work.mime || '')) ? work.mime : 'image/png';
-        const encoder = new TextEncoder();
-        const stream = new ReadableStream({
-          async pull(controller) {
-            try {
-              if (index === -1) {
-                controller.enqueue(encoder.encode(`{"imageUrl":"data:${safeMime};base64,`));
-                index = 0;
-                return;
-              }
-              if (index >= work.parts) {
-                controller.enqueue(encoder.encode('"}'));
-                controller.close();
-                return;
-              }
-              const part = index === 0 ? first : await env.PANORAMA_SHARES.get(`work:${id}:${index}`, 'text');
-              if (!part) throw new Error('Image storage chunk missing');
-              controller.enqueue(encoder.encode(part));
-              first = null;
-              index++;
-            } catch (err) {
-              controller.error(err);
-            }
-          },
-        });
-        return new Response(stream, {
-          headers: {
-            'Content-Type': 'application/json',
-            'Cache-Control': 'no-store',
-            'Access-Control-Allow-Origin': '*',
-          },
+        return readWorkOriginalStream({
+          work,
+          storage: env.PANORAMA_SHARES,
+          r2: env.PANORAMA_WORKS_R2,
+          extraHeaders: { 'Access-Control-Allow-Origin': '*' },
+          missingKvStatus: 404,
         });
       }
 
@@ -1599,6 +1631,16 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         )
           .bind(Date.now(), shareId)
           .run();
+        if (env.PANORAMA_SHARES) {
+          try {
+            await env.PANORAMA_SHARES.delete(`panorama:${shareId}`);
+            await env.DB.prepare('UPDATE panorama_shares SET stored_bytes = 0 WHERE id = ? AND revoked_at IS NOT NULL')
+              .bind(shareId)
+              .run();
+          } catch {
+            // Keep stored_bytes reserved if KV delete failed.
+          }
+        }
         return jsonResponse({
           success: true,
           shareId,
@@ -2536,7 +2578,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             const updated = await env.DB.prepare('SELECT credits_balance FROM users WHERE id = ?')
               .bind(user.id)
               .first<{ credits_balance: number }>();
-            const library = await saveGeneratedWork({ db: env.DB, storage: env.PANORAMA_SHARES, user, imageUrl, prompt, model, resolution }).catch(() => ({ saved: false, error: 'Cloud history could not save this image. Download it before leaving the page.' }));
+            const library = await saveGeneratedWork({ db: env.DB, storage: env.PANORAMA_SHARES, r2: env.PANORAMA_WORKS_R2, user, imageUrl, prompt, model, resolution }).catch(() => ({ saved: false, error: 'Cloud history could not save this image. Download it before leaving the page.' }));
             return jsonResponse({
               success: true,
               library,
@@ -2561,6 +2603,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             const library = await saveGeneratedWork({
               db: env.DB,
               storage: env.PANORAMA_SHARES,
+              r2: env.PANORAMA_WORKS_R2,
               user,
               imageUrl,
               prompt,
@@ -2675,7 +2718,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             }, 422);
           }
 
-          const library = await saveGeneratedWork({ db: env.DB, storage: env.PANORAMA_SHARES, user, imageUrl, prompt, model, resolution }).catch(() => ({ saved: false, error: 'Cloud history could not save this image. Download it before leaving the page.' }));
+          const library = await saveGeneratedWork({ db: env.DB, storage: env.PANORAMA_SHARES, r2: env.PANORAMA_WORKS_R2, user, imageUrl, prompt, model, resolution }).catch(() => ({ saved: false, error: 'Cloud history could not save this image. Download it before leaving the page.' }));
           return jsonResponse({
             success: true,
             library,

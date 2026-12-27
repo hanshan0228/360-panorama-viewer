@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { saveGeneratedWork, handleWorksRequest } from '../server/works.mjs';
+import { saveGeneratedWork, handleWorksRequest, runWorkStorageMaintenance, adminDeleteWork, getWorkStorageStats } from '../server/works.mjs';
 const imageUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADUlEQVR42mNk+P+/HgAFhAJ/wRZeOQAAAABJRU5ErkJggg==';
 function fixture(t) {
  const sqlite = new DatabaseSync(':memory:'); t.after(() => sqlite.close());
@@ -294,4 +294,123 @@ test('thumbnail writes and deletes work when column is NOT NULL DEFAULT empty st
  assert.equal((await f.call('/'+saved.id+'/thumbnail','owner','POST',body)).status,409);
  assert.equal((await f.call('/'+saved.id,'owner','POST')).status,200);
  assert.equal(f.sqlite.prepare('SELECT thumbnail FROM panorama_works WHERE id = ?').get(saved.id).thumbnail,'');
+});
+
+
+test('saveGeneratedWork automatically reclaims stale unfinished reservations and oldest free works without touching paid works', async t => {
+  const sqlite = new DatabaseSync(':memory:');
+  t.after(() => sqlite.close());
+  sqlite.exec('CREATE TABLE users(id TEXT, status TEXT, plan TEXT); CREATE TABLE user_sessions(token TEXT, user_id TEXT, expires_at INTEGER)');
+  for (const [id, plan] of [['free_old', 'free'], ['paid_user', 'pro'], ['new_user', 'free']]) {
+    sqlite.prepare('INSERT INTO users VALUES (?,?,?)').run(id, 'active', plan);
+    sqlite.prepare('INSERT INTO user_sessions VALUES (?,?,?)').run(id, id, Date.now() + 60000);
+  }
+  const db = {
+    prepare(sql) {
+      let args = [];
+      const stmt = {
+        bind(...values) { args = values; return stmt; },
+        async run() { return { meta: { changes: Number(sqlite.prepare(sql).run(...args).changes) } }; },
+        async first() { return sqlite.prepare(sql).get(...args) || null; },
+        async all() { return { results: sqlite.prepare(sql).all(...args) }; },
+      };
+      return stmt;
+    },
+  };
+  const objects = new Map();
+  const storage = {
+    async put(k, v) { objects.set(k, v); },
+    async get(k) { return objects.get(k) || null; },
+    async delete(k) { objects.delete(k); },
+  };
+
+  // Seed one paid work (500 MiB, very old) and one free work (260 MiB, 2 hours old) + one stale unready row (8 MiB, 2 hours old) => 768 MiB full
+  const paid = await saveGeneratedWork({ db, storage, user: { id: 'paid_user', plan: 'pro' }, imageUrl, prompt: 'paid', model: 'm', resolution: '2K' });
+  const freeOld = await saveGeneratedWork({ db, storage, user: { id: 'free_old', plan: 'free' }, imageUrl, prompt: 'free old', model: 'm', resolution: '2K' });
+  const stale = await saveGeneratedWork({ db, storage, user: { id: 'free_old', plan: 'free' }, imageUrl, prompt: 'stale', model: 'm', resolution: '2K' });
+  const twoHoursAgo = Date.now() - 2 * 3600 * 1000;
+  sqlite.prepare('UPDATE panorama_works SET stored_bytes = ?, created_at = ? WHERE id = ?').run(500 * 1024 * 1024, twoHoursAgo - 86400000, paid.id);
+  sqlite.prepare('UPDATE panorama_works SET stored_bytes = ?, created_at = ? WHERE id = ?').run(260 * 1024 * 1024, twoHoursAgo, freeOld.id);
+  sqlite.prepare('UPDATE panorama_works SET ready = 0, stored_bytes = ?, created_at = ? WHERE id = ?').run(8 * 1024 * 1024, twoHoursAgo, stale.id);
+
+  // New user saves when global site storage is at 768 MiB -> stale row reclaimed first, letting save succeed without touching paid work!
+  const saved1 = await saveGeneratedWork({ db, storage, user: { id: 'new_user', plan: 'free' }, imageUrl, prompt: 'new1', model: 'm', resolution: '2K' });
+  assert.equal(saved1.saved, true);
+  assert.equal(sqlite.prepare('SELECT stored_bytes, deleted_at FROM panorama_works WHERE id = ?').get(stale.id).stored_bytes, 0);
+  assert.equal(sqlite.prepare('SELECT deleted_at FROM panorama_works WHERE id = ?').get(paid.id).deleted_at, null);
+
+  // Fill site again to exact 768 MiB so stale cleanup alone cannot help -> oldest free work (>1h) is evicted, paid work stays intact!
+  sqlite.prepare('UPDATE panorama_works SET stored_bytes = ? WHERE id = ?').run(268 * 1024 * 1024, freeOld.id);
+  const saved2 = await saveGeneratedWork({ db, storage, user: { id: 'new_user', plan: 'free' }, imageUrl, prompt: 'new2', model: 'm', resolution: '2K' });
+  assert.equal(saved2.saved, true);
+  const freeOldAfter = sqlite.prepare('SELECT stored_bytes, deleted_at FROM panorama_works WHERE id = ?').get(freeOld.id);
+  assert.equal(freeOldAfter.stored_bytes, 0);
+  assert.ok(freeOldAfter.deleted_at > 0);
+  assert.equal(sqlite.prepare('SELECT deleted_at FROM panorama_works WHERE id = ?').get(paid.id).deleted_at, null);
+});
+
+test('runWorkStorageMaintenance cleans expired free works (>30d) while preserving paid works and supports R2 dual-backend', async t => {
+  const sqlite = new DatabaseSync(':memory:');
+  t.after(() => sqlite.close());
+  sqlite.exec('CREATE TABLE users(id TEXT, status TEXT, plan TEXT); CREATE TABLE user_sessions(token TEXT, user_id TEXT, expires_at INTEGER)');
+  for (const [id, plan] of [['free1', 'free'], ['pro1', 'pro']]) {
+    sqlite.prepare('INSERT INTO users VALUES (?,?,?)').run(id, 'active', plan);
+    sqlite.prepare('INSERT INTO user_sessions VALUES (?,?,?)').run(id, id, Date.now() + 60000);
+  }
+  const db = {
+    prepare(sql) {
+      let args = [];
+      const stmt = {
+        bind(...values) { args = values; return stmt; },
+        async run() { return { meta: { changes: Number(sqlite.prepare(sql).run(...args).changes) } }; },
+        async first() { return sqlite.prepare(sql).get(...args) || null; },
+        async all() { return { results: sqlite.prepare(sql).all(...args) }; },
+      };
+      return stmt;
+    },
+  };
+  const kvObjects = new Map();
+  const storage = {
+    async put(k, v) { kvObjects.set(k, v); },
+    async get(k) { return kvObjects.get(k) || null; },
+    async delete(k) { kvObjects.delete(k); },
+  };
+  const r2Objects = new Map();
+  const r2 = {
+    async put(k, v) { r2Objects.set(k, v instanceof Uint8Array ? v : new Uint8Array(v)); },
+    async get(k) { const v = r2Objects.get(k); return v ? { async arrayBuffer() { return v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength); } } : null; },
+    async delete(k) { r2Objects.delete(k); },
+  };
+
+  // Save a KV legacy work for free1 (aged 40d) and pro1 (aged 40d)
+  const kvFree = await saveGeneratedWork({ db, storage, user: { id: 'free1', plan: 'free' }, imageUrl, prompt: 'old kv free', model: 'm', resolution: '1K' });
+  const kvPro = await saveGeneratedWork({ db, storage, user: { id: 'pro1', plan: 'pro' }, imageUrl, prompt: 'old kv pro', model: 'm', resolution: '1K' });
+  const fortyDaysAgo = Date.now() - 40 * 86400000;
+  sqlite.prepare('UPDATE panorama_works SET created_at = ? WHERE id IN (?, ?)').run(fortyDaysAgo, kvFree.id, kvPro.id);
+
+  // Save an R2 work for pro1
+  const r2Pro = await saveGeneratedWork({ db, storage, r2, user: { id: 'pro1', plan: 'pro' }, imageUrl, prompt: 'new r2 pro', model: 'm', resolution: '4K' });
+  assert.equal(r2Pro.saved, true);
+  assert.equal(r2Objects.has(`work/${r2Pro.id}`), true);
+
+  // Both legacy KV work and new R2 work read identically
+  const readKv = await handleWorksRequest({ db, storage, r2, request: new Request(`https://example.com/api/works/${kvPro.id}/original`, { headers: { Authorization: 'Bearer pro1' } }) });
+  assert.equal((await readKv.json()).imageUrl, imageUrl);
+  const readR2 = await handleWorksRequest({ db, storage, r2, request: new Request(`https://example.com/api/works/${r2Pro.id}/original`, { headers: { Authorization: 'Bearer pro1' } }) });
+  assert.equal((await readR2.json()).imageUrl, imageUrl);
+
+  // Maintenance cleans 40d-old free work, keeps both pro works
+  const stats = await getWorkStorageStats({ db, r2 });
+  assert.equal(stats.backend, 'r2');
+  assert.equal(stats.reclaimableFree30dCount, 1);
+
+  const report = await runWorkStorageMaintenance({ db, storage, r2, freeOlderThanDays: 30 });
+  assert.equal(report.expiredFreeCleaned, 1);
+  assert.equal(kvObjects.has(`work:${kvFree.id}:0`), false);
+  assert.equal(kvObjects.has(`work:${kvPro.id}:0`), true);
+
+  // Admin delete removes R2 work cleanly
+  const del = await adminDeleteWork({ db, storage, r2, workId: r2Pro.id });
+  assert.equal(del.success, true);
+  assert.equal(r2Objects.has(`work/${r2Pro.id}`), false);
 });

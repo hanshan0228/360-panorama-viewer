@@ -324,3 +324,62 @@ test('admin endpoints expose user behavior, attribution, works, full-res KV imag
   assert.equal(mePaidOrderRes.status, 200);
   assert.equal((await mePaidOrderRes.json()).user.hasPurchased, true);
 });
+
+
+test('admin works storage stats, delete, cleanup, and share revoke physical cleanup work end-to-end', async (t) => {
+  const database = new DatabaseSync(':memory:');
+  t.after(() => database.close());
+  database.exec(schemaSql);
+  const db = sqliteD1(database);
+  const kvStore = new Map();
+  const kv = {
+    async get(k) { return kvStore.get(k) ?? null; },
+    async put(k, v) { kvStore.set(k, v); },
+    async delete(k) { kvStore.delete(k); },
+  };
+
+  database.prepare(`INSERT INTO users (id, email, name, plan, credits_balance, credits_total, status, created_at) VALUES (?, ?, ?, ?, 3, 3, 'active', ?)`).run('usr_free', 'free@example.com', 'Free User', 'free', '2026-10-01T00:00:00Z');
+  database.prepare(`INSERT INTO users (id, email, name, plan, credits_balance, credits_total, status, created_at) VALUES (?, ?, ?, ?, 100, 100, 'active', ?)`).run('usr_pro', 'pro@example.com', 'Pro User', 'pro', '2026-10-01T00:00:00Z');
+
+  const oldFreeId = '11111111111111111111111111111111';
+  const proWorkId = '22222222222222222222222222222222';
+  const fortyDaysAgo = Date.now() - 40 * 86400000;
+  await kv.put(`work:${oldFreeId}:0`, 'QUJD');
+  await kv.put(`work:${proWorkId}:0`, 'REVG');
+  await kv.put('panorama:share_del', 'SHARE_DATA');
+
+  database.prepare(`INSERT INTO panorama_works (id, owner_id, prompt, model, resolution, width, height, mime, parts, created_at, ready, stored_bytes) VALUES (?, 'usr_free', 'old free', 'm', '2K', 2048, 1024, 'image/png', 1, ?, 1, 5000000)`).run(oldFreeId, fortyDaysAgo);
+  database.prepare(`INSERT INTO panorama_works (id, owner_id, prompt, model, resolution, width, height, mime, parts, created_at, ready, stored_bytes) VALUES (?, 'usr_pro', 'pro work', 'm', '4K', 4096, 2048, 'image/png', 1, ?, 1, 8000000)`).run(proWorkId, fortyDaysAgo);
+  database.prepare(`INSERT INTO panorama_shares (id, owner_id, title, width, height, size, allow_download, created_at, ready, listed, stored_bytes) VALUES ('share_del', 'usr_free', 'To revoke', 2048, 1024, 1024, 1, ?, 1, 1, 2000000)`).run(fortyDaysAgo);
+
+  const headers = await loginAdmin(db);
+
+  // /api/admin/works includes storage telemetry
+  const worksRes = await onRequest(makeCtx(db, { PANORAMA_SHARES: kv }, '/api/admin/works', 'GET', undefined, headers));
+  assert.equal(worksRes.status, 200);
+  const worksJson = await worksRes.json();
+  assert.equal(worksJson.storage.usedBytes, 13000000);
+  assert.equal(worksJson.storage.reclaimableFree30dCount, 1);
+  assert.equal(worksJson.storage.sharesUsedBytes, 2000000);
+
+  // /api/admin/shares/revoke deletes KV object and zeros stored_bytes
+  const revRes = await onRequest(makeCtx(db, { PANORAMA_SHARES: kv }, '/api/admin/shares/revoke', 'POST', { shareId: 'share_del' }, headers));
+  assert.equal(revRes.status, 200);
+  assert.equal(kvStore.has('panorama:share_del'), false);
+  assert.equal(database.prepare('SELECT stored_bytes FROM panorama_shares WHERE id = ?').get('share_del').stored_bytes, 0);
+
+  // /api/admin/works/cleanup cleans expired free work (>30d) and leaves pro work untouched
+  const cleanRes = await onRequest(makeCtx(db, { PANORAMA_SHARES: kv }, '/api/admin/works/cleanup', 'POST', { freeOlderThanDays: 30 }, headers));
+  assert.equal(cleanRes.status, 200);
+  const cleanJson = await cleanRes.json();
+  assert.equal(cleanJson.expiredFreeCleaned, 1);
+  assert.equal(cleanJson.bytesFreed, 5000000);
+  assert.equal(kvStore.has(`work:${oldFreeId}:0`), false);
+  assert.equal(kvStore.has(`work:${proWorkId}:0`), true);
+
+  // /api/admin/works/delete deletes pro work on explicit admin command
+  const delRes = await onRequest(makeCtx(db, { PANORAMA_SHARES: kv }, '/api/admin/works/delete', 'POST', { id: proWorkId }, headers));
+  assert.equal(delRes.status, 200);
+  assert.equal(kvStore.has(`work:${proWorkId}:0`), false);
+  assert.equal(database.prepare('SELECT stored_bytes FROM panorama_works WHERE id = ?').get(proWorkId).stored_bytes, 0);
+});
