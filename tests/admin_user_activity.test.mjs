@@ -383,3 +383,44 @@ test('admin works storage stats, delete, cleanup, and share revoke physical clea
   assert.equal(kvStore.has(`work:${proWorkId}:0`), false);
   assert.equal(database.prepare('SELECT stored_bytes FROM panorama_works WHERE id = ?').get(proWorkId).stored_bytes, 0);
 });
+
+
+test('admin service-notice endpoint is idempotent, awards bonus credits once, and sends via Resend', async (t) => {
+  const database = new DatabaseSync(':memory:');
+  t.after(() => database.close());
+  database.exec(schemaSql);
+  const db = sqliteD1(database);
+  database.prepare(`INSERT INTO users (id, email, name, plan, credits_balance, credits_total, status, created_at) VALUES (?, ?, ?, 'free', 1, 3, 'active', ?)`).run('usr_notice', 'user@example.com', 'User', '2026-12-26T00:00:00Z');
+  const headers = await loginAdmin(db);
+
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async (url, init) => {
+    if (String(url) === 'https://api.resend.com/emails') {
+      calls += 1;
+      const body = JSON.parse(String(init?.body || '{}'));
+      assert.equal(body.to[0], 'user@example.com');
+      return new Response(JSON.stringify({ id: 're_test_123' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return originalFetch(url, init);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const envExtra = { RESEND_API_KEY: 're_key', VERIFICATION_FROM_EMAIL: 'support@360panoramaviewer.com' };
+  const payload = { userId: 'usr_notice', subject: 'Apology', text: 'Credits added', idempotencyKey: 'inc-20261227-usr_notice', bonusCredits: 4 };
+  const r1 = await onRequest(makeCtx(db, envExtra, '/api/admin/users/service-notice', 'POST', payload, headers));
+  assert.equal(r1.status, 200);
+  const j1 = await r1.json();
+  assert.equal(j1.alreadySent, false);
+  assert.equal(j1.remainingCredits, 5);
+  assert.equal(j1.resendId, 're_test_123');
+  assert.equal(calls, 1);
+
+  // Repeat call is strictly idempotent: no second email and no double credit grant
+  const r2 = await onRequest(makeCtx(db, envExtra, '/api/admin/users/service-notice', 'POST', payload, headers));
+  assert.equal(r2.status, 200);
+  const j2 = await r2.json();
+  assert.equal(j2.alreadySent, true);
+  assert.equal(j2.remainingCredits, 5);
+  assert.equal(calls, 1);
+});

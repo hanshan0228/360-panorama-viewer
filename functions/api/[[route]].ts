@@ -1648,6 +1648,113 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         });
       }
 
+      // D1 Write: Send Idempotent Transactional Service Notice (+ Optional Bonus Credits) to an Existing User
+      if (pathname === '/api/admin/users/service-notice' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as {
+          userId?: unknown;
+          subject?: unknown;
+          text?: unknown;
+          idempotencyKey?: unknown;
+          bonusCredits?: unknown;
+        };
+        const userId = typeof body?.userId === 'string' ? body.userId.trim() : '';
+        const subject = typeof body?.subject === 'string' ? body.subject.trim() : '';
+        const text = typeof body?.text === 'string' ? body.text.trim() : '';
+        const idempotencyKey = typeof body?.idempotencyKey === 'string' ? body.idempotencyKey.trim() : '';
+        const bonusCredits = typeof body?.bonusCredits === 'number' && Number.isSafeInteger(body.bonusCredits)
+          ? body.bonusCredits
+          : 0;
+
+        if (!userId || !subject || subject.length > 200 || !text || text.length > 8000 || !/^[a-zA-Z0-9._:-]{6,120}$/.test(idempotencyKey)) {
+          return jsonResponse({ success: false, error: 'Invalid service notice payload' }, 400);
+        }
+        if (bonusCredits < 0 || bonusCredits > 50) {
+          return jsonResponse({ success: false, error: 'bonusCredits must be between 0 and 50' }, 400);
+        }
+        const fromEmail = (env.VERIFICATION_FROM_EMAIL || env.MARKETING_FROM_EMAIL || '').trim();
+        if (!env.RESEND_API_KEY || !fromEmail) {
+          return jsonResponse({ success: false, error: 'Email delivery service is not configured on this server.' }, 503);
+        }
+        const targetUser = await env.DB.prepare('SELECT id, email, name, status, credits_balance FROM users WHERE id = ?')
+          .bind(userId)
+          .first<{ id: string; email: string; name: string; status: string; credits_balance: number }>();
+        if (!targetUser || !targetUser.email || targetUser.id.startsWith('usr_guest')) {
+          return jsonResponse({ success: false, error: 'User not found' }, 404);
+        }
+
+        const eventId = `service-notice:${idempotencyKey}`;
+        const claim = await env.DB.prepare(
+          'INSERT OR IGNORE INTO processed_events (event_id, processed_at) VALUES (?, ?)'
+        ).bind(eventId, new Date().toISOString()).run();
+        if (!claim.meta?.changes) {
+          return jsonResponse({
+            success: true,
+            alreadySent: true,
+            userId: targetUser.id,
+            email: targetUser.email,
+            remainingCredits: targetUser.credits_balance,
+          });
+        }
+
+        if (bonusCredits > 0) {
+          await env.DB.prepare(
+            'UPDATE users SET credits_balance = credits_balance + ?, credits_total = credits_total + ? WHERE id = ?'
+          ).bind(bonusCredits, bonusCredits, targetUser.id).run();
+        }
+
+        try {
+          const resendRes = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            signal: AbortSignal.timeout(15000),
+            headers: {
+              Authorization: `Bearer ${env.RESEND_API_KEY}`,
+              'Content-Type': 'application/json',
+              'Idempotency-Key': `service-notice/${idempotencyKey}`,
+            },
+            body: JSON.stringify({
+              from: fromEmail,
+              to: [targetUser.email],
+              subject,
+              text,
+            }),
+          });
+          const resendBody = await resendRes.text();
+          let resendJson: any = null;
+          try { resendJson = JSON.parse(resendBody); } catch {}
+          if (!resendRes.ok || !resendJson?.id) {
+            if (resendRes.status >= 400 && resendRes.status < 500) {
+              if (bonusCredits > 0) {
+                await env.DB.prepare(
+                  'UPDATE users SET credits_balance = MAX(0, credits_balance - ?), credits_total = MAX(0, credits_total - ?) WHERE id = ?'
+                ).bind(bonusCredits, bonusCredits, targetUser.id).run();
+              }
+              await env.DB.prepare('DELETE FROM processed_events WHERE event_id = ?').bind(eventId).run();
+            }
+            return jsonResponse({
+              success: false,
+              error: `Resend HTTP ${resendRes.status}: ${resendBody.slice(0, 200)}`,
+            }, 502);
+          }
+          const updated = await env.DB.prepare('SELECT credits_balance FROM users WHERE id = ?')
+            .bind(targetUser.id)
+            .first<{ credits_balance: number }>();
+          return jsonResponse({
+            success: true,
+            alreadySent: false,
+            userId: targetUser.id,
+            email: targetUser.email,
+            bonusCredits,
+            remainingCredits: updated?.credits_balance ?? (targetUser.credits_balance + bonusCredits),
+            resendId: resendJson.id,
+          });
+        } catch (err) {
+          return jsonResponse({
+            success: false,
+            error: err instanceof Error ? err.message : 'Email delivery failed',
+          }, 502);
+        }
+      }
+
       // D1 Write: Adjust User Credits
       if (pathname === '/api/admin/users/credits' && request.method === 'POST') {
         const { userId, delta } = (await request.json().catch(() => ({}))) as { userId?: string; delta?: number };
