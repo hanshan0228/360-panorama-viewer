@@ -339,11 +339,12 @@
   .studio-viewer-heading p { font-size: .8rem; line-height: 1.45; }
   .studio-viewer-toolbar { padding: .75rem; gap: .5rem; }
   .studio-viewer-actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
-  .studio-viewer-upload { width: 100%; grid-column: 1 / -1; min-height: 42px; }
-  .studio-viewer-actions > button { min-height: 38px; padding-block: .4rem; padding-inline: .6rem; font-size: .75rem; }
+  .studio-viewer-upload { width: 100%; grid-column: 1 / -1; min-height: 44px; }
+  .studio-viewer-actions > button { min-height: 44px; padding-block: .45rem; padding-inline: .6rem; font-size: .75rem; }
+  .studio-viewer-actions > button:nth-last-of-type(3) { grid-column: 1 / -1; }
   .studio-viewer-more { width: 100%; grid-column: 1 / -1; order: 3; }
-  .studio-viewer-more > summary { min-height: 36px; padding: .45rem .7rem; font-size: .75rem; }
-  .studio-viewer-more :is(button) { min-height: 40px; }
+  .studio-viewer-more :is(button, summary) { min-height: 44px; }
+  .studio-viewer-more > summary { padding: .6rem .75rem; font-size: .75rem; }
   .studio-viewer-more > div { align-items: stretch; }
   .studio-viewer-poles { width: 100%; }
   .studio-viewer-stage { height: clamp(20rem, 52svh, 28rem); }
