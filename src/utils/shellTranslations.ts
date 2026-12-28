@@ -108,7 +108,15 @@ export const shellTranslations: TranslationMessages = {
     "Your payment is still processing. Refresh shortly to see updated credits.": "付款仍在处理中，请稍后刷新查看更新后的积分。",
     "Payment was cancelled. No charges were made.": "支付已取消，未产生任何费用。",
     "Verify your email to claim {credits} free starter credits and start generating.": "请验证邮箱以领取 {credits} 免费新手积分并开始生成全景图。",
-    "Verify or resend email": "验证或重发邮件"
+    "Verify or resend email": "验证或重发邮件",
+    "Friend gift: +{credits} free AI credits": "好友赠礼：+{credits} 免费 AI 积分",
+    "Your friend gifted you +{credits} bonus AI credits! Create a free account & verify your email to claim.": "好友赠送了你 +{credits} 额外 AI 积分！注册免费账号并验证邮箱即可领取。",
+    "+{credits} free credits per friend": "每邀一位好友得 +{credits} 免费积分",
+    "Free Credits: Invite a friend for +{credits} credits each · Publish to Showcase for +1 credit/day": "免费积分：邀请好友双方各得 +{credits} 积分 · 发布到作品展每日 +1 积分",
+    "Claim +{credits} →": "领取 +{credits} →",
+    "Earn →": "赚积分 →",
+    "Get Free Credits →": "领取免费积分 →",
+    "Showcase": "作品展"
   },
   "es": {
     "Google sign-in was cancelled.": "Se canceló el inicio de sesión con Google.",
@@ -216,7 +224,15 @@ export const shellTranslations: TranslationMessages = {
     "Your payment is still processing. Refresh shortly to see updated credits.": "Tu pago sigue procesándose. Actualiza en unos momentos para ver tus créditos.",
     "Payment was cancelled. No charges were made.": "El pago fue cancelado. No se realizó ningún cargo.",
     "Verify your email to claim {credits} free starter credits and start generating.": "Verifica tu correo para reclamar {credits} créditos iniciales gratuitos y empezar a generar.",
-    "Verify or resend email": "Verificar o reenviar correo"
+    "Verify or resend email": "Verificar o reenviar correo",
+    "Friend gift: +{credits} free AI credits": "Regalo de amigo: +{credits} créditos de IA gratis",
+    "Your friend gifted you +{credits} bonus AI credits! Create a free account & verify your email to claim.": "¡Tu amigo te regaló +{credits} créditos de IA extra! Crea una cuenta gratis y verifica tu correo para reclamarlos.",
+    "+{credits} free credits per friend": "+{credits} créditos gratis por amigo",
+    "Free Credits: Invite a friend for +{credits} credits each · Publish to Showcase for +1 credit/day": "Créditos gratis: invita a un amigo (+{credits} créditos cada uno) · publica en Galería (+1 crédito/día)",
+    "Claim +{credits} →": "Reclamar +{credits} →",
+    "Earn →": "Ganar →",
+    "Get Free Credits →": "Obtener créditos gratis →",
+    "Showcase": "Galería"
   },
   "de": {
     "Google sign-in was cancelled.": "Google-Anmeldung wurde abgebrochen.",
@@ -324,7 +340,15 @@ export const shellTranslations: TranslationMessages = {
     "Your payment is still processing. Refresh shortly to see updated credits.": "Ihre Zahlung wird noch verarbeitet. Bitte laden Sie die Seite gleich neu, um aktualisierte Credits zu sehen.",
     "Payment was cancelled. No charges were made.": "Zahlung wurde abgebrochen. Es wurden keine Gebühren berechnet.",
     "Verify your email to claim {credits} free starter credits and start generating.": "Bestätige deine E-Mail, um {credits} kostenlose Start-Credits zu erhalten und mit der Generierung zu beginnen.",
-    "Verify or resend email": "E-Mail bestätigen oder erneut senden"
+    "Verify or resend email": "E-Mail bestätigen oder erneut senden",
+    "Friend gift: +{credits} free AI credits": "Freundesgeschenk: +{credits} kostenlose KI-Credits",
+    "Your friend gifted you +{credits} bonus AI credits! Create a free account & verify your email to claim.": "Dein Freund hat dir +{credits} Bonus-KI-Credits geschenkt! Erstelle ein kostenloses Konto und bestätige deine E-Mail zum Einlösen.",
+    "+{credits} free credits per friend": "+{credits} kostenlose Credits pro Freund",
+    "Free Credits: Invite a friend for +{credits} credits each · Publish to Showcase for +1 credit/day": "Gratis-Credits: Freund einladen (+{credits} Credits je Person) · im Showcase veröffentlichen (+1 Credit/Tag)",
+    "Claim +{credits} →": "+{credits} sichern →",
+    "Earn →": "Verdienen →",
+    "Get Free Credits →": "Gratis-Credits holen →",
+    "Showcase": "Showcase"
   },
   "ja": {
     "Google sign-in was cancelled.": "Google ログインがキャンセルされました。",
@@ -432,6 +456,14 @@ export const shellTranslations: TranslationMessages = {
     "Your payment is still processing. Refresh shortly to see updated credits.": "お支払いは現在処理中です。まもなく反映されますので少ししてから更新してください。",
     "Payment was cancelled. No charges were made.": "お支払いはキャンセルされました。請求は発生していません。",
     "Verify your email to claim {credits} free starter credits and start generating.": "メール認証を完了して初回無料クレジット（{credits}）を受け取り、生成を始めましょう。",
-    "Verify or resend email": "認証または確認メール再送"
+    "Verify or resend email": "認証または確認メール再送",
+    "Friend gift: +{credits} free AI credits": "友達ギフト：無料AIクレジット +{credits}",
+    "Your friend gifted you +{credits} bonus AI credits! Create a free account & verify your email to claim.": "友達から +{credits} ボーナスAIクレジットが届いています！無料アカウントを作成してメール認証すると受け取れます。",
+    "+{credits} free credits per friend": "友達1人につき +{credits} 無料クレジット",
+    "Free Credits: Invite a friend for +{credits} credits each · Publish to Showcase for +1 credit/day": "無料クレジット：友達招待で双方 +{credits} クレジット · ショーケース公開で毎日 +1 クレジット",
+    "Claim +{credits} →": "+{credits} を受け取る →",
+    "Earn →": "獲得する →",
+    "Get Free Credits →": "無料クレジットを獲得 →",
+    "Showcase": "ショーケース"
   }
 };

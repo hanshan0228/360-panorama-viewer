@@ -475,7 +475,11 @@ export const generatorMessages: TranslationMessages = {
     "Selected pack": "已选点数包",
     "credits available": "可用点数",
     "No recurring charge · Credits never expire": "无自动续费 · 点数永不过期",
-    "No subscription or renewal obligations. Pay with Card, Apple Pay, Google Pay, or PayPal after signing in.": "无需订阅或自动续费。登录后可使用银行卡、Apple Pay、Google Pay 或 PayPal 完成付款。"
+    "No subscription or renewal obligations. Pay with Card, Apple Pay, Google Pay, or PayPal after signing in.": "无需订阅或自动续费。登录后可使用银行卡、Apple Pay、Google Pay 或 PayPal 完成付款。",
+    "Want more free credits? Share & earn up to +{max} cr/mo": "想要更多免费积分？分享每月最高赚 +{max} 积分",
+    "Publish to Showcase (+1 cr/day) or invite a friend (+{credits} cr each when they verify).": "发布到作品展（每日 +1 积分）或邀请好友（验证后各得 +{credits} 积分）。",
+    "Share (+1 cr)": "分享（+1 积分）",
+    "Invite (+{credits} cr)": "邀请（+{credits} 积分）"
   },
   "es": {
     "Sign in again to use AI seam repair.": "Vuelve a iniciar sesión para usar la reparación de costura con IA.",
@@ -950,7 +954,11 @@ export const generatorMessages: TranslationMessages = {
     "Selected pack": "Paquete seleccionado",
     "credits available": "créditos disponibles",
     "No recurring charge · Credits never expire": "Sin cargos recurrentes · Los créditos nunca caducan",
-    "No subscription or renewal obligations. Pay with Card, Apple Pay, Google Pay, or PayPal after signing in.": "Sin suscripción ni renovación. Paga con tarjeta, Apple Pay, Google Pay o PayPal tras iniciar sesión."
+    "No subscription or renewal obligations. Pay with Card, Apple Pay, Google Pay, or PayPal after signing in.": "Sin suscripción ni renovación. Paga con tarjeta, Apple Pay, Google Pay o PayPal tras iniciar sesión.",
+    "Want more free credits? Share & earn up to +{max} cr/mo": "¿Quieres más créditos gratis? Comparte y gana hasta +{max} cr/mes",
+    "Publish to Showcase (+1 cr/day) or invite a friend (+{credits} cr each when they verify).": "Publica en la Galería (+1 cr/día) o invita a un amigo (+{credits} cr cada uno al verificar).",
+    "Share (+1 cr)": "Compartir (+1 cr)",
+    "Invite (+{credits} cr)": "Invitar (+{credits} cr)"
   },
   "de": {
     "Sign in again to use AI seam repair.": "Bitte erneut anmelden, um die KI-Nahtreparatur zu nutzen.",
@@ -1425,7 +1433,11 @@ export const generatorMessages: TranslationMessages = {
     "Selected pack": "Ausgewähltes Paket",
     "credits available": "Credits verfügbar",
     "No recurring charge · Credits never expire": "Keine wiederkehrenden Gebühren · Credits verfallen nie",
-    "No subscription or renewal obligations. Pay with Card, Apple Pay, Google Pay, or PayPal after signing in.": "Keine Abo- oder Verlängerungspflichten. Zahle nach dem Anmelden per Karte, Apple Pay, Google Pay oder PayPal."
+    "No subscription or renewal obligations. Pay with Card, Apple Pay, Google Pay, or PayPal after signing in.": "Keine Abo- oder Verlängerungspflichten. Zahle nach dem Anmelden per Karte, Apple Pay, Google Pay oder PayPal.",
+    "Want more free credits? Share & earn up to +{max} cr/mo": "Mehr Gratis-Credits? Teile & verdiene bis zu +{max} Cr/Monat",
+    "Publish to Showcase (+1 cr/day) or invite a friend (+{credits} cr each when they verify).": "Im Showcase veröffentlichen (+1 Cr/Tag) oder Freund einladen (+{credits} Cr je Person nach Bestätigung).",
+    "Share (+1 cr)": "Teilen (+1 Cr)",
+    "Invite (+{credits} cr)": "Einladen (+{credits} Cr)"
   },
   "ja": {
     "Sign in again to use AI seam repair.": "AI継ぎ目修復を利用するには再度サインインしてください。",
@@ -1900,6 +1912,10 @@ export const generatorMessages: TranslationMessages = {
     "Selected pack": "選択したパック",
     "credits available": "クレジット利用可能",
     "No recurring charge · Credits never expire": "定期課金なし・クレジット有効期限なし",
-    "No subscription or renewal obligations. Pay with Card, Apple Pay, Google Pay, or PayPal after signing in.": "定期購入や自動更新はありません。ログイン後にカード、Apple Pay、Google Pay、または PayPal でお支払いください。"
+    "No subscription or renewal obligations. Pay with Card, Apple Pay, Google Pay, or PayPal after signing in.": "定期購入や自動更新はありません。ログイン後にカード、Apple Pay、Google Pay、または PayPal でお支払いください。",
+    "Want more free credits? Share & earn up to +{max} cr/mo": "無料クレジットをもっと獲得？共有で毎月最大 +{max} cr",
+    "Publish to Showcase (+1 cr/day) or invite a friend (+{credits} cr each when they verify).": "ショーケースに公開（+1 cr/日）または友達招待（認証完了で双方 +{credits} cr）。",
+    "Share (+1 cr)": "共有 (+1 cr)",
+    "Invite (+{credits} cr)": "招待 (+{credits} cr)"
   }
 };

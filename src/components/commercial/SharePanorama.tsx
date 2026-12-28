@@ -299,7 +299,7 @@ export function SharePanoramaModal({
         <input type="checkbox" checked={listed} onChange={event => setListed(event.target.checked)} className="mt-0.5 rounded" />
         <span>
           {t("List publicly in the")} <a href={lang === 'en' ? '/showcase/' : `/showcase/?lang=${lang}`} target="_blank" rel={lang === 'en' ? 'noopener noreferrer' : 'noopener noreferrer nofollow'} className="text-cyan-300 underline hover:text-cyan-200">{t("360 Panorama Showcase")}</a>{' '}
-          <span className="inline-block ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">+1 credit/day</span>
+          <span className="inline-block ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">{t("+1 credit/day")}</span>
           <span className="block text-[11px] text-slate-400">{t("Off by default. Public links are indexed by search engines and appear on the showcase page; you can unlist at any time.")}</span>
         </span>
       </label>
