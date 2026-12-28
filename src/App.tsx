@@ -1527,8 +1527,8 @@ export function App() {
       )}
 
       {/* Main App Canvas / Tab Container */}
-      <main id="studio-main" tabIndex={-1} className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 relative z-10 animate-in fade-in duration-200">
-        <Suspense fallback={<div role="status" className="py-20 text-center text-cyan-400 font-mono text-xs">{t("Loading view...")}</div>}>
+      <main id="studio-main" tabIndex={-1} className="flex-1 min-h-[100svh] max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 relative z-10 animate-in fade-in duration-200">
+        <Suspense fallback={<div role="status" className="min-h-[100svh] py-20 text-center text-cyan-400 font-mono text-xs">{t("Loading view...")}</div>}>
         {(generatorVisited || activeTab === 'generator') && <div hidden={activeTab !== 'generator'}>
           <GeneratorTab
             isViewerHomepage={currentPath === '/'}

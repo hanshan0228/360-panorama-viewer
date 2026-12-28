@@ -5,6 +5,7 @@ import fs from 'fs'
 import path from 'path'
 
 const fallbackStyles = `
+  html { scrollbar-gutter: stable; }
   body { margin: 0; background: #0b1115; }
   [data-app-startup] { display: none; }
   .app-booting [data-app-fallback] { display: none; }

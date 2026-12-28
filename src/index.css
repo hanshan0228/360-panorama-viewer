@@ -13,6 +13,10 @@
     --accent-blue: #38bdf8;
   }
 
+  html {
+    scrollbar-gutter: stable;
+  }
+
   body {
     background-color: var(--bg-base);
     color: #e0f2fe;

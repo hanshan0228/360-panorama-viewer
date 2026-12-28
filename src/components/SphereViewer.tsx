@@ -861,12 +861,13 @@ export const SphereViewer = memo(function SphereViewer({
         </div>
       )}
 
-      {/* Projection Mode Quick Switcher Tag */}
-      <div style={{ maxWidth: 'calc(100% - 118px)' }} className="viewer-projection-modes absolute top-3 left-3 sm:max-w-none z-20 flex flex-nowrap overflow-x-auto scrollbar-none items-center gap-1 p-1 bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-xl text-xs shadow-lg">
+      {/* Top Overlay Bar: Projection Mode Switcher + Mini Compass, Gyroscope & Hotspots */}
+      <div className="absolute top-3 inset-x-3 z-20 flex items-start justify-between gap-2 pointer-events-none">
+      <div className="viewer-projection-modes pointer-events-auto min-w-0 flex flex-nowrap overflow-x-auto scrollbar-none items-center gap-1 p-1 bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-xl text-[11px] sm:text-xs shadow-lg">
         <button
           type="button"
           onClick={() => selectProjectionMode('sphere')}
-          className={`shrink-0 px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 transition-all cursor-pointer ${
+          className={`shrink-0 px-2 sm:px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 transition-all cursor-pointer ${
             activeMode === 'sphere'
               ? 'bg-gradient-to-r from-cyan-400 to-blue-600 text-slate-950 font-bold shadow-sm shadow-cyan-500/30'
               : 'text-slate-400 hover:text-slate-200'
@@ -880,7 +881,7 @@ export const SphereViewer = memo(function SphereViewer({
         <button
           type="button"
           onClick={() => selectProjectionMode('curved')}
-          className={`shrink-0 px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 transition-all cursor-pointer ${
+          className={`shrink-0 px-2 sm:px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 transition-all cursor-pointer ${
             activeMode === 'curved'
               ? 'bg-cyan-600 text-white shadow-sm'
               : 'text-slate-400 hover:text-slate-200'
@@ -894,7 +895,7 @@ export const SphereViewer = memo(function SphereViewer({
         <button
           type="button"
           onClick={() => selectProjectionMode('little-planet')}
-          className={`shrink-0 px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 transition-all cursor-pointer ${
+          className={`shrink-0 px-2 sm:px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 transition-all cursor-pointer ${
             activeMode === 'little-planet'
               ? 'bg-teal-400 text-slate-950 font-bold shadow-sm shadow-teal-400/30'
               : 'text-slate-400 hover:text-slate-200'
@@ -908,7 +909,7 @@ export const SphereViewer = memo(function SphereViewer({
         <button
           type="button"
           onClick={() => selectProjectionMode(activeMode === 'vr-cardboard' ? 'sphere' : 'vr-cardboard')}
-          className={`shrink-0 px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 transition-all cursor-pointer ${
+          className={`shrink-0 px-2 sm:px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 transition-all cursor-pointer ${
             activeMode === 'vr-cardboard'
               ? 'bg-pink-600 text-white shadow-sm'
               : 'text-slate-400 hover:text-slate-200'
@@ -921,7 +922,7 @@ export const SphereViewer = memo(function SphereViewer({
       </div>
 
       {/* Top Right Mini Compass, Gyroscope & Hotspots Trigger */}
-      <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+      <div className="pointer-events-auto shrink-0 flex items-center gap-1.5">
         {gyroAvailable && (
           <button
             type="button"
@@ -961,6 +962,7 @@ export const SphereViewer = memo(function SphereViewer({
         >
           <Compass className="w-4 h-4 text-cyan-400" />
         </button>
+      </div>
       </div>
 
       {/* Hotspots Overlay Markers on Screen */}

@@ -95,7 +95,7 @@
 }
 .studio-shell .studio-hero {
   position: relative;
-  min-height: 23.5rem;
+  min-height: 24.5rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -332,16 +332,21 @@
   dialog :is(textarea, select, input:not([type="checkbox"]):not([type="radio"])) { font-size: 16px; }
   dialog button { touch-action: manipulation; }
   .studio-viewer > * { margin-bottom: 0; }
-  .studio-viewer > * + * { margin-top: 1.25rem; }
+  .studio-viewer > * + * { margin-top: .85rem; }
   .studio-viewer-heading { text-align: left; }
-  .studio-viewer-heading h1 { font-size: clamp(1.65rem, 7vw, 2rem); line-height: 1.2; }
-  .studio-viewer-heading p { line-height: 1.6; }
-  .studio-viewer-toolbar { padding: 1rem; }
-  .studio-viewer-actions, .studio-viewer-upload, .studio-viewer-more { width: 100%; }
-  .studio-viewer-more :is(button, summary) { min-height: 44px; }
+  .studio-viewer-heading > div:first-child { margin-bottom: .15rem; padding: .15rem .55rem; font-size: .65rem; }
+  .studio-viewer-heading h1 { font-size: clamp(1.45rem, 6.4vw, 1.85rem); line-height: 1.15; }
+  .studio-viewer-heading p { font-size: .8rem; line-height: 1.45; }
+  .studio-viewer-toolbar { padding: .75rem; gap: .5rem; }
+  .studio-viewer-actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+  .studio-viewer-upload { width: 100%; grid-column: 1 / -1; min-height: 42px; }
+  .studio-viewer-actions > button { min-height: 38px; padding-block: .4rem; padding-inline: .6rem; font-size: .75rem; }
+  .studio-viewer-more { width: 100%; grid-column: 1 / -1; order: 3; }
+  .studio-viewer-more > summary { min-height: 36px; padding: .45rem .7rem; font-size: .75rem; }
+  .studio-viewer-more :is(button) { min-height: 40px; }
   .studio-viewer-more > div { align-items: stretch; }
   .studio-viewer-poles { width: 100%; }
-  .studio-viewer-stage { height: clamp(20rem, 55svh, 30rem); }
+  .studio-viewer-stage { height: clamp(20rem, 52svh, 28rem); }
   .studio-projection-actions { flex-wrap: wrap; width: 100%; }
   .studio-projection-actions > button { width: 100%; min-height: 44px; justify-content: center; }
 }
