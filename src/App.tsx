@@ -46,7 +46,7 @@ import {
   DEFAULT_BILLING_CONFIG,
 } from './utils/adminStorage';
 import samplePanoramaUrl from './assets/coastal-cover.webp';
-import { fetchServerUser, fetchPublicModelsConfig, fetchPublicBillingConfig, fetchHomepagePanoramaMeta, paypalRequest, waffoRequest, type WaffoConfig } from './utils/commercialApi';
+import { fetchServerUser, fetchPublicModelsConfig, fetchPublicBillingConfig, fetchHomepagePanoramaMeta, paypalRequest, waffoRequest, submitCheckoutAbandonFeedback, type WaffoConfig } from './utils/commercialApi';
 
 const AdminTab = lazy(() => import('./components/AdminTab').then(module => ({ default: module.AdminTab })));
 const EmbedViewer = lazy(() => import('./components/commercial/EmbedViewer').then(module => ({ default: module.EmbedViewer })));
@@ -123,7 +123,7 @@ export function App() {
   const tRef = useRef(t);
   tRef.current = t;
   const tg = useTranslation(generatorMessages);
-  const paymentReturnRef = useRef<{ paypalOrder: string | null; token: string | null; waffoCheckout: string | null } | null>(null);
+  const paymentReturnRef = useRef<{ paypalOrder: string | null; token: string | null; waffoCheckout: string | null; orderId: string | null } | null>(null);
   const withLanguage = (path: string) => {
     const url = new URL(path, window.location.origin);
     if (lang !== 'en') url.searchParams.set('lang', lang);
@@ -196,7 +196,7 @@ export function App() {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [authNotice, setAuthNotice] = useState<'login' | 'register' | ''>('');
   const [authModalNotice, setAuthModalNotice] = useState('');
-  const [paymentNotice, setPaymentNotice] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
+  const [paymentNotice, setPaymentNotice] = useState<{ type: 'success' | 'error' | 'info'; message: string; showAbandonFeedback?: boolean; orderId?: string | null } | null>(null);
   const [checkoutSelection, setCheckoutSelection] = useState<{ plan: 'pro' | 'enterprise'; cycle: 'monthly' | 'yearly' }>({ plan: 'pro', cycle: 'monthly' });
   const [pendingCheckout, setPendingCheckout] = useState<typeof checkoutSelection | null>(null);
   const [pendingPack, setPendingPack] = useState<{ packId: string; gateway?: 'waffo' | 'paypal' } | null>(null);
@@ -283,14 +283,15 @@ export function App() {
         const waffoCfg = await waffoRequest<WaffoConfig>('config').catch(() => null);
         useWaffo = Boolean(waffoCfg?.enabled && waffoCfg?.packsConfigured);
       }
+      const sourcePath = typeof window !== 'undefined' ? window.location.pathname : '';
       if (useWaffo) {
-        const result = await waffoRequest<{ success: boolean; checkoutUrl: string }>('create-order', { packId });
+        const result = await waffoRequest<{ success: boolean; checkoutUrl: string }>('create-order', { packId, source: sourcePath });
         if (result.checkoutUrl) {
           window.location.assign(result.checkoutUrl);
           return;
         }
       }
-      const result = await paypalRequest<{ success: boolean; approvalUrl: string; orderId: string }>('create-order', { packId });
+      const result = await paypalRequest<{ success: boolean; approvalUrl: string; orderId: string }>('create-order', { packId, source: sourcePath });
       if (result.approvalUrl) {
         window.location.assign(result.approvalUrl);
         return;
@@ -485,8 +486,9 @@ export function App() {
       const paypalOrder = params.get('paypal_order');
       const token = params.get('token');
       const waffoCheckout = params.get('waffo_checkout');
+      const orderId = params.get('order_id') || token;
       if (!paypalOrder && !waffoCheckout) return;
-      paymentReturnRef.current = { paypalOrder, token, waffoCheckout };
+      paymentReturnRef.current = { paypalOrder, token, waffoCheckout, orderId };
       const cleanParams = new URLSearchParams(window.location.search);
       cleanParams.delete('paypal_order');
       cleanParams.delete('token');
@@ -497,7 +499,7 @@ export function App() {
       const newUrl = window.location.pathname + (remainingSearch ? `?${remainingSearch}` : '') + (window.location.hash || '');
       window.history.replaceState({}, '', newUrl);
     }
-    const { paypalOrder, token, waffoCheckout } = paymentReturnRef.current;
+    const { paypalOrder, token, waffoCheckout, orderId } = paymentReturnRef.current;
     if (paypalOrder === 'return' && token) {
       let active = true;
       setPaymentNotice({ type: 'info', message: tRef.current('Confirming your PayPal payment...') });
@@ -532,9 +534,12 @@ export function App() {
         });
       return () => { active = false; };
     } else if (paypalOrder === 'cancelled') {
+      track('checkout_abandoned', { gateway: 'paypal', order_id: orderId || '' });
       setPaymentNotice({
         type: 'error',
         message: tRef.current('PayPal payment was cancelled. No charges were made.'),
+        showAbandonFeedback: true,
+        orderId,
       });
     } else if (waffoCheckout === 'return') {
       let active = true;
@@ -581,9 +586,12 @@ export function App() {
         if (timer) clearTimeout(timer);
       };
     } else if (waffoCheckout === 'cancelled') {
+      track('checkout_abandoned', { gateway: 'waffo', order_id: orderId || '' });
       setPaymentNotice({
         type: 'error',
         message: tRef.current('Payment was cancelled. No charges were made.'),
+        showAbandonFeedback: true,
+        orderId,
       });
     }
   }, []);
@@ -1520,9 +1528,35 @@ export function App() {
       )}
 
       {paymentNotice && (
-        <div role="status" className={`mx-auto max-w-5xl w-full px-4 pt-4 text-sm flex justify-between gap-3 ${paymentNotice.type === 'error' ? 'text-red-200 bg-red-950/40 border border-red-500/30' : paymentNotice.type === 'info' ? 'text-cyan-200 bg-cyan-950/40 border border-cyan-500/30' : 'text-emerald-200 bg-emerald-950/40 border border-emerald-500/30'} p-3 rounded-2xl`}>
-          <span>{paymentNotice.message}</span>
-          <button type="button" aria-label={t("Dismiss account notice")} onClick={() => setPaymentNotice(null)} className="underline">{t("Dismiss")}</button>
+        <div role="status" className={`mx-auto max-w-5xl w-full px-4 pt-4 text-sm flex flex-col gap-2 ${paymentNotice.type === 'error' ? 'text-red-200 bg-red-950/40 border border-red-500/30' : paymentNotice.type === 'info' ? 'text-cyan-200 bg-cyan-950/40 border border-cyan-500/30' : 'text-emerald-200 bg-emerald-950/40 border border-emerald-500/30'} p-3 rounded-2xl`}>
+          <div className="flex justify-between gap-3">
+            <span>{paymentNotice.message}</span>
+            <button type="button" aria-label={t("Dismiss account notice")} onClick={() => setPaymentNotice(null)} className="underline shrink-0">{t("Dismiss")}</button>
+          </div>
+          {paymentNotice.showAbandonFeedback && (
+            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-red-500/20 text-xs">
+              <span className="text-red-200/80">What happened?</span>
+              {[
+                ['payment_method_unavailable', 'Payment method not supported'],
+                ['card_declined', 'Card declined / failed'],
+                ['price_too_high', 'Price too high'],
+                ['just_browsing', 'Just checking'],
+              ].map(([code, label]) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => {
+                    track('checkout_abandon_reason', { reason: code, order_id: paymentNotice.orderId || '' });
+                    void submitCheckoutAbandonFeedback(label, paymentNotice.orderId);
+                    setPaymentNotice({ type: 'info', message: 'Thanks for your feedback!' });
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-slate-900/70 hover:bg-slate-800 border border-red-400/30 text-slate-100 transition-colors"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

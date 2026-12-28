@@ -39,6 +39,17 @@ export async function waffoRequest<Result>(route: string, body?: unknown, sessio
   return data as Result;
 }
 
+export async function submitCheckoutAbandonFeedback(reason: string, orderId?: string | null): Promise<void> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('panorama_server_user_token') : null;
+  if (!token) return;
+  await fetch('/api/checkout/abandon-feedback', {
+    method: 'POST',
+    signal: AbortSignal.timeout(10000),
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ reason, orderId: orderId || undefined }),
+  }).catch(() => {});
+}
+
 export interface PayPalSubscription {
   id: string;
   paypalId: string | null;

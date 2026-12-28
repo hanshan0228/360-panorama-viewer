@@ -138,7 +138,7 @@ export function CheckoutModal({ isOpen, onClose, initialPlan = 'pro', initialCyc
         !(typeof hasOpenSubscription !== 'undefined' && hasOpenSubscription) &&
         typeof waffoRequest === 'function';
       if (useWaffo) {
-        const result = await waffoRequest<{ checkoutUrl: string }>('create-subscription', { plan: selectedPlan, billingCycle }, session.token);
+        const result = await waffoRequest<{ checkoutUrl: string }>('create-subscription', { plan: selectedPlan, billingCycle, source: window.location.pathname }, session.token);
         if (!isCurrentSession(session)) return;
         const destination = new URL(result.checkoutUrl);
         if (destination.protocol !== 'https:' || !(destination.hostname === 'waffo.ai' || destination.hostname.endsWith('.waffo.ai') || destination.hostname === 'waffo.com' || destination.hostname.endsWith('.waffo.com'))) {

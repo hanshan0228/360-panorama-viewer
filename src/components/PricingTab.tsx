@@ -105,8 +105,9 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
         value: (pack?.amountCents || 499) / 100,
         currency: 'USD',
       };
+      const sourcePath = typeof window !== 'undefined' ? window.location.pathname : '';
       if (gateway === 'waffo') {
-        const result = await waffoRequest<{ success: boolean; checkoutUrl: string; orderId: string }>('create-order', { packId });
+        const result = await waffoRequest<{ success: boolean; checkoutUrl: string; orderId: string }>('create-order', { packId, source: sourcePath });
         if (result.checkoutUrl) {
           track('begin_checkout', items);
           track('add_payment_info', items);
@@ -115,7 +116,7 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
         }
         throw new Error('Waffo did not return a checkout URL');
       }
-      const result = await paypalRequest<{ success: boolean; approvalUrl: string; orderId: string }>('create-order', { packId });
+      const result = await paypalRequest<{ success: boolean; approvalUrl: string; orderId: string }>('create-order', { packId, source: sourcePath });
       if (result.approvalUrl) {
         track('begin_checkout', items);
         track('add_payment_info', items);
