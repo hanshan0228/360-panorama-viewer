@@ -42,7 +42,10 @@ export function PhotoToVideoModal({
   const checkPaidAccess = () => {
     if (hasPaidAccess) return true;
     const u = getCurrentUser();
-    return !u.id.startsWith('usr_guest') && (u.plan !== 'free' || u.hasPurchased === true || Number(u.creditsTotal || 0) >= 25);
+    if (u.id.startsWith('usr_guest')) return false;
+    if (u.plan !== 'free') return true;
+    if (typeof u.hasPurchased === 'boolean') return u.hasPurchased;
+    return Number(u.creditsTotal || 0) >= 25;
   };
   const [canExport4k, setCanExport4k] = useState<boolean>(checkPaidAccess);
   const [videoResult, setVideoResult] = useState<{ source: string; aspectRatio: string; resolution: string; fps: number; duration: number; tilt: boolean; url: string; type: string } | null>(null);

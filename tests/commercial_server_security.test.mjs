@@ -72,7 +72,7 @@ test('real HTTP login, protected store, secret whitelist and logout', async (t) 
   const { token } = await login.json();
   const headers = { Authorization: `Bearer ${token}` };
   const data = await (await fetch(base + '/api/admin/store', { headers })).json();
-  assert.deepEqual(Object.keys(data).sort(), ['invoices', 'subscriptions', 'users']);
+  assert.deepEqual(Object.keys(data).sort(), ['invoices', 'orders', 'subscriptions', 'users']);
   assert.equal((await post('/api/admin/logout', {}, headers)).status, 200);
   assert.equal((await fetch(base + '/api/admin/store', { headers })).status, 401);
 });

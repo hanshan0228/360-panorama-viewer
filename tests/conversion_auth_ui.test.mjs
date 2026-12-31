@@ -363,4 +363,54 @@ test('GeneratorTab honors hasPurchased=false even when free user has grandfather
   });
   assert.equal(findByType(paidTree, UpgradePromptStub).props.hasPurchasedBefore, true);
   assert.doesNotMatch(elementText(buttonIn(paidTree, '4K')), /PRO/);
+
+  // 1-credit free user on default 2K sees the one-click Switch to 1K helper instead of deadlocking
+  const oneCreditTree = harness.render({
+    ...baseProps,
+    currentUser: { id: 'usr_one', email: 'one@example.com', name: 'One', plan: 'free', creditsBalance: 1, creditsTotal: 3, hasPurchased: false, emailVerified: true, status: 'active', joinedAt: '2026-12-20', lastActiveAt: 'now', apiCallsCount: 1 },
+  });
+  assert.match(elementText(oneCreditTree), /1 credit left — switch to 1K/);
+  buttonIn(oneCreditTree, 'Use 1K').props.onClick();
+  const afterSwitchTree = harness.render({
+    ...baseProps,
+    currentUser: { id: 'usr_one', email: 'one@example.com', name: 'One', plan: 'free', creditsBalance: 1, creditsTotal: 3, hasPurchased: false, emailVerified: true, status: 'active', joinedAt: '2026-12-20', lastActiveAt: 'now', apiCallsCount: 1 },
+  });
+  assert.doesNotMatch(elementText(afterSwitchTree), /1 credit left — switch to 1K/);
+});
+
+test('PhotoToVideoModal denies 4K access to free user with 30 gifted credits (hasPurchased=false) and grants paid users', t => {
+  let harness;
+  t.after(() => harness?.unmount());
+  const upgradeEvents = [];
+  const win = Object.assign(new EventTarget(), {
+    location: { href: 'https://360panoramaviewer.com/360-panorama-viewer/', origin: 'https://360panoramaviewer.com', pathname: '/360-panorama-viewer/', search: '', hostname: '360panoramaviewer.com' },
+  });
+  win.addEventListener('panorama-open-upgrade', e => upgradeEvents.push(e.detail));
+  setGlobal(t, 'window', win);
+  setGlobal(t, 'document', { documentElement: { lang: 'en' } });
+
+  let activeUser = { id: 'usr_bonus', plan: 'free', hasPurchased: false, creditsTotal: 30, creditsBalance: 30 };
+  harness = componentHarness('../src/components/commercial/PhotoToVideoModal.tsx', 'PhotoToVideoModal', {
+    '../../utils/adminStorage': { getCurrentUser: () => activeUser },
+    '../../utils/analytics': { track: () => {} },
+  });
+
+  const giftedFreeTree = harness.render({
+    isOpen: true,
+    onClose() {},
+    currentPanoramaUrl: 'https://360panoramaviewer.com/demo.jpg',
+    hasPaidAccess: false,
+  });
+  buttonIn(giftedFreeTree, '4K').props.onClick();
+  assert.equal(upgradeEvents.length, 1, 'Free user with hasPurchased=false and 30 gifted credits must NOT unlock 4K video');
+
+  activeUser = { id: 'usr_paid', plan: 'free', hasPurchased: true, creditsTotal: 25, creditsBalance: 25 };
+  const paidPackTree = harness.render({
+    isOpen: true,
+    onClose() {},
+    currentPanoramaUrl: 'https://360panoramaviewer.com/demo.jpg',
+    hasPaidAccess: false,
+  });
+  buttonIn(paidPackTree, '4K').props.onClick();
+  assert.equal(upgradeEvents.length, 1, 'Paid pack user (hasPurchased=true) must unlock 4K video without upgrade prompt');
 });

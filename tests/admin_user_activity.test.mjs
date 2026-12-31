@@ -323,6 +323,10 @@ test('admin endpoints expose user behavior, attribution, works, full-res KV imag
   const mePaidOrderRes = await onRequest(makeCtx(db, {}, '/api/user/me', 'GET', undefined, { Authorization: 'Bearer tok_u1' }));
   assert.equal(mePaidOrderRes.status, 200);
   assert.equal((await mePaidOrderRes.json()).user.hasPurchased, true);
+
+  // 9. /api/admin/paypal/reconcile rejects unauthenticated and regular user tokens
+  assert.equal((await onRequest(makeCtx(db, {}, '/api/admin/paypal/reconcile', 'POST', {}))).status, 401);
+  assert.equal((await onRequest(makeCtx(db, {}, '/api/admin/paypal/reconcile', 'POST', {}, { Authorization: 'Bearer tok_u1' }))).status, 401);
 });
 
 
@@ -423,4 +427,101 @@ test('admin service-notice endpoint is idempotent, awards bonus credits once, an
   assert.equal(j2.alreadySent, true);
   assert.equal(j2.remainingCredits, 5);
   assert.equal(calls, 1);
+});
+
+test('D1 Edge /api/generate routes Iris360 Photo-to-360 (2K native) and 4K ESRGAN 1.5x JPEG upscale end-to-end with credit debit', async (t) => {
+  const database = new DatabaseSync(':memory:');
+  t.after(() => database.close());
+  database.exec(schemaSql);
+  const db = sqliteD1(database);
+  const now = Date.now();
+  await onRequest(makeCtx(db, {}, '/api/health', 'GET'));
+  database.prepare(`INSERT INTO users (id, email, name, plan, credits_balance, credits_total, status, created_at) VALUES (?, ?, ?, 'pro', 20, 120, 'active', ?)`).run('usr_iris', 'iris@example.com', 'Iris User', '2026-12-31T00:00:00Z');
+  database.prepare(`INSERT INTO user_sessions (token, user_id, expires_at) VALUES ('tok_iris', 'usr_iris', ?)`).run(now + 3600_000);
+  database.prepare(`INSERT OR REPLACE INTO admin_config (key, value) VALUES ('models_config', ?)`).run(JSON.stringify({
+    endpoints: [{
+      id: 'model_1795942106320',
+      name: 'Iris360 Native 360° (fal.ai)',
+      provider: 'fal',
+      baseUrl: 'https://fal.run',
+      model: 'speridlabs/iris360-dev/fast',
+      maxResolution: '4K',
+      apiKey: 'fal-live-mock-key',
+      isEnabled: true,
+      isDefault: true,
+    }],
+    routingConfig: { mode: 'single', primaryEndpointId: 'model_1795942106320' },
+  }));
+
+  function jpegHeader(w, h) {
+    const b = Buffer.alloc(24);
+    b.set([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc2, 0, 8, 8]);
+    b.writeUInt16BE(h, 13);
+    b.writeUInt16BE(w, 15);
+    b[17] = 1;
+    return b;
+  }
+
+  const falCalls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u === 'https://fal.run/speridlabs/iris360-dev/fast') {
+      const body = JSON.parse(String(init?.body || '{}'));
+      falCalls.push({ endpoint: 'iris360', body });
+      return new Response(JSON.stringify({ images: [{ url: 'https://v3.fal.media/files/iris_3200.jpg' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (u === 'https://fal.run/fal-ai/esrgan') {
+      const body = JSON.parse(String(init?.body || '{}'));
+      falCalls.push({ endpoint: 'esrgan', body });
+      return new Response(JSON.stringify({ image: { url: 'https://v3.fal.media/files/iris_4800.jpg' } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (u === 'https://v3.fal.media/files/iris_3200.jpg') {
+      return new Response(jpegHeader(3200, 1600), { status: 200, headers: { 'Content-Type': 'image/jpeg' } });
+    }
+    if (u === 'https://v3.fal.media/files/iris_4800.jpg') {
+      return new Response(jpegHeader(4800, 2400), { status: 200, headers: { 'Content-Type': 'image/jpeg' } });
+    }
+    return originalFetch(url, init);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  // 1. 2K Photo-to-360: sends image_urls + output_format jpeg + no_people false, skips ESRGAN, debits 2 credits
+  const ref = 'data:image/png;base64,AA==';
+  const res2k = await onRequest(makeCtx(db, {}, '/api/generate', 'POST', {
+    prompt: 'Treat the attached reference photos as perspective views of ONE part of the source scene. no fisheye, rendered globe or little planet. Apply these requested changes: Golden sunset',
+    referenceImages: [ref],
+    resolution: '2K',
+  }, { Authorization: 'Bearer tok_iris' }));
+  assert.equal(res2k.status, 200);
+  const j2k = await res2k.json();
+  assert.equal(j2k.success, true);
+  assert.equal(j2k.creditsDeducted, 2);
+  assert.equal(j2k.remainingCredits, 18);
+  assert.equal(j2k.imageResolution.width, 3200);
+  assert.equal(j2k.imageResolution.height, 1600);
+  assert.equal(j2k.imageResolution.status, 'met');
+  assert.equal(falCalls.length, 1);
+  assert.deepEqual(falCalls[0].body.image_urls, [ref]);
+  assert.equal(falCalls[0].body.output_format, 'jpeg');
+  assert.equal(falCalls[0].body.no_people, false);
+  assert.equal(falCalls[0].body.prompt, 'Golden sunset');
+
+  // 2. 4K Text-to-360: triggers fal-ai/esrgan scale=1.5 output_format=jpeg, delivers 4800x2400, debits 4 credits
+  const res4k = await onRequest(makeCtx(db, {}, '/api/generate', 'POST', {
+    prompt: 'Alpine peak at sunrise, full 360 degree equirectangular projection panorama, no vignettes',
+    resolution: '4K',
+  }, { Authorization: 'Bearer tok_iris' }));
+  assert.equal(res4k.status, 200);
+  const j4k = await res4k.json();
+  assert.equal(j4k.success, true);
+  assert.equal(j4k.creditsDeducted, 4);
+  assert.equal(j4k.remainingCredits, 14);
+  assert.equal(j4k.imageResolution.width, 4800);
+  assert.equal(j4k.imageResolution.height, 2400);
+  assert.equal(j4k.imageResolution.status, 'met');
+  assert.equal(falCalls.length, 3);
+  assert.equal(falCalls[2].endpoint, 'esrgan');
+  assert.equal(falCalls[2].body.scale, 1.5);
+  assert.equal(falCalls[2].body.output_format, 'jpeg');
 });

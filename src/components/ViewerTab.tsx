@@ -90,7 +90,10 @@ export function ViewerTab({
   const [isSignedIn, setIsSignedIn] = useState(() => !getCurrentUser().id.startsWith('usr_guest'));
   const hasPaidAccess = () => {
     const u = getCurrentUser();
-    return !u.id.startsWith('usr_guest') && (u.plan !== 'free' || u.hasPurchased === true || Number(u.creditsTotal || 0) >= 25);
+    if (u.id.startsWith('usr_guest')) return false;
+    if (u.plan !== 'free') return true;
+    if (typeof u.hasPurchased === 'boolean') return u.hasPurchased;
+    return Number(u.creditsTotal || 0) >= 25;
   };
   const [canExportGamePack, setCanExportGamePack] = useState<boolean>(hasPaidAccess);
 
