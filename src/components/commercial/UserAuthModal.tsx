@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { X, User, AlertCircle, LogOut, Coins } from 'lucide-react';
 import { authServerUser, paypalRequest, fetchAuthConfiguration, emailVerificationRequest, type AuthConfiguration, type PayPalConfig } from '../../utils/commercialApi';
 import { VerificationChallenge } from './VerificationChallenge';
-import { track, getStoredReferralCode } from '../../utils/analytics';
+import { track, getStoredReferralCode, getAttribution } from '../../utils/analytics';
 import type { ManagedUser } from '../../types/panorama';
 
 interface UserAuthModalProps {
@@ -250,8 +250,31 @@ export function UserAuthModal({ isOpen, onClose, onOpenWorks, currentUser, onAut
             <div className={isRegisterMode ? 'rounded-2xl border border-cyan-400/35 bg-cyan-950/30 p-3 space-y-2' : ''}>
               <a
                 href={(() => {
+                  const params = new URLSearchParams();
                   const ref = getStoredReferralCode();
-                  return ref ? `/api/auth/google/start?ref=${encodeURIComponent(ref)}` : '/api/auth/google/start';
+                  if (ref) params.set('ref', ref);
+                  const attr = getAttribution();
+                  if (attr) {
+                    try {
+                      params.set('attr', JSON.stringify({
+                        firstLanding: attr.firstLanding,
+                        firstReferrer: attr.firstReferrer,
+                        utmSource: attr.utmSource,
+                        utmMedium: attr.utmMedium,
+                        utmCampaign: attr.utmCampaign,
+                        utmTerm: attr.utmTerm,
+                        utmContent: attr.utmContent,
+                        clickId: attr.clickId,
+                        gaClientId: attr.gaClientId,
+                        lastLanding: attr.lastLanding,
+                        lastReferrer: attr.lastReferrer,
+                        firstSeenAt: attr.firstSeenAt,
+                      }));
+                    } catch {}
+                  }
+                  if (isRegisterMode && marketingOptIn) params.set('marketing', '1');
+                  const qs = params.toString();
+                  return qs ? `/api/auth/google/start?${qs}` : '/api/auth/google/start';
                 })()}
                 onClick={() => {
                   track('auth_google_start', { mode: isRegisterMode ? 'register' : 'login' });

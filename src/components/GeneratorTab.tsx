@@ -952,10 +952,16 @@ export function GeneratorTab({
         const deductedCost = serverDeductedTotal > 0
           ? serverDeductedTotal
           : serverCost ?? (!sessionToken && resultResolution?.status === 'below-request' ? 0 : creditsCost);
-        const isFreeExhausted = updatedUser.plan === 'free' && remainingCredits < deductedCost;
+        const minGenCost = Math.max(1, (typeof billingConfig !== 'undefined' ? billingConfig?.creditCostPer1K : 1) || 1);
+        const isFreeExhausted = updatedUser.plan === 'free' && remainingCredits < minGenCost;
+        const canStillUse1K = updatedUser.plan === 'free' && remainingCredits >= minGenCost && remainingCredits < creditsCost;
         const toastNotice = hadFailover
           ? t("Generated with fallback model {model}. Used {cost} credits.").replace("{model}", () => String(usedEndpointName)).replace("{cost}", () => String(deductedCost))
-          : t("Panorama generated with {model}. Used {cost} credits; {balance} remaining.").replace("{model}", () => String(usedEndpointName)).replace("{cost}", () => String(deductedCost)).replace("{balance}", () => String(remainingCredits));
+          : canStillUse1K
+            ? t("Panorama generated! {balance} credit left — switch to 1K ({cost1} cr) for 1 more panorama, or top up for 2K/4K.")
+                .replace("{balance}", () => String(remainingCredits))
+                .replace("{cost1}", () => String(minGenCost))
+            : t("Panorama generated with {model}. Used {cost} credits; {balance} remaining.").replace("{model}", () => String(usedEndpointName)).replace("{cost}", () => String(deductedCost)).replace("{balance}", () => String(remainingCredits));
         if (isCurrentGeneration() && isFreeExhausted) {
           setIsUpgradeOpen(true);
         } else if (isCurrentGeneration()) {
@@ -1444,9 +1450,9 @@ export function GeneratorTab({
         <img className="studio-hero-image" src={activeCoverUrl} alt="" width={2560} height={1280} fetchPriority="high" />
         <HeroPanorama key={activeCoverUrl} textureUrl={activeCoverUrl} />
         <div className="studio-hero-content">
-          <span className="studio-coordinate">{t("AI 360° PANORAMA GENERATOR · FREE WEBGL VIEWER")}</span>
-          <h1 id="studio-hero-title">{imageMakerMode ? <>{t("360° Image Maker")}<br /><em>{t("Generator.")}</em></> : isViewerHomepage ? <>{t("AI 360° Panorama")}<br /><em>{t("Generator & Viewer.")}</em></> : <>{t("AI 360° Panorama")}<br /><em>{t("Generator.")}</em></>}</h1>
-          <p>{isViewerHomepage ? t("Create 360° panoramas with AI, or explore local panorama files in the free viewer.") : t("Describe a scene or add reference photos. Preview and export a 2:1 panorama.")}</p>
+          <span className="studio-coordinate">{imageMakerMode ? t("360° IMAGE MAKER · PHOTO TO 360 & TEXT TO 360") : t("AI 360° PANORAMA GENERATOR · FREE WEBGL VIEWER")}</span>
+          <h1 id="studio-hero-title">{imageMakerMode ? <>{t("360° Image Maker")}<br /><em>{t("Photo & Text to 360.")}</em></> : isViewerHomepage ? <>{t("AI 360° Panorama")}<br /><em>{t("Generator & Viewer.")}</em></> : <>{t("AI 360° Panorama")}<br /><em>{t("Generator.")}</em></>}</h1>
+          <p>{imageMakerMode ? t("Turn ordinary 2D photos or scene descriptions into seamless 2:1 equirectangular 360° images in seconds — no 360 camera required.") : isViewerHomepage ? t("Create 360° panoramas with AI, or explore local panorama files in the free viewer.") : t("Describe a scene or add reference photos. Preview and export a 2:1 panorama.")}</p>
           <div className="studio-hero-actions">
             {isViewerHomepage && <a href="/360-panorama-viewer/" className="studio-primary-action" onClick={(event) => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -1854,14 +1860,25 @@ export function GeneratorTab({
                 <p className="font-bold">{t("Generation Notice:")}</p>
                 <p className="text-xs leading-relaxed text-red-200 break-words">{t(apiError)}</p>
                 {(apiError.includes('Insufficient credit') || apiError.startsWith(t('Insufficient credits.'))) && (
-                  <button
-                    type="button"
-                    onClick={() => (onChoosePack ? onChoosePack('pack-25') : onNavigateTab('pricing'))}
-                    className="mt-2 px-3 py-1.5 bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-bold rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-md shadow-cyan-500/25"
-                  >
-                    <Zap className="w-3.5 h-3.5 fill-current" />
-                   <span>{t("Add credits (from $4.99)")}</span>
-                  </button>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {currentUser.creditsBalance >= Math.max(1, billingConfig.creditCostPer1K || 1) && resolution !== '1K' && (
+                      <button
+                        type="button"
+                        onClick={() => { setResolution('1K'); setApiError(null); }}
+                        className="px-3 py-1.5 bg-teal-400 hover:bg-teal-300 text-slate-950 font-bold rounded-xl text-xs cursor-pointer"
+                      >
+                        {t("Switch to 1K ({cost} cr)").replace("{cost}", () => String(billingConfig.creditCostPer1K))}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setIsUpgradeOpen(true)}
+                      className="px-3 py-1.5 bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-bold rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-md shadow-cyan-500/25"
+                    >
+                      <Zap className="w-3.5 h-3.5 fill-current" />
+                      <span>{t("Add credits (from $4.99)")}</span>
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -1872,7 +1889,7 @@ export function GeneratorTab({
             <div className="flex items-center justify-between text-[11px] text-cyan-200/80 px-0.5">
               <span className="font-semibold">{t("Output Resolution")}</span>
               <span className="text-[10px] font-mono text-cyan-400/70">
-                {resolution === '1K' ? '1408×704' : resolution === '2K' ? '2048×1024+' : '3840×1920+'}
+                {resolution === '1K' ? '1408×704+' : resolution === '2K' ? '2048×1024+' : '3840×1920+'}
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -1916,6 +1933,25 @@ export function GeneratorTab({
                 );
               })}
             </div>
+            {!currentUser.id.startsWith('usr_guest') &&
+              currentUser.creditsBalance >= Math.max(1, billingConfig.creditCostPer1K || 1) &&
+              currentUser.creditsBalance < creditsCost &&
+              resolution !== '1K' && (
+              <div className="mt-2 rounded-xl border border-teal-400/35 bg-teal-950/35 px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-teal-100">
+                <span>
+                  {t("{balance} credit left — switch to 1K ({cost} cr) to generate another panorama.")
+                    .replace("{balance}", () => String(currentUser.creditsBalance))
+                    .replace("{cost}", () => String(billingConfig.creditCostPer1K))}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => { setResolution('1K'); setApiError(null); }}
+                  className="px-2.5 py-1 rounded-lg bg-teal-400 hover:bg-teal-300 text-slate-950 font-bold shrink-0 cursor-pointer"
+                >
+                  {t("Use 1K")}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Active User Account & Balance Bar */}
@@ -2355,13 +2391,13 @@ export function GeneratorTab({
                 type="button"
                 onClick={() => {
                   track('upgrade_prompt_viewed', { trigger: 'post_generation_banner' });
-                  if (onChoosePack) onChoosePack('pack-25');
-                  else onNavigateTab('pricing');
+                  setUpgradeFeature(t('4K, .HDR, VR JPG & Game-Ready ZIP Exports'));
+                  setIsUpgradeOpen(true);
                 }}
                 className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-300 to-cyan-300 hover:from-amber-200 hover:to-cyan-200 text-slate-950 font-bold text-xs shrink-0 flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-amber-400/20"
               >
                 <Zap className="w-3.5 h-3.5 fill-current" />
-                <span>{t("Unlock for $4.99 (25 credits)")}</span>
+                <span>{t("Unlock from $4.99 or Pro")}</span>
               </button>
             </div>
           )}
@@ -2590,17 +2626,110 @@ export function GeneratorTab({
         }}
       />
 
-      {/* 2. Built for VR-Ready Equirectangular Output (Feature Matrix) */}
-      <FeatureMatrix />
+      {imageMakerMode ? (
+        <div className="space-y-8">
+          <section className="glass-panel rounded-3xl border border-cyan-500/20 p-6 sm:p-8 space-y-5">
+            <div className="space-y-1.5">
+              <p className="text-xs font-mono uppercase tracking-widest text-cyan-300">{t("360 Image Maker Guide")}</p>
+              <h2 className="text-2xl font-black text-white">{t("How to Make a 360° Photo Without a 360 Camera")}</h2>
+              <p className="text-sm text-cyan-100/80 max-w-3xl">
+                {t("Skip dual-fisheye cameras and manual stitching. Upload up to 4 standard photos of a room, street, or concept render — or type what sits ahead, to the left, behind, overhead, and underfoot — to synthesize a seamless 2:1 equirectangular 360° image ready for WebGL viewers, Facebook, VR headsets, and 3D engines.")}
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                {
+                  step: '01',
+                  title: t('Upload 2D Photos or Write a Scene'),
+                  body: t('Start in Reference Photo mode to expand a real photo into a full 360° wraparound, or describe the surrounding environment in plain language.'),
+                },
+                {
+                  step: '02',
+                  title: t('Native 2:1 Equirectangular Output'),
+                  body: t('Our Iris360 panorama engine generates true 360°×180° spherical projections with continuous left-to-right horizon wrap, zenith sky, and nadir floor.'),
+                },
+                {
+                  step: '03',
+                  title: t('Inspect in Real-Time 3D WebGL'),
+                  body: t('Orbit freely, inspect the 0°/360° seam with 180° roll check, apply Little Planet projection, or verify lighting before exporting.'),
+                },
+                {
+                  step: '04',
+                  title: t('Publish Anywhere with XMP & Cubemaps'),
+                  body: t('Export VR JPG with Google PhotoSphere XMP metadata for Facebook and Street View, slice 6 cubemap faces for Unity/Unreal, or render MP4 clips.'),
+                },
+              ].map((card) => (
+                <div key={card.step} className="rounded-2xl border border-cyan-500/20 bg-slate-950/60 p-4 space-y-2">
+                  <span className="text-xs font-mono font-bold text-cyan-300">{card.step}</span>
+                  <h3 className="text-sm font-bold text-white">{card.title}</h3>
+                  <p className="text-xs text-cyan-100/75 leading-relaxed">{card.body}</p>
+                </div>
+              ))}
+            </div>
+          </section>
 
-      {/* 5. How AI 360° Panorama Generation Works (4-Step Workflow) */}
-      <HowItWorksSteps />
+          <section className="glass-panel rounded-3xl border border-cyan-500/20 p-6 sm:p-8 space-y-5">
+            <h2 className="text-xl font-black text-white">{t("Where Creators Use AI 360° Images")}</h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-cyan-100/80">
+              <div className="rounded-2xl border border-cyan-500/15 bg-slate-950/50 p-4 space-y-2">
+                <h3 className="text-sm font-bold text-white">{t("Website Hero & Virtual Tours")}</h3>
+                <p className="leading-relaxed">{t("Embed interactive 360° panoramas on real estate, hospitality, or portfolio pages using our one-line iframe embed or direct share link.")}</p>
+              </div>
+              <div className="rounded-2xl border border-cyan-500/15 bg-slate-950/50 p-4 space-y-2">
+                <h3 className="text-sm font-bold text-white">{t("Game Skyboxes & Blender Environments")}</h3>
+                <p className="leading-relaxed">{t("Export 2:1 PNG, Radiance .HDR lighting maps, or 6-sided cubemap PNG bundles (+X, -X, +Y, -Y, +Z, -Z) tailored for Unity, Unreal, Godot, and Three.js.")}</p>
+              </div>
+              <div className="rounded-2xl border border-cyan-500/15 bg-slate-950/50 p-4 space-y-2">
+                <h3 className="text-sm font-bold text-white">{t("Social Media 360° Posts & Reels")}</h3>
+                <p className="leading-relaxed">{t("Inject official GPano XMP tags so Facebook recognizes your panorama as an interactive 360° post, or render smooth orbital MP4 videos for TikTok and Reels.")}</p>
+              </div>
+            </div>
+          </section>
 
-      {/* 6. Drop Straight into Your Production Stack (Game Engine Badges) */}
-      <IntegrationBadges />
+          <section className="glass-panel rounded-3xl border border-cyan-500/20 p-6 sm:p-8 space-y-4">
+            <h2 className="text-xl font-black text-white">{t("360 Image Maker FAQ")}</h2>
+            <div className="space-y-3 text-sm text-cyan-100">
+              {[
+                {
+                  q: t('Can I turn a normal phone photo into a 360° panorama?'),
+                  a: t('Yes. Switch to the Reference Photo tab, upload 1 to 4 photos of your location, and describe what belongs around or behind the camera. The Iris360 model preserves your reference view straight ahead and fills in the full 360° surroundings.'),
+                },
+                {
+                  q: t('How do I make sure Facebook recognizes my 360° image?'),
+                  a: t('Download the VR JPG export directly from the studio or run any 2:1 panorama through our free 360° Metadata Injector to embed Google PhotoSphere XMP tags.'),
+                },
+                {
+                  q: t('What resolution does the 360 Image Maker export?'),
+                  a: t('Standard 1K and 2K generations render natively at 3200×1600 equirectangular 2:1, and 4K tier exports deliver 4800×2400 ultra-HD panoramas suitable for VR headsets and large displays.'),
+                },
+                {
+                  q: t('Can I use generated 360° images commercially?'),
+                  a: t('Yes. Panoramas created with paid credit packs or Pro/Studio subscriptions include commercial usage rights for websites, client pitches, architecture visualizations, and games.'),
+                },
+              ].map((item) => (
+                <details key={item.q} className="rounded-2xl border border-cyan-500/20 bg-slate-950/50 p-4">
+                  <summary className="font-bold text-white cursor-pointer">{item.q}</summary>
+                  <p className="pt-2.5 text-xs text-cyan-100/80 leading-relaxed">{item.a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        </div>
+      ) : (
+        <>
+          {/* 2. Built for VR-Ready Equirectangular Output (Feature Matrix) */}
+          <FeatureMatrix />
 
-      {/* 8. Comprehensive FAQ Accordion */}
-      <CommercialFaq />
+          {/* 5. How AI 360° Panorama Generation Works (4-Step Workflow) */}
+          <HowItWorksSteps />
+
+          {/* 6. Drop Straight into Your Production Stack (Game Engine Badges) */}
+          <IntegrationBadges />
+
+          {/* 8. Comprehensive FAQ Accordion */}
+          <CommercialFaq />
+        </>
+      )}
 
       {/* 360 Photo-to-Video Animation Modal */}
       <PhotoToVideoModal

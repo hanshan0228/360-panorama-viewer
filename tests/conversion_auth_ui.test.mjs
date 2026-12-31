@@ -268,8 +268,15 @@ test('UpgradePrompt renders contextual export unlock copy and GeneratorTab gates
   assert.match(generatorSource, /requirePaidExport\('Radiance \.HDR Export'\)/);
   assert.match(generatorSource, /requirePaidExport\('VR PhotoSphere JPG'\)/);
   assert.match(generatorSource, /requirePaidExport\('4K Ultra-HD Generation'\)/);
-  assert.match(generatorSource, /Unlock for \$4\.99 \(25 credits\)/);
+  assert.match(generatorSource, /Unlock from \$4\.99 or Pro/);
   assert.match(generatorSource, /You have \{credits\} free credits ready/);
+
+  const viewerSource = fs.readFileSync(new URL('../src/components/ViewerTab.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(viewerSource, /hasPaidAccess=\{true\}/);
+  assert.match(viewerSource, /hasPaidAccess=\{canExportGamePack\}/);
+
+  const videoModalSource = fs.readFileSync(new URL('../src/components/commercial/PhotoToVideoModal.tsx', import.meta.url), 'utf8');
+  assert.match(videoModalSource, /watermark:\s*checkPaidAccess\(\)\s*\?\s*undefined/);
 
   const appSource = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(appSource, /panorama_pending_auth_intent/);

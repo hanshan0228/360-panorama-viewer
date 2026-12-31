@@ -35,7 +35,21 @@ function assertFalUrl(rawUrl) {
 export function estimateUpstreamCostUsd({ mode, model, resolution = '2K', upscaled = false, upscaleMs = 0 } = {}) {
   const modelName = String(model || '').toLowerCase();
   if (mode === 'fal') {
-    const baseCost = modelName.includes('schnell') ? 0.003 : 0.035;
+    const baseCost = modelName.includes('iris360-pro')
+      ? (resolution === '4K' ? 0.324 : resolution === '2K' ? 0.186 : 0.06)
+      : modelName.includes('iris360-dev/fast')
+        ? 0.05
+        : modelName.includes('iris360-dev')
+          ? 0.15
+          : modelName.includes('nano-banana-pro')
+            ? (resolution === '4K' ? 0.3 : 0.15)
+            : modelName.includes('nano-banana-2')
+              ? (resolution === '4K' ? 0.16 : resolution === '2K' ? 0.12 : 0.08)
+              : modelName.includes('gemini-25-flash-image')
+                ? 0.04
+                : modelName.includes('schnell')
+                  ? 0.003
+                  : 0.035;
     const upscaleCost = upscaled
       ? Math.max(0.002, ((Number(upscaleMs) || 3000) / 1000) * 0.00111)
       : 0;
@@ -50,7 +64,7 @@ export function estimateUpstreamCostUsd({ mode, model, resolution = '2K', upscal
   return 0.03;
 }
 
-export async function resolveFalImageResponse({ data, headers, fetchImpl = globalThis.fetch, signal, upscale = false, upscaleScale = null, onMetrics } = {}) {
+export async function resolveFalImageResponse({ data, headers, fetchImpl = globalThis.fetch, signal, upscale = false, upscaleScale = null, upscaleFormat = null, onMetrics } = {}) {
   let current = data;
   if (current?.status && current.status !== 'COMPLETED') {
     if (current.status === 'FAILED') {
@@ -88,7 +102,9 @@ export async function resolveFalImageResponse({ data, headers, fetchImpl = globa
   if (!rawUrl || typeof rawUrl !== 'string') return null;
   if (rawUrl.startsWith('data:image/')) return rawUrl;
 
-  const targetScale = Number.isInteger(upscaleScale) && upscaleScale > 1 ? upscaleScale : (upscale ? 2 : 0);
+  const targetScale = typeof upscaleScale === 'number' && Number.isFinite(upscaleScale) && upscaleScale > 1
+    ? upscaleScale
+    : (upscale ? 2 : 0);
   if (targetScale > 1 && rawUrl.startsWith('https://') && headers?.Authorization) {
     const upscaleStarted = Date.now();
     try {
@@ -98,7 +114,11 @@ export async function resolveFalImageResponse({ data, headers, fetchImpl = globa
           'Content-Type': 'application/json',
           Authorization: headers.Authorization,
         },
-        body: JSON.stringify({ image_url: rawUrl, scale: targetScale }),
+        body: JSON.stringify({
+          image_url: rawUrl,
+          scale: targetScale,
+          ...(upscaleFormat ? { output_format: upscaleFormat } : {}),
+        }),
         signal,
       });
       if (upscaleRes.ok) {
@@ -205,12 +225,76 @@ export function buildImageModelRequest(endpoint, { prompt, referenceImages = [],
     const cleanPath = path.replace(/^\/+/, '');
     const cleanModel = model.replace(/^\/+/, '');
     const url = cleanPath ? `${base.origin}/${cleanPath}` : `${base.origin}/${cleanModel}`;
+    const isIris360 = /(?:^|\/)iris360(?:-|$|\/)/.test(modelName);
+    const isIris360Pro = /(?:^|\/)iris360-pro(?:$|\/)/.test(modelName);
+    const isFalMultimodal = /(?:^|\/)(?:nano-banana|gemini-25-flash-image)(?:$|[-/])/.test(modelName);
+    const isFluxLora = /(?:^|\/)flux-lora(?:$|\/)/.test(modelName);
+
+    if (isIris360) {
+      let irisPrompt = String(prompt || '').trim();
+      if (refs.length && irisPrompt.startsWith('Treat the attached reference photos as perspective views')) {
+        const marker = 'no fisheye, rendered globe or little planet.';
+        const idx = irisPrompt.indexOf(marker);
+        const tail = idx !== -1 ? irisPrompt.slice(idx + marker.length).trim() : '';
+        irisPrompt = tail.replace(/^Apply these requested changes:\s*/i, '').trim();
+      } else if (!refs.length) {
+        irisPrompt = irisPrompt
+          .replace(/,\s*full 360 degree equirectangular projection panorama[\s\S]*?no vignettes/i, '')
+          .trim();
+      }
+      if (isIris360Pro) {
+        const width = resolution === '4K' ? 4096 : resolution === '2K' ? 3200 : 2048;
+        const payload = {
+          prompt: irisPrompt,
+          width,
+          ...(refs.length ? { image_urls: refs.slice(0, 10) } : {}),
+        };
+        return { url, headers, mode: 'fal', upscale: false, upscaleScale: null, upscaleFormat: null, payload };
+      }
+      const allowPeople = refs.length > 0 ||
+        /\b(people|person|human|man|woman|girl|boy|child|crowd|pedestrian|portrait|character|monster|alien|robot|knight|astronaut|soldier|dancer|worker|tourist|customer|guest|family|friend|dog|cat)\b|人|女孩|男孩|女人|男人|人群|怪物|角色/i.test(irisPrompt);
+      const payload = {
+        prompt: irisPrompt,
+        output_format: 'jpeg',
+        ...(allowPeople ? { no_people: false } : {}),
+        ...(refs.length ? { image_urls: refs.slice(0, 4) } : {}),
+      };
+      // Native Iris360 Dev outputs 3200x1600 (already > 2K); only 4K applies a 1.5x JPEG upscale (4800x2400).
+      const upscale4k = resolution === '4K';
+      return {
+        url,
+        headers,
+        mode: 'fal',
+        upscale: upscale4k,
+        upscaleScale: upscale4k ? 1.5 : null,
+        upscaleFormat: upscale4k ? 'jpeg' : null,
+        payload,
+      };
+    }
+
+    if (isFalMultimodal) {
+      const targetUrl = !cleanPath && refs.length > 0 && !cleanModel.endsWith('/edit')
+        ? `${base.origin}/${cleanModel}/edit`
+        : url;
+      const payload = {
+        prompt,
+        aspect_ratio: '16:9',
+        output_format: 'jpeg',
+        ...(modelName.includes('nano-banana') ? { resolution } : {}),
+        ...(refs.length ? { image_urls: refs.slice(0, 14) } : {}),
+      };
+      return { url: targetUrl, headers, mode: 'fal', upscale: false, upscaleScale: null, upscaleFormat: null, payload };
+    }
+
+    if (isFluxLora && !modelName.includes('image-to-image') && refs.length > 0) {
+      throw new Error('This fal.ai text-to-image endpoint does not support reference images. Choose speridlabs/iris360-dev/fast or another image-to-360 model.');
+    }
+
     const falSizes = {
       '1K': { width: 1408, height: 704 },
       '2K': { width: 1408, height: 704 },
       '4K': { width: 1408, height: 704 },
     };
-    const isFluxLora = /(?:^|\/)flux-lora(?:$|\/)/.test(modelName);
     const defaultPanoramaLoras = [
       {
         path: 'https://huggingface.co/jbilcke-hf/flux-dev-panorama-lora-2/resolve/main/flux_train_replicate.safetensors',
@@ -235,7 +319,7 @@ export function buildImageModelRequest(endpoint, { prompt, referenceImages = [],
       ...(loras ? { loras } : {}),
     };
     const upscaleScale = resolution === '4K' ? 3 : resolution === '2K' ? 2 : null;
-    return { url, headers, mode: 'fal', upscale: resolution !== '1K', upscaleScale, payload };
+    return { url, headers, mode: 'fal', upscale: resolution !== '1K', upscaleScale, upscaleFormat: null, payload };
   }
 
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;

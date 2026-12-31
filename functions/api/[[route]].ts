@@ -16,7 +16,7 @@ import {
 import { handleShareRequest, shareSchema } from '../../server/shares.mjs';
 import { referralSchemaStatements, normalizeReferralCode, recordReferral, claimReferralReward, getReferralSummary, getAdminGrowthOverview, saveGrowthConfig } from '../../server/referrals.mjs';
 // Cloudflare Pages Functions - Edge Commercial Backend with D1 Persistence
-import { handlePayPalRequest, createD1PayPalLedger, paypalConfigured, paypalSchema, formatAdminBilling } from '../../server/paypal.mjs';
+import { handlePayPalRequest, createD1PayPalLedger, createPayPalApi, reconcilePayPalSubscription, paypalConfigured, paypalSchema, formatAdminBilling } from '../../server/paypal.mjs';
 import { handleWaffoRequest, createD1WaffoLedger, waffoConfigured, resolveWaffoMode, enforceWaffoPromptSafety } from '../../server/waffo.mjs';
 import { buildImageModelRequest, resolveFalImageResponse, estimateUpstreamCostUsd, isFalHostname, inspectImageResolution, supportsRequestedResolution, IMAGE_GENERATION_TIMEOUT_MS } from '../../src/utils/imageModelRequest.mjs';
 import { modelCoolingDown, markModelFailure, clearModelFailure } from '../../server/modelHealth.mjs';
@@ -689,12 +689,19 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       authUrl.searchParams.set('state', state);
       authUrl.searchParams.set('prompt', 'select_account');
       const secureFlag = origin.startsWith('https://') ? '; Secure' : '';
-      const refCode = normalizeReferralCode(new URL(request.url).searchParams.get('ref') || '');
+      const startParams = new URL(request.url).searchParams;
+      const refCode = normalizeReferralCode(startParams.get('ref') || '');
+      const rawAttr = (startParams.get('attr') || '').slice(0, 1500);
+      const marketingOpt = startParams.get('marketing') === '1' ? '1' : '0';
       const headers = new Headers({ Location: authUrl.toString() });
       headers.append('Set-Cookie', `panorama_oauth_state=${nonce}; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag}`);
       if (refCode) {
         headers.append('Set-Cookie', `panorama_oauth_ref=${refCode}; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag}`);
       }
+      if (rawAttr) {
+        headers.append('Set-Cookie', `panorama_oauth_attr=${encodeURIComponent(rawAttr)}; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag}`);
+      }
+      headers.append('Set-Cookie', `panorama_oauth_mkt=${marketingOpt}; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag}`);
       return new Response(null, { status: 302, headers });
     }
     if (pathname === '/api/auth/google/callback' && request.method === 'GET') {
@@ -723,6 +730,23 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           .find((c) => c.startsWith('panorama_oauth_ref='))
           ?.slice('panorama_oauth_ref='.length) || ''
       );
+      const rawCookieAttr = cookieHeader
+        .split(';')
+        .map((c) => c.trim())
+        .find((c) => c.startsWith('panorama_oauth_attr='))
+        ?.slice('panorama_oauth_attr='.length) || '';
+      let googleAttr: Record<string, any> = {};
+      if (rawCookieAttr) {
+        try {
+          const parsed = JSON.parse(decodeURIComponent(rawCookieAttr));
+          if (parsed && typeof parsed === 'object') googleAttr = parsed;
+        } catch {}
+      }
+      const googleMarketingOptIn = cookieHeader
+        .split(';')
+        .map((c) => c.trim())
+        .find((c) => c.startsWith('panorama_oauth_mkt='))
+        ?.slice('panorama_oauth_mkt='.length) === '1';
       const parts = state.split('.');
       if (!code || parts.length !== 3 || !cookieNonce || parts[0] !== cookieNonce) {
         return failRedirect('invalid_state');
@@ -822,6 +846,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           const randomPwdHash = `oauth_google_${crypto.randomUUID()}`;
           const createdAtIso = new Date(now).toISOString();
           const grantId = crypto.randomUUID();
+          const gAttrStr = (key: string, max = 512) => typeof googleAttr[key] === 'string' ? googleAttr[key].slice(0, max) : '';
 
           await env.DB.batch([
             env.DB.prepare(
@@ -852,12 +877,37 @@ export const onRequest: PagesFunction<Env> = async (context) => {
                ON CONFLICT(key) DO UPDATE SET used = CASE WHEN expires_at <= ? THEN excluded.used ELSE used + excluded.used END,
                expires_at = excluded.expires_at`
             ).bind(dayEnd, grantId, now),
+            consentStatement(env.DB, { userId, email, optedIn: googleMarketingOptIn, now }),
+            env.DB.prepare(`INSERT OR IGNORE INTO user_attribution
+              (user_id, first_landing, first_referrer, utm_source, utm_medium, utm_campaign, utm_term, utm_content, click_id, ga_client_id, last_landing, last_referrer, first_seen_at, created_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+              .bind(
+                userId,
+                gAttrStr('firstLanding') || '/',
+                gAttrStr('firstReferrer'),
+                gAttrStr('utmSource', 128),
+                gAttrStr('utmMedium', 128),
+                gAttrStr('utmCampaign', 128),
+                gAttrStr('utmTerm', 128),
+                gAttrStr('utmContent', 128),
+                gAttrStr('clickId', 256),
+                gAttrStr('gaClientId', 128),
+                gAttrStr('lastLanding') || gAttrStr('firstLanding') || '/',
+                gAttrStr('lastReferrer'),
+                gAttrStr('firstSeenAt', 64) || createdAtIso,
+                createdAtIso,
+              ),
           ]);
           if (cookieRef) {
             try {
               const recorded = await recordReferral(env.DB, { inviteeId: userId, referralCode: cookieRef, now });
               if (recorded) await claimReferralReward(env.DB, { inviteeId: userId, source, now });
             } catch { /* Referral reward must never block Google sign-in. */ }
+          }
+          if (googleMarketingOptIn) {
+            const welcome = sendWelcomeEmail({ db: env.DB, env, userId });
+            if (typeof context.waitUntil === 'function') context.waitUntil(welcome.catch(() => {}));
+            else void welcome.catch(() => {});
           }
           user = { id: userId };
         }
@@ -872,7 +922,10 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           Location: `${origin}/#google-auth=${encodeURIComponent(sessionToken)}`,
         });
         redirectHeaders.append('Set-Cookie', clearCookie);
-        redirectHeaders.append('Set-Cookie', `panorama_oauth_ref=; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=0${origin.startsWith('https://') ? '; Secure' : ''}`);
+        const clearSecure = origin.startsWith('https://') ? '; Secure' : '';
+        redirectHeaders.append('Set-Cookie', `panorama_oauth_ref=; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=0${clearSecure}`);
+        redirectHeaders.append('Set-Cookie', `panorama_oauth_attr=; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=0${clearSecure}`);
+        redirectHeaders.append('Set-Cookie', `panorama_oauth_mkt=; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=0${clearSecure}`);
         return new Response(null, { status: 302, headers: redirectHeaders });
       } catch {
         return failRedirect('oauth_failed');
@@ -1374,6 +1427,29 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       if (pathname === '/api/admin/logout' && request.method === 'POST') {
         await env.DB.prepare('DELETE FROM admin_sessions WHERE token = ?').bind(token).run();
         return jsonResponse({ success: true });
+      }
+
+      if (pathname === '/api/admin/paypal/reconcile' && request.method === 'POST') {
+        if (!paypalConfigured(env)) return jsonResponse({ success: false, error: 'PayPal is not configured.' }, 503);
+        const body = (await request.json().catch(() => ({}))) as { paypalId?: string; userId?: string };
+        const ledger = createD1PayPalLedger(env.DB);
+        const api = createPayPalApi(env);
+        const rows = body.paypalId
+          ? await env.DB.prepare('SELECT id FROM paypal_subscriptions WHERE paypal_id = ?').bind(body.paypalId).all<{ id: string }>()
+          : body.userId
+            ? await env.DB.prepare('SELECT id FROM paypal_subscriptions WHERE user_id = ?').bind(body.userId).all<{ id: string }>()
+            : await env.DB.prepare("SELECT id FROM paypal_subscriptions WHERE paypal_id IS NOT NULL AND status IN ('ACTIVE', 'SUSPENDED', 'APPROVED')").all<{ id: string }>();
+        const results = [];
+        for (const r of rows.results || []) {
+          const local = await ledger.find(r.id);
+          if (!local?.paypalId) continue;
+          const remote = await api(`/v1/billing/subscriptions/${local.paypalId}`);
+          await ledger.updateRemote(local.id, remote);
+          const rec = await reconcilePayPalSubscription({ api, ledger, local, remote });
+          const after = await ledger.find(local.id);
+          results.push({ id: local.id, paypalId: local.paypalId, userId: local.userId, remoteStatus: remote.status, paidThroughBefore: local.paidThrough, paidThroughAfter: after?.paidThrough, ...rec });
+        }
+        return jsonResponse({ success: true, results });
       }
 
       if (pathname === '/api/admin/marketing/reminders' && request.method === 'POST') {
@@ -2695,6 +2771,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
               signal: generationSignal,
               upscale: Boolean(upstreamRequest.upscale),
               upscaleScale: upstreamRequest.upscaleScale,
+              upscaleFormat: upstreamRequest.upscaleFormat,
               onMetrics: (m) => { falMetrics = m; },
             });
             actualCostUsd += estimateUpstreamCostUsd({

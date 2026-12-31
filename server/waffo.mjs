@@ -410,6 +410,7 @@ async function callWaffoCreateSession({ env, productId, localOrderId, user, orig
     currency: 'USD',
     orderMerchantExternalId: localOrderId,
     successUrl: `${origin}/?waffo_checkout=return&order_id=${encodeURIComponent(localOrderId)}`,
+    cancelUrl: `${origin}/?waffo_checkout=cancelled&order_id=${encodeURIComponent(localOrderId)}`,
     metadata: {
       localOrderId,
       userId: String(user.id),
@@ -616,6 +617,28 @@ export async function handleWaffoRequest({ request, env, ledger, authenticate, f
 
     const origin = env.WAFFO_RETURN_ORIGIN || env.APP_ORIGIN || url.origin;
     const products = resolveWaffoProducts(env);
+
+    if (pathname === '/api/waffo/order' && request.method === 'GET') {
+      const orderId = (url.searchParams.get('order_id') || '').trim();
+      if (!orderId || orderId.length > 128) {
+        return reply({ error: 'Invalid order ID' }, 400);
+      }
+      const order = await ledger.findOrder(orderId);
+      if (!order || order.userId !== user.id) {
+        return reply({ error: 'Order not found' }, 404);
+      }
+      return reply({
+        success: true,
+        order: {
+          orderId: order.checkoutSessionId,
+          status: order.status,
+          plan: order.plan,
+          billingCycle: order.billingCycle,
+          amountCents: order.amountCents,
+          credits: order.credits,
+        },
+      });
+    }
 
     if (pathname === '/api/waffo/create-order' && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));

@@ -287,7 +287,7 @@ export function CheckoutModal({ isOpen, onClose, initialPlan = 'pro', initialCyc
         {config && !needsSignIn && !subscriptionLoaded && !error && <p role="status">{t("Checking your current subscription...")}</p>}
         {config && !anyGatewayEnabled && <p role="status" className="text-amber-300 text-sm">{t("Payments are not configured on this server. No payment can be collected.")}</p>}
         {!needsSignIn && anyGatewayEnabled && subscriptionLoaded && canApprove && !hasRenewalTerms && <p role="alert" className="text-amber-300 text-sm">{t('Pricing is unavailable. Please try again.')}</p>}
-        {(canApprove || needsSignIn) && hasRenewalTerms && <RenewalTerms id="checkout-renewal-terms" amountCents={renewalAmount} cycle={renewalCycle} />}
+        {(canApprove || needsSignIn) && hasRenewalTerms && <RenewalTerms id="checkout-renewal-terms" amountCents={renewalAmount} cycle={renewalCycle} gateway={effectiveGateway} />}
         <div className="flex gap-3 flex-wrap">
           {(canApprove || needsSignIn) && <button type="button" aria-describedby={hasRenewalTerms ? 'checkout-renewal-terms' : undefined} disabled={isProcessing || sessionChanged || (!needsSignIn && (!anyGatewayEnabled || !offer || !subscriptionLoaded || !hasRenewalTerms))}
             onClick={handleSubscribe} className="px-5 py-3 rounded-xl bg-amber-400 text-slate-950 font-bold disabled:opacity-40 flex gap-2 items-center">

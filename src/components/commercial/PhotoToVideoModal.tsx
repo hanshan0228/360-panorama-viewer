@@ -42,7 +42,7 @@ export function PhotoToVideoModal({
   const checkPaidAccess = () => {
     if (hasPaidAccess) return true;
     const u = getCurrentUser();
-    return !u.id.startsWith('usr_guest') && (u.plan !== 'free' || Number(u.creditsTotal || 0) >= 25);
+    return !u.id.startsWith('usr_guest') && (u.plan !== 'free' || u.hasPurchased === true || Number(u.creditsTotal || 0) >= 25);
   };
   const [canExport4k, setCanExport4k] = useState<boolean>(checkPaidAccess);
   const [videoResult, setVideoResult] = useState<{ source: string; aspectRatio: string; resolution: string; fps: number; duration: number; tilt: boolean; url: string; type: string } | null>(null);
@@ -67,10 +67,11 @@ export function PhotoToVideoModal({
   }, [isOpen, hasPaidAccess]);
 
   const promptUpgradeFor4k = () => {
-    window.dispatchEvent(new CustomEvent('panorama-open-pack-checkout', {
+    onClose();
+    window.dispatchEvent(new CustomEvent('panorama-open-upgrade', {
       detail: {
-        packId: 'pack-25',
-        notice: t('Unlock 4K Ultra HD 60fps video export with the $4.99 Trial Pack (25 credits, never expires) or Pro plan.'),
+        feature: t('4K Ultra HD 60fps Video Export'),
+        source: 'video_modal',
       },
     }));
     track('upgrade_prompt_viewed', { trigger: 'video_4k', source: 'video_modal' });
@@ -133,7 +134,7 @@ export function PhotoToVideoModal({
         height,
         rotationRounds: 1,
         tiltDeg: tilt ? 6 : 0,
-        watermark: hasPaidAccess ? undefined : '360panoramaviewer.com',
+        watermark: checkPaidAccess() ? undefined : '360panoramaviewer.com',
         onProgress: (pct) => setProgress(pct),
         signal: abortController.signal,
       };

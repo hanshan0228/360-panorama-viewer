@@ -357,7 +357,7 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
               {[offer ? t("{credits} credits per {cycle} payment").replace("{credits}", () => String(offer.credits.toLocaleString('en-US'))).replace("{cycle}", () => String(billingCycle === 'yearly' ? t('annual') : t('monthly'))) : t("Credits shown after pricing loads"), '1K, 2K and 4K output options', 'PNG and HDR export tools', 'Commercial usage rights', 'Cancel automatic renewal from your account'].map(feature => <li key={feature} className="flex gap-2"><Check className="w-4 h-4 shrink-0 text-cyan-300" />{t(feature)}</li>)}
             </ul>
             <p className="text-xs text-cyan-200/75">{offer && billingConfig.creditCostPer2K > 0 && billingConfig.creditCostPer4K > 0 ? t("About {count2} images at 2K, or {count4} at 4K, if all credits use that tier.").replace("{count2}", () => String(Math.floor(offer.credits / billingConfig.creditCostPer2K).toLocaleString('en-US'))).replace("{count4}", () => String(Math.floor(offer.credits / billingConfig.creditCostPer4K).toLocaleString('en-US'))) : t("Generation costs depend on resolution.")}</p>
-            {offer && <RenewalTerms id={`${plan}-renewal-terms`} amountCents={offer.amountCents} cycle={billingCycle} />}
+            {offer && <RenewalTerms id={`${plan}-renewal-terms`} amountCents={offer.amountCents} cycle={billingCycle} gateway={waffoSubReady && paypalReady ? 'both' : waffoSubReady ? 'waffo' : 'paypal'} />}
             <button type="button" aria-describedby={offer ? `${plan}-renewal-terms` : undefined} disabled={!anySubEnabled || !offer || Boolean(error)} onClick={() => onChoosePlan(plan, billingCycle)} className="w-full py-3 rounded-xl bg-cyan-300 text-slate-950 font-bold disabled:opacity-40">
               {current ? t("Manage subscription") : currentUser.plan !== 'free' ? t("Review plan options") : guest ? t("Sign in to choose {plan}").replace("{plan}", () => String(t(title))) : t("Choose {plan}").replace("{plan}", () => String(t(title)))}
             </button>
@@ -381,7 +381,7 @@ export function PricingTab({ currentUser, billingConfig, onChoosePlan, onOpenStu
       </div>
       )}
       <p className="text-center text-xs text-slate-300"><Sparkles className="inline w-4 h-4 mr-1" />{t("Payments are processed via Waffo or PayPal. Credits arrive only after payment confirmation.")}</p>
-      <p className="text-center text-xs text-cyan-200/70">{t("AI panorama generation is powered by OpenAI GPT Image (gpt-image-2.5) and Google Gemini Image (gemini-3.1-flash-image-preview).")}</p>
+      <p className="text-center text-xs text-cyan-200/70">{t("AI panorama generation is powered by Iris360 native 360° equirectangular models (text-to-360 & photo-to-360) via fal.ai.")}</p>
       <section className="space-y-3 border-t border-cyan-500/20 pt-7" aria-labelledby="pricing-faq-title">
         <h2 id="pricing-faq-title" className="font-bold text-lg text-white flex gap-2 items-center"><Shield className="w-4 h-4 text-cyan-300" />{t("Before you subscribe")}</h2>
         {faqs.map(([question, answer]) => <details key={question} className="rounded-2xl border border-cyan-500/20 p-4 text-sm text-cyan-100"><summary className="font-bold cursor-pointer">{t(question)}</summary><p className="pt-3 text-cyan-200/80">{t(answer)}</p></details>)}

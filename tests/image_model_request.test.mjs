@@ -231,18 +231,53 @@ test('Flash Image requests lowest latency while preserving native 4K and referen
   }
 });
 
-test('fal.ai routing uses Key auth, 2:1 image_size, optional references/loras, and exact hostname matching', () => {
+test('fal.ai routing uses Key auth, supports Iris360 native 360 references, guards text-only flux-lora, and matches hostname exactly', () => {
+  assert.throws(() => buildImageModelRequest({
+    baseUrl: 'https://fal.run',
+    apiKey: 'fal-key-123',
+    model: 'fal-ai/flux-lora',
+    loras: [{ path: 'https://example.test/360.safetensors', scale: 1 }],
+  }, { prompt: '360 equirectangular panorama', resolution: '2K', referenceImages: [reference] }), /does not support reference images/i);
+
+  const irisRefReq = buildImageModelRequest({
+    baseUrl: 'https://fal.run',
+    apiKey: 'fal-key-123',
+    model: 'speridlabs/iris360-dev/fast',
+  }, {
+    prompt: 'Treat the attached reference photos as perspective views of ONE part of the source scene. no fisheye, rendered globe or little planet. Apply these requested changes: Golden hour sky',
+    resolution: '2K',
+    referenceImages: [reference],
+  });
+  assert.equal(irisRefReq.mode, 'fal');
+  assert.equal(irisRefReq.url, 'https://fal.run/speridlabs/iris360-dev/fast');
+  assert.equal(irisRefReq.headers.Authorization, 'Key fal-key-123');
+  assert.equal(irisRefReq.payload.prompt, 'Golden hour sky');
+  assert.deepEqual(irisRefReq.payload.image_urls, [reference]);
+  assert.equal(irisRefReq.payload.output_format, 'jpeg');
+  assert.equal(irisRefReq.payload.no_people, false);
+  assert.equal(irisRefReq.upscale, false);
+  assert.equal(estimateUpstreamCostUsd({ mode: 'fal', model: 'speridlabs/iris360-dev/fast', resolution: '2K' }), 0.05);
+
+  const iris4kReq = buildImageModelRequest({
+    baseUrl: 'https://fal.run',
+    apiKey: 'fal-key-123',
+    model: 'speridlabs/iris360-dev/fast',
+  }, { prompt: 'Alpine valley at sunrise, full 360 degree equirectangular projection panorama, no vignettes', resolution: '4K' });
+  assert.equal(iris4kReq.payload.prompt, 'Alpine valley at sunrise');
+  assert.equal(iris4kReq.upscale, true);
+  assert.equal(iris4kReq.upscaleScale, 1.5);
+  assert.equal(iris4kReq.upscaleFormat, 'jpeg');
+
   const req = buildImageModelRequest({
     baseUrl: 'https://fal.run',
     apiKey: 'fal-key-123',
     model: 'fal-ai/flux-lora',
     loras: [{ path: 'https://example.test/360.safetensors', scale: 1 }],
-  }, { prompt: '360 equirectangular panorama', resolution: '2K', referenceImages: [reference] });
+  }, { prompt: '360 equirectangular panorama', resolution: '2K' });
   assert.equal(req.mode, 'fal');
   assert.equal(req.url, 'https://fal.run/fal-ai/flux-lora');
   assert.equal(req.headers.Authorization, 'Key fal-key-123');
   assert.deepEqual(req.payload.image_size, { width: 1408, height: 704 });
-  assert.equal(req.payload.image_url, reference);
   assert.equal(req.payload.loras[0].scale, 1);
 
   const defaultLoraReq = buildImageModelRequest({

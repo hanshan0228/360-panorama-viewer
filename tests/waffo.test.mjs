@@ -230,6 +230,8 @@ test('D1 edge: Waffo subscription create-subscription + activated/payment_succee
       return emailServices.fetch(url, init);
     }
     if (target.includes('api.waffo.ai/v1/actions/checkout/create-session')) {
+      const sentBody = JSON.parse(String(init?.body || '{}'));
+      assert.ok(String(sentBody.cancelUrl || '').includes('waffo_checkout=cancelled'), 'Waffo session must include cancelUrl');
       return new Response(JSON.stringify({
         data: {
           sessionId: 'CHK_D1_SUB',
@@ -320,6 +322,14 @@ test('D1 edge: Waffo subscription create-subscription + activated/payment_succee
   assert.equal(row.credits_balance, 248);
   const invCount = database.prepare('SELECT COUNT(*) AS cnt FROM invoices WHERE user_id = ?').get(user.id).cnt;
   assert.equal(invCount, 2);
+
+  // Authenticated GET /api/waffo/order returns the user's fulfilled order for GA4 purchase tracking
+  const orderLookupRes = await onRequest(d1Context(db, {}, `/api/waffo/order?order_id=${encodeURIComponent(subJson.orderId)}`, 'GET', undefined, { Authorization: `Bearer ${token}` }));
+  assert.equal(orderLookupRes.status, 200);
+  const orderLookupJson = await orderLookupRes.json();
+  assert.equal(orderLookupJson.order.status, 'fulfilled');
+  assert.equal(orderLookupJson.order.amountCents, 990);
+  assert.equal((await onRequest(d1Context(db, {}, `/api/waffo/order?order_id=${encodeURIComponent(subJson.orderId)}`, 'GET'))).status, 401);
 
   // Cancel subscription
   const cancel = signWebhookPayload({

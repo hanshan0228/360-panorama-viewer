@@ -3,6 +3,7 @@ import type { TranslationMessages } from './i18n';
 export const advancedTranslations: TranslationMessages = {
   "en": {},
   "zh": {
+    "4K Ultra HD 60fps Video Export": "4K 超清 60fps 视频导出",
     "Skybox tutorial: sample files, Three.js and Unity (English)": "天空盒教程：示例文件、Three.js 与 Unity（英文）",
     "Aspect Ratio": "宽高比",
     "Home": "首页",
@@ -353,6 +354,7 @@ export const advancedTranslations: TranslationMessages = {
     "A star field has no ground line and can simplify composition, but repeating stars and wrap seams still need inspection.": "星空没有地面线，构图相对简单，但仍需检查重复星点和环绕接缝。"
   },
   "es": {
+    "4K Ultra HD 60fps Video Export": "Exportación de vídeo 4K Ultra HD 60fps",
     "Skybox tutorial: sample files, Three.js and Unity (English)": "Tutorial de skybox: archivos de ejemplo, Three.js y Unity (inglés)",
     "Aspect Ratio": "Relación de aspecto",
     "Home": "Inicio",
@@ -703,6 +705,7 @@ export const advancedTranslations: TranslationMessages = {
     "A star field has no ground line and can simplify composition, but repeating stars and wrap seams still need inspection.": "Un campo de estrellas no tiene línea de suelo y simplifica la composición, pero hay que revisar estrellas repetidas y uniones."
   },
   "de": {
+    "4K Ultra HD 60fps Video Export": "4K Ultra HD 60fps Videoexport",
     "Skybox tutorial: sample files, Three.js and Unity (English)": "Skybox-Anleitung: Beispieldateien, Three.js und Unity (Englisch)",
     "Aspect Ratio": "Seitenverhältnis",
     "Home": "Startseite",
@@ -1053,6 +1056,7 @@ export const advancedTranslations: TranslationMessages = {
     "A star field has no ground line and can simplify composition, but repeating stars and wrap seams still need inspection.": "Ein Sternenfeld ohne Bodenlinie kann die Gestaltung vereinfachen. Wiederholte Sterne und Übergangsnähte müssen trotzdem geprüft werden."
   },
   "ja": {
+    "4K Ultra HD 60fps Video Export": "4K Ultra HD 60fps 動画書き出し",
     "Skybox tutorial: sample files, Three.js and Unity (English)": "スカイボックス解説：サンプル、Three.js、Unity（英語）",
     "Aspect Ratio": "縦横比",
     "Home": "ホーム",

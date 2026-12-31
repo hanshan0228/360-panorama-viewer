@@ -3,6 +3,9 @@ import type { TranslationMessages } from './i18n';
 export const commerceMessages: TranslationMessages = {
   "en": {},
   "zh": {
+    "AI panorama generation is powered by Iris360 native 360° equirectangular models (text-to-360 & photo-to-360) via fal.ai.": "AI 全景生成由 fal.ai 托管的 Iris360 原生 360° 等距柱状全景模型（支持文生 360 与图生 360）提供支持。",
+    "Review the exact renewal schedule at checkout before confirming. Cancel before your next billing date from your billing receipt or account. Purchased credits remain.": "确认付款前请在结账页核对具体续费日期。下次扣款前可随时通过账单回执或账户取消自动续费，已购积分永久保留。",
+    "Review the first charge date at checkout before confirming (Card / Apple Pay / Google Pay via Waffo, or PayPal). Cancel automatic renewal before your next billing date. Purchased credits remain.": "确认付款前请在结账页核对首次扣款日期（支持通过 Waffo 使用信用卡 / Apple Pay / Google Pay，或 PayPal）。下次扣款前可随时取消自动续费，已购积分保留。",
     "Remix this 360° →": "基于此全景二次创作 →",
     "360° Panorama Credits & Pricing": "360° 全景积分与套餐价格",
     "Unable to check existing subscription status. Please try again.": "无法查询当前订阅状态，请稍后重试。",
@@ -357,6 +360,9 @@ export const commerceMessages: TranslationMessages = {
     "+1 credit/day": "每日 +1 积分"
   },
   "es": {
+    "AI panorama generation is powered by Iris360 native 360° equirectangular models (text-to-360 & photo-to-360) via fal.ai.": "La generación de panoramas con IA utiliza modelos equirectangulares nativos 360° Iris360 (texto a 360 y foto a 360) mediante fal.ai.",
+    "Review the exact renewal schedule at checkout before confirming. Cancel before your next billing date from your billing receipt or account. Purchased credits remain.": "Revisa el calendario exacto de renovación al pagar antes de confirmar. Cancela antes de la próxima fecha de cobro desde tu recibo o cuenta. Los créditos comprados se conservan.",
+    "Review the first charge date at checkout before confirming (Card / Apple Pay / Google Pay via Waffo, or PayPal). Cancel automatic renewal before your next billing date. Purchased credits remain.": "Revisa la fecha del primer cargo antes de confirmar (Tarjeta / Apple Pay / Google Pay vía Waffo o PayPal). Cancela la renovación automática antes de la próxima fecha de cobro. Los créditos comprados se conservan.",
     "Remix this 360° →": "Remezclar este 360° →",
     "360° Panorama Credits & Pricing": "Créditos y precios de panoramas 360°",
     "Unable to check existing subscription status. Please try again.": "No se pudo comprobar el estado de la suscripción actual. Inténtalo de nuevo.",
@@ -711,6 +717,9 @@ export const commerceMessages: TranslationMessages = {
     "+1 credit/day": "+1 crédito/día"
   },
   "de": {
+    "AI panorama generation is powered by Iris360 native 360° equirectangular models (text-to-360 & photo-to-360) via fal.ai.": "Die KI-Panoramagenerierung nutzt native 360°-Equirectangular-Modelle von Iris360 (Text-zu-360 & Foto-zu-360) über fal.ai.",
+    "Review the exact renewal schedule at checkout before confirming. Cancel before your next billing date from your billing receipt or account. Purchased credits remain.": "Prüfe den genauen Verlängerungszeitplan vor der Bestätigung im Checkout. Kündige vor dem nächsten Abrechnungsdatum über deinen Beleg oder dein Konto. Gekaufte Credits bleiben erhalten.",
+    "Review the first charge date at checkout before confirming (Card / Apple Pay / Google Pay via Waffo, or PayPal). Cancel automatic renewal before your next billing date. Purchased credits remain.": "Prüfe das erste Abbuchungsdatum vor der Bestätigung (Karte / Apple Pay / Google Pay über Waffo oder PayPal). Kündige die automatische Verlängerung vor dem nächsten Abrechnungsdatum. Gekaufte Credits bleiben erhalten.",
     "Remix this 360° →": "Dieses 360° remixen →",
     "360° Panorama Credits & Pricing": "360°-Panorama-Credits & Preise",
     "Unable to check existing subscription status. Please try again.": "Aktueller Abonnementstatus konnte nicht geprüft werden. Bitte erneut versuchen.",
@@ -1065,6 +1074,9 @@ export const commerceMessages: TranslationMessages = {
     "+1 credit/day": "+1 Credit/Tag"
   },
   "ja": {
+    "AI panorama generation is powered by Iris360 native 360° equirectangular models (text-to-360 & photo-to-360) via fal.ai.": "AI パノラマ生成は fal.ai 上の Iris360 ネイティブ 360° 正距円筒モデル（テキストから360・写真から360）で動作します。",
+    "Review the exact renewal schedule at checkout before confirming. Cancel before your next billing date from your billing receipt or account. Purchased credits remain.": "確定前にチェックアウト画面で正確な更新日程をご確認ください。次回請求日前に領収書またはアカウントから解約でき、購入済みクレジットは残ります。",
+    "Review the first charge date at checkout before confirming (Card / Apple Pay / Google Pay via Waffo, or PayPal). Cancel automatic renewal before your next billing date. Purchased credits remain.": "確定前にチェックアウト画面で初回請求日をご確認ください（Waffo 経由のカード / Apple Pay / Google Pay、または PayPal）。次回請求日前に自動更新を解約でき、購入済みクレジットは残ります。",
     "Remix this 360° →": "この360°をリミックス →",
     "360° Panorama Credits & Pricing": "360° パノラマクレジットと料金プラン",
     "Unable to check existing subscription status. Please try again.": "現在のサブスクリプション状態を確認できませんでした。もう一度お試しください。",

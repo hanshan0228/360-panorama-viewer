@@ -31,6 +31,7 @@ import { MetadataInjectorModal } from './components/commercial/MetadataInjectorM
 import { CheckoutModal } from './components/commercial/CheckoutModal';
 import { UserAuthModal } from './components/commercial/UserAuthModal';
 import { EarnCreditsModal } from './components/commercial/EarnCreditsModal';
+import { UpgradePrompt } from './components/commercial/UpgradePrompt';
 import { track, trackPurchaseOnce, setAnalyticsUserId, trackPostHogPageView, getStoredReferralCode } from './utils/analytics';
 import {
   getCurrentUser,
@@ -200,6 +201,7 @@ export function App() {
   const [checkoutSelection, setCheckoutSelection] = useState<{ plan: 'pro' | 'enterprise'; cycle: 'monthly' | 'yearly' }>({ plan: 'pro', cycle: 'monthly' });
   const [pendingCheckout, setPendingCheckout] = useState<typeof checkoutSelection | null>(null);
   const [pendingPack, setPendingPack] = useState<{ packId: string; gateway?: 'waffo' | 'paypal' } | null>(null);
+  const [globalUpgradeFeature, setGlobalUpgradeFeature] = useState<string | null>(null);
 
   const updateCurrentUser = (user: ManagedUser) => {
     const users = getStoredManagedUsers();
@@ -462,9 +464,14 @@ export function App() {
       if (custom?.detail?.notice) setAuthModalNotice(custom.detail.notice);
       handleChoosePack(custom?.detail?.packId || 'pack-25');
     };
+    const handleOpenUpgrade = (e?: Event) => {
+      const custom = e as CustomEvent<{ feature?: string }> | undefined;
+      setGlobalUpgradeFeature(custom?.detail?.feature || 'Pro Exports');
+    };
     window.addEventListener('panorama-open-auth', handleOpenAuth);
     window.addEventListener('panorama-open-earn', handleOpenEarn);
     window.addEventListener('panorama-open-pack-checkout', handleOpenPackCheckout);
+    window.addEventListener('panorama-open-upgrade', handleOpenUpgrade);
     return () => {
       active = false;
       window.removeEventListener('panorama-payment-updated', refreshPaymentUser);
@@ -475,6 +482,7 @@ export function App() {
       window.removeEventListener('panorama-open-auth', handleOpenAuth);
       window.removeEventListener('panorama-open-earn', handleOpenEarn);
       window.removeEventListener('panorama-open-pack-checkout', handleOpenPackCheckout);
+      window.removeEventListener('panorama-open-upgrade', handleOpenUpgrade);
     };
   }, [activeTab]);
 
@@ -547,17 +555,34 @@ export function App() {
       const beforeCredits = getCurrentUser().creditsBalance;
       setPaymentNotice({ type: 'info', message: tRef.current('Confirming your Waffo payment...') });
       const pollUser = (attempt = 0) => {
-        fetchServerUser().then(res => {
+        Promise.all([
+          fetchServerUser(),
+          orderId
+            ? waffoRequest<{ success: boolean; order?: { orderId: string; status: string; plan: string; billingCycle: string; amountCents: number; credits: number } }>(`order?order_id=${encodeURIComponent(orderId)}`).catch(() => null)
+            : Promise.resolve(null),
+        ]).then(([res, orderRes]) => {
           if (!active) return;
+          const confirmedOrder = orderRes?.success && orderRes.order?.status === 'fulfilled' ? orderRes.order : null;
           if (res.success && res.user) {
             const nextCredits = res.user.creditsBalance ?? res.user.credits_balance ?? 0;
             updateCurrentUser(res.user);
-            if (nextCredits > beforeCredits || res.user.plan !== 'free') {
+            if (confirmedOrder || nextCredits > beforeCredits || res.user.plan !== 'free') {
+              if (confirmedOrder) {
+                trackPurchaseOnce(confirmedOrder.orderId, {
+                  transaction_id: confirmedOrder.orderId,
+                  value: confirmedOrder.amountCents / 100,
+                  currency: 'USD',
+                  item_id: confirmedOrder.plan,
+                  cycle: confirmedOrder.billingCycle,
+                  credits: confirmedOrder.credits,
+                });
+              }
               window.dispatchEvent(new Event('panorama-payment-updated'));
+              const creditsAdded = confirmedOrder?.credits ?? Math.max(0, nextCredits - beforeCredits);
               setPaymentNotice({
                 type: 'success',
-                message: nextCredits > beforeCredits
-                  ? tRef.current('Payment successful! {credits} credits have been added to your account.').replace('{credits}', () => String(nextCredits - beforeCredits))
+                message: creditsAdded > 0
+                  ? tRef.current('Payment successful! {credits} credits have been added to your account.').replace('{credits}', () => String(creditsAdded))
                   : tRef.current('Payment received! Your account balance has been refreshed.'),
               });
               return;
@@ -2051,6 +2076,20 @@ export function App() {
       <MetadataInjectorModal
         isOpen={isMetadataModalOpen}
         onClose={() => setIsMetadataModalOpen(false)}
+      />
+
+      {/* Global Upgrade Prompt Modal (Viewer & Video Pro Export Gates) */}
+      <UpgradePrompt
+        isOpen={globalUpgradeFeature !== null}
+        onClose={() => setGlobalUpgradeFeature(null)}
+        costPer2K={billingConfig.creditCostPer2K}
+        proPriceCents={Math.round(billingConfig.proMonthlyPriceUsd * 100)}
+        proCredits={billingConfig.proMonthlyCredits}
+        hasPurchasedBefore={Boolean(currentUser.hasPurchased || currentUser.plan !== 'free')}
+        upgradeFeature={globalUpgradeFeature}
+        onBuyPack={() => handleChoosePack('pack-25')}
+        onSubscribe={() => handleChoosePlan('pro', 'monthly')}
+        onSeePlans={() => { setGlobalUpgradeFeature(null); navigateTo('pricing', '/pricing/'); }}
       />
 
       {/* Global Commercial Checkout Modal */}

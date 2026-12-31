@@ -613,6 +613,7 @@ export function createCommercialServer(options = {}) {
                 signal: generationSignal,
                 upscale: Boolean(upstreamRequest.upscale),
                 upscaleScale: upstreamRequest.upscaleScale,
+                upscaleFormat: upstreamRequest.upscaleFormat,
               });
             } else {
               const item = data.data?.[0];

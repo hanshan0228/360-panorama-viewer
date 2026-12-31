@@ -184,6 +184,51 @@ const reply = (data, status = 200) => Response.json(data, {
 const validId = value => typeof value === 'string' && /^I-[A-Z0-9]+$/.test(value);
 const validOrderId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{3,64}$/.test(value);
 
+export async function reconcilePayPalSubscription({ api, ledger, local, remote }) {
+  if (!local?.paypalId || !remote || remote.id !== local.paypalId) {
+    return { reconciled: 0, checked: false };
+  }
+  const lastPaymentTime = remote.billing_info?.last_payment?.time || '';
+  const needsCheck =
+    remote.status === 'ACTIVE' &&
+    (!local.paidThrough ||
+      local.paidThrough <= new Date().toISOString() ||
+      (lastPaymentTime && periodEnd(lastPaymentTime, local.billingCycle) > local.paidThrough));
+  if (!needsCheck) return { reconciled: 0, checked: false };
+  const startBase = local.createdAt && Number.isFinite(Date.parse(local.createdAt))
+    ? new Date(Date.parse(local.createdAt) - 86400000)
+    : new Date(Date.now() - 45 * 86400000);
+  const startTime = startBase.toISOString();
+  const endTime = new Date(Date.now() + 3600000).toISOString();
+  const txRes = await api(
+    `/v1/billing/subscriptions/${local.paypalId}/transactions?start_time=${encodeURIComponent(startTime)}&end_time=${encodeURIComponent(endTime)}`
+  );
+  const transactions = Array.isArray(txRes?.transactions) ? txRes.transactions : [];
+  let reconciled = 0;
+  for (const tx of transactions) {
+    const gross = tx?.amount_with_breakdown?.gross_amount;
+    const txTime = tx?.time || '';
+    if (
+      tx?.status === 'COMPLETED' &&
+      typeof tx?.id === 'string' &&
+      /^[A-Z0-9]+$/.test(tx.id) &&
+      gross?.currency_code === 'USD' &&
+      moneyCents(gross?.value) === local.amountCents &&
+      txTime
+    ) {
+      await ledger.grant(local, tx.id, periodEnd(txTime, local.billingCycle), remote);
+      reconciled += 1;
+    }
+  }
+  return {
+    reconciled,
+    checked: true,
+    transactionCount: transactions.length,
+    remoteStatus: remote.status,
+    billingInfo: remote.billing_info || null,
+  };
+}
+
 export async function handlePayPalRequest({ request, env, ledger, authenticate, fetchImpl = fetch }) {
   const url = new URL(request.url);
   const pathname = url.pathname;
@@ -256,6 +301,11 @@ export async function handlePayPalRequest({ request, env, ledger, authenticate, 
       if (remote) {
         if (remote.custom_id !== subscription.id || remote.plan_id !== subscription.planId) throw new Error('Subscription ownership mismatch');
         await ledger.updateRemote(subscription.id, remote);
+        try {
+          await reconcilePayPalSubscription({ api, ledger, local: subscription, remote });
+        } catch {
+          // Best-effort renewal reconciliation must never break reading subscription state.
+        }
       }
       return reply({ success: true, subscription: await ledger.find(subscription.id) });
     }

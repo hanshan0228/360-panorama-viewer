@@ -90,7 +90,7 @@ export function ViewerTab({
   const [isSignedIn, setIsSignedIn] = useState(() => !getCurrentUser().id.startsWith('usr_guest'));
   const hasPaidAccess = () => {
     const u = getCurrentUser();
-    return !u.id.startsWith('usr_guest') && (u.plan !== 'free' || Number(u.creditsTotal || 0) >= 25);
+    return !u.id.startsWith('usr_guest') && (u.plan !== 'free' || u.hasPurchased === true || Number(u.creditsTotal || 0) >= 25);
   };
   const [canExportGamePack, setCanExportGamePack] = useState<boolean>(hasPaidAccess);
 
@@ -113,10 +113,10 @@ export function ViewerTab({
 
   const requirePaidAccess = (feature: string): boolean => {
     if (hasPaidAccess()) return false;
-    window.dispatchEvent(new CustomEvent('panorama-open-pack-checkout', {
+    window.dispatchEvent(new CustomEvent('panorama-open-upgrade', {
       detail: {
-        packId: 'pack-25',
-        notice: t('Unlock Game Pack (ZIP) with the $4.99 Trial Pack (25 credits, never expires) or Pro plan.'),
+        feature: feature === 'game_pack_zip' ? t('Game Pack (ZIP) Export') : feature,
+        source: 'viewer',
       },
     }));
     track('upgrade_prompt_viewed', { trigger: feature, source: 'viewer' });
@@ -1434,7 +1434,7 @@ export function ViewerTab({
         isOpen={isVideoModalOpen}
         onClose={() => setIsVideoModalOpen(false)}
         currentPanoramaUrl={currentPanoramaUrl}
-        hasPaidAccess={true}
+        hasPaidAccess={canExportGamePack}
       />
       <SharePanoramaModal isOpen={shareAccountId !== null} onClose={() => setShareAccountId(null)} imageUrl={currentPanoramaUrl} accountId={shareAccountId ?? ''} />
     </div>

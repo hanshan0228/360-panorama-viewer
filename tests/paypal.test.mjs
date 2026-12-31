@@ -490,3 +490,43 @@ test('monthly catalog uses revised prices and preserves annual offers', () => {
   assert.equal(catalog.enterprise.monthly.credits, 400);
   assert.equal(catalog.enterprise.yearly.credits, 4800);
 });
+
+test('reconcilePayPalSubscription grants a missed renewal payment once and ignores replays', async () => {
+  const { reconcilePayPalSubscription } = await import('../server/paypal.mjs');
+  const granted = [];
+  const ledger = {
+    async grant(local, txId, paidThrough, remote) {
+      if (!granted.some(g => g.txId === txId)) {
+        granted.push({ localId: local.id, txId, paidThrough, status: remote.status });
+      }
+    },
+  };
+  const local = {
+    id: 'local-sub-1',
+    paypalId: 'I-TESTRENEW1',
+    billingCycle: 'monthly',
+    amountCents: 990,
+    paidThrough: '2026-12-21T23:19:49.000Z',
+    createdAt: '2026-11-21T21:14:12.146Z',
+  };
+  const remote = {
+    id: 'I-TESTRENEW1',
+    status: 'ACTIVE',
+    billing_info: { last_payment: { time: '2026-12-21T23:25:00Z', amount: { currency_code: 'USD', value: '9.90' } } },
+  };
+  const api = async (path) => {
+    assert.ok(path.startsWith('/v1/billing/subscriptions/I-TESTRENEW1/transactions?'));
+    return {
+      transactions: [
+        { id: 'SALE111', status: 'COMPLETED', time: '2026-11-21T23:20:00Z', amount_with_breakdown: { gross_amount: { currency_code: 'USD', value: '9.90' } } },
+        { id: 'SALE222', status: 'COMPLETED', time: '2026-12-21T23:25:00Z', amount_with_breakdown: { gross_amount: { currency_code: 'USD', value: '9.90' } } },
+      ],
+    };
+  };
+  const res = await reconcilePayPalSubscription({ api, ledger, local, remote });
+  assert.equal(res.checked, true);
+  assert.equal(res.reconciled, 2);
+  assert.equal(granted.length, 2);
+  assert.equal(granted[1].txId, 'SALE222');
+  assert.ok(granted[1].paidThrough.startsWith('2027-01-21'));
+});

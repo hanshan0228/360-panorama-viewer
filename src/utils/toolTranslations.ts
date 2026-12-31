@@ -3,6 +3,7 @@ import type { TranslationMessages } from './i18n';
 export const toolMessages: TranslationMessages = {
   "en": {},
   "zh": {
+    "Game Pack (ZIP) Export": "游戏包（ZIP）导出",
     "New accounts get free starter credits after email verification — no subscription required.": "新账号验证邮箱即送免费体验积分，无需订阅。",
     "Opening and viewing a local photo happens in your browser without uploading it. If you choose to create a share link, a sharing copy is uploaded to the service.": "打开和查看本地照片时，照片在浏览器中处理，不会上传。如果你选择创建分享链接，系统会将一份分享副本上传到服务。",
     "Yes. Panorama viewer, panoramic viewer, 360 viewer, and 360 photo viewer all describe the same tool: a player that renders a 2:1 equirectangular photo inside an interactive sphere you can rotate and zoom. Some desktop programs and cloud hosts (PTGui, Pano2VR, Kuula) add stitching, tour authoring, or public hosting on top; local viewing happens in your browser; creating a share link uploads a sharing copy.": "是的，这些名称都指可在交互式球体中展示 2:1 等距柱状全景照片的工具。部分桌面软件和云服务还提供拼接、导览制作或托管；本地查看在浏览器中进行，创建分享链接时会上传一份分享副本。",
@@ -400,6 +401,7 @@ export const toolMessages: TranslationMessages = {
     "Unlock Game Pack (ZIP) with the $4.99 Trial Pack (25 credits, never expires) or Pro plan.": "购买 $4.99 体验包（25 积分，永不过期）或 Pro 方案即可解锁完整游戏素材包（ZIP）。",
   },
   "es": {
+    "Game Pack (ZIP) Export": "Exportación de Game Pack (ZIP)",
     "New accounts get free starter credits after email verification — no subscription required.": "Las cuentas nuevas reciben créditos iniciales gratis tras verificar su correo, sin suscripción.",
     "Opening and viewing a local photo happens in your browser without uploading it. If you choose to create a share link, a sharing copy is uploaded to the service.": "Abrir y ver una foto local ocurre en el navegador sin subirla. Si creas un enlace para compartir, se sube una copia al servicio.",
     "Yes. Panorama viewer, panoramic viewer, 360 viewer, and 360 photo viewer all describe the same tool: a player that renders a 2:1 equirectangular photo inside an interactive sphere you can rotate and zoom. Some desktop programs and cloud hosts (PTGui, Pano2VR, Kuula) add stitching, tour authoring, or public hosting on top; local viewing happens in your browser; creating a share link uploads a sharing copy.": "Sí. Estos nombres describen un visor de fotos panorámicas 2:1 en una esfera interactiva. Algunos programas y servicios también ofrecen montaje, recorridos u hospedaje; la visualización local ocurre en el navegador y crear un enlace sube una copia.",
@@ -797,6 +799,7 @@ export const toolMessages: TranslationMessages = {
     "Unlock Game Pack (ZIP) with the $4.99 Trial Pack (25 credits, never expires) or Pro plan.": "Desbloquea el Game Pack (ZIP) con el Pack de prueba de $4.99 (25 créditos sin caducidad) o el plan Pro.",
   },
   "de": {
+    "Game Pack (ZIP) Export": "Game-Pack-Export (ZIP)",
     "New accounts get free starter credits after email verification — no subscription required.": "Neue Konten erhalten nach der E-Mail-Bestätigung kostenlose Start-Credits – ganz ohne Abo.",
     "Opening and viewing a local photo happens in your browser without uploading it. If you choose to create a share link, a sharing copy is uploaded to the service.": "Lokale Fotos werden im Browser geöffnet und angesehen, ohne sie hochzuladen. Wenn du einen Freigabelink erstellst, wird eine Kopie zum Dienst hochgeladen.",
     "Yes. Panorama viewer, panoramic viewer, 360 viewer, and 360 photo viewer all describe the same tool: a player that renders a 2:1 equirectangular photo inside an interactive sphere you can rotate and zoom. Some desktop programs and cloud hosts (PTGui, Pano2VR, Kuula) add stitching, tour authoring, or public hosting on top; local viewing happens in your browser; creating a share link uploads a sharing copy.": "Ja. Diese Begriffe beschreiben einen Viewer für 2:1-Panoramafotos in einer interaktiven Kugel. Manche Programme und Dienste bieten zusätzlich Stitching, Touren oder Hosting; die lokale Ansicht läuft im Browser, beim Erstellen eines Freigabelinks wird eine Kopie hochgeladen.",
@@ -1194,6 +1197,7 @@ export const toolMessages: TranslationMessages = {
     "Unlock Game Pack (ZIP) with the $4.99 Trial Pack (25 credits, never expires) or Pro plan.": "Schalte das Game Pack (ZIP) mit dem $4.99-Testpaket (25 Credits, unbegrenzt gültig) oder dem Pro-Plan frei.",
   },
   "ja": {
+    "Game Pack (ZIP) Export": "ゲームパック（ZIP）出力",
     "New accounts get free starter credits after email verification — no subscription required.": "新規アカウントはメール認証後に無料お試しクレジットを受け取れます（定期購入不要）。",
     "Opening and viewing a local photo happens in your browser without uploading it. If you choose to create a share link, a sharing copy is uploaded to the service.": "ローカル写真の表示はブラウザー内で行われ、アップロードされません。共有リンクを作成すると、共有用のコピーがサービスにアップロードされます。",
     "Yes. Panorama viewer, panoramic viewer, 360 viewer, and 360 photo viewer all describe the same tool: a player that renders a 2:1 equirectangular photo inside an interactive sphere you can rotate and zoom. Some desktop programs and cloud hosts (PTGui, Pano2VR, Kuula) add stitching, tour authoring, or public hosting on top; local viewing happens in your browser; creating a share link uploads a sharing copy.": "はい。これらは 2:1 の正距円筒図法の写真を操作可能な球体に表示するビューアーを指します。一部のソフトやサービスには合成、ツアー作成、公開機能もあります。ローカル表示はブラウザー内で行われ、共有リンク作成時にはコピーがアップロードされます。",

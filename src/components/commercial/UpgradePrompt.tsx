@@ -69,19 +69,17 @@ export function UpgradePrompt({
   const savePercent = Math.max(0, Math.round((1 - (proPriceCents / proCredits) / (packPriceCents / packCredits)) * 100));
 
   const packCard = (primary: boolean) => (
-    <div className={primary ? 'rounded-xl border border-cyan-400/40 bg-cyan-950/25 p-4 space-y-2' : 'space-y-2'}>
-      {primary && (
-        <div className="flex items-center justify-between text-[11px] font-semibold text-cyan-300">
-          <span>{t("Most popular starter option")}</span>
-          <span>{t("No subscription")}</span>
-        </div>
-      )}
+    <div className={primary ? 'rounded-xl border border-cyan-400/40 bg-cyan-950/25 p-4 space-y-2' : 'rounded-xl border border-cyan-500/25 bg-slate-900/40 p-3.5 space-y-2'}>
+      <div className="flex items-center justify-between text-[11px] font-semibold text-cyan-300">
+        <span>{t("Best for a single project")}</span>
+        <span>{t("No subscription")}</span>
+      </div>
       <button
         type="button"
         onClick={() => { onClose(); onBuyPack(); }}
         className={primary
           ? 'w-full py-3 rounded-xl bg-cyan-300 hover:bg-cyan-200 text-slate-950 font-bold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-cyan-400/20'
-          : 'w-full py-3 rounded-xl border border-cyan-500/35 text-cyan-100 font-bold hover:bg-cyan-500/10 transition-colors cursor-pointer'}
+          : 'w-full py-2.5 rounded-xl border border-cyan-400/45 text-cyan-100 font-bold hover:bg-cyan-500/15 transition-colors cursor-pointer'}
       >
         {primary && <Zap className="w-4 h-4 fill-current" />}
         <span>{t("Buy {credits} credits for {price}").replace("{credits}", () => String(packCredits)).replace("{price}", () => money(packPriceCents))}</span>
@@ -98,9 +96,9 @@ export function UpgradePrompt({
   );
 
   const subCard = (primary: boolean) => (
-    <div className={primary ? 'rounded-xl border border-cyan-400/40 bg-cyan-950/25 p-4 space-y-2' : 'rounded-xl border border-cyan-500/20 p-3.5 space-y-2'}>
+    <div className={primary ? 'rounded-xl border border-teal-300/60 bg-teal-950/30 p-4 space-y-2' : 'rounded-xl border border-teal-400/40 bg-teal-950/20 p-4 space-y-2'}>
       <div className="flex items-center justify-between text-[11px] font-semibold text-teal-300">
-        <span>{t("Save {percent}% per credit (${per}/credit)").replace("{percent}", () => String(savePercent)).replace("{per}", () => proPerCredit)}</span>
+        <span>{t("Best for ongoing creators · Save {percent}% (${per}/cr)").replace("{percent}", () => String(savePercent)).replace("{per}", () => proPerCredit)}</span>
         <span>{t("Cancel anytime")}</span>
       </div>
       <button
@@ -108,12 +106,12 @@ export function UpgradePrompt({
         onClick={() => { onClose(); onSubscribe(); }}
         className={primary
           ? 'w-full py-3 rounded-xl bg-cyan-300 hover:bg-cyan-200 text-slate-950 font-bold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-cyan-400/20'
-          : 'w-full py-2.5 rounded-xl border border-cyan-500/35 text-cyan-100 font-bold hover:bg-cyan-500/10 transition-colors cursor-pointer'}
+          : 'w-full py-3 rounded-xl bg-teal-400/20 border border-teal-300/60 text-white font-bold hover:bg-teal-400/30 transition-colors cursor-pointer'}
       >
         {primary && <Zap className="w-4 h-4 fill-current" />}
         {t("Subscribe — {price}/mo").replace("{price}", () => money(proPriceCents))}
       </button>
-      <p className="text-center text-[11px] text-cyan-200/70">{t("{credits} credits/month · 512 MiB cloud library · 1-click cancel").replace("{credits}", () => String(proCredits))}</p>
+      <p className="text-center text-[11px] text-cyan-200/75">{t("{credits} credits/month · 512 MiB cloud library · 1-click cancel").replace("{credits}", () => String(proCredits))}</p>
     </div>
   );
 
